@@ -161,7 +161,7 @@ class UpdateCvTest(unittest.TestCase):
         icml_2026 = [
             e for e in conferences if update_cv.get_abbr(e) == "ICML" and e["year"] == 2026
         ]
-        self.assertEqual((len(conferences), len(journals), len(preprints)), (62, 6, 13))
+        self.assertEqual((len(conferences), len(journals), len(preprints)), (69, 6, 8))
         self.assertEqual(len(icml_2026), 6)
 
     def test_biorxiv_preprint_is_included_with_its_venue_and_link(self):
@@ -172,7 +172,7 @@ class UpdateCvTest(unittest.TestCase):
         self.assertIn("https://www.biorxiv.org/content/10.64898/2026.10.26.760299v1", entry)
         self.assertIn(r"\me{Sungsoo Ahn}", entry)
         self.assertNotIn("arXiv", entry)
-        self.assertLess(preprints.index("Predicting conformational changes"), preprints.index("PXRD-Bench"))
+        self.assertLess(preprints.index("Predicting conformational changes"), preprints.index("Discovering Crystal Structure"))
 
     def test_conferences_use_reverse_chronological_order(self):
         entries = update_cv.load_publications()
