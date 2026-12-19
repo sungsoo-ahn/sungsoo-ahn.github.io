@@ -9,6 +9,187 @@
 # year, and abbr. Website fields: selected, presentation, presentation_venue,
 # html, arxiv, code/code_label, code2/code2_label, website, pdf, video, preview,
 # annotation, award, and abstract. CV-only rendering fields start with `cv_`.
+- id: woo2026pxrdbench
+  type: conference
+  title: 'PXRD-Bench: How Close Are We to Determining Crystal Structures from Powder Diffraction?'
+  authors:
+  - Dongyeop Woo
+  - Nofit Segal
+  - Nayoung Kim
+  - Minkyu Kim
+  - Rafael Gomez-Bombarelli
+  - Sungsoo Ahn
+  venue: ICLR
+  year: 2027
+  abbr: ICLR
+  arxiv: '2610.16480'
+  code: https://github.com/dongyeop3813/PXRD-Bench
+  # Abstract source: https://arxiv.org/abs/2610.16480v1
+  abstract: >-
+    Determining crystal structures from powder X-ray diffraction (PXRD) would enable routine
+    characterization of newly synthesized materials, including those absent from reference
+    databases. Generative models offer a promising approach, but existing evaluations remain
+    fragmented and largely assume single-phase samples with known composition. To fill this gap,
+    we introduce PXRD-Bench, a unified benchmark that extends evaluation to unknown per-element
+    atom counts and recovery of both structures in two-phase mixtures. It provides approximately
+    4.1 million training structures with simulated PXRD, tests generalization to unseen
+    compositions and structural prototypes, and evaluates recovery from experimental PXRD after
+    excluding structurally matching training entries. To provide a strong reference baseline, we
+    also introduce Bragglite, a PXRD-to-structure model developed through a systematic study of
+    PXRD modeling choices. It achieves a 44.2% Top-1 match rate on experimental RRUFF patterns
+    with known composition, 24.6% above the strongest prior baseline. Further analysis yields
+    several key findings: some models fail to benefit from experimental PXRD, while
+    generalization to unseen structural prototypes and recovery from two-phase mixtures remain
+    challenging. Together, our benchmark, systematic studies, and Bragglite clarify the
+    capabilities and limitations of current PXRD-to-structure models.
+- id: park2026code
+  type: conference
+  title: Blending experimental electron density information to protein-ligand interaction
+  authors:
+  - Seonghyun Park
+  - Shuan Chen
+  - Jun Jin Choong
+  - Noboru Kuno
+  - Gyubok Lee
+  - Kaushalya Madhawa
+  - Keisuke Ozawa
+  - Hikaru Shindo
+  - Sungsoo Ahn
+  venue: ICLR
+  year: 2027
+  abbr: ICLR
+  arxiv: '2610.14862'
+  code: https://github.com/seonghyun26/CoDE
+  # Abstract source: https://arxiv.org/abs/2610.14862v1
+  abstract: >-
+    Machine learning models for protein-ligand interactions commonly rely on atomic coordinates,
+    which are constructed by fitting molecular models to experimental electron-density maps.
+    However, most models represent each complex as a single fitted structure, which can omit
+    information about conformational heterogeneity, positional uncertainty, and local density
+    support for individual atoms at binding interfaces. To fill this gap, we present CoDE, a
+    Coordinate and Density Encoder, pre-trained on experimental density maps. We represent each
+    binding site on a shared three-dimensional voxel grid combining atomic occupancy,
+    experimental electron density, and its gradient magnitude. Using approximately 100K curated
+    complexes, we pre-train a channel-wise vision transformer to jointly reconstruct masked
+    atomic and density channels, learning a representation that integrates structural and
+    experimental information. We evaluate the frozen encoder on two downstream tasks: (i)
+    binding-affinity regression under leakage-controlled splits and (ii) pocket-conditioned
+    ligand generation. Across these settings, CoDE improves over an identically pre-trained
+    coordinate-only encoder and remains competitive with task-specific baselines, showing that
+    density complements fitted atomic coordinates for protein-ligand interaction modeling and
+    that the density-blended representation is useful for structure-based ligand generation.
+- id: jang2026soupfold
+  type: conference
+  title: Co-folding with a Soup of Representations
+  authors:
+  - Hyosoon Jang
+  - Taewon Kim
+  - Sungsoo Ahn
+  venue: ICLR
+  year: 2027
+  abbr: ICLR
+  arxiv: '2609.15552'
+  code: https://github.com/hsjang0/soupfold
+  # Abstract source: https://arxiv.org/abs/2609.15552v2
+  abstract: >-
+    Co-folding models such as AlphaFold3, Protenix, ESMFold2, and OpenDDE have advanced rapidly,
+    yet no single model consistently performs best across all biomolecular complexes. In this
+    paper, we show that their pair representations encode complementary information that can be
+    transferred across models to improve structure prediction. We introduce SoupFold, which
+    combines pair representations from multiple co-folding models in a common representation
+    space and generates structures from the combined representation. Importantly, SoupFold does
+    not retrain the co-folding models and learns only simple mappings to transfer
+    representations across models. We evaluate SoupFold on antibody-antigen, protein-protein,
+    protein-ligand, molecular glue, GPCR, and oligomeric complex prediction using AlphaFold3,
+    Protenix, ESMFold2, and OpenDDE. By combining representations across models, SoupFold
+    improves over individual co-folding models across the considered benchmarks.
+- id: kim2026madfield
+  type: conference
+  title: 'MADField: Multi-fidelity Amortized Density Field for Adsorption in Nanoporous Materials'
+  authors:
+  - Yoonho Kim
+  - Seongsu Kim
+  - Sungsoo Ahn
+  - Honghui Kim
+  venue: ICLR
+  year: 2027
+  abbr: ICLR
+  arxiv: '2606.21284'
+  selected: true
+  # Abstract source: https://arxiv.org/abs/2606.21284
+  abstract: >-
+    High-throughput computational screening of nanoporous materials for gas storage and separation
+    requires fast and accurate characterization of adsorption equilibrium. Particle-based grand
+    canonical Monte Carlo (GCMC) and density-based classical density functional theory (cDFT)
+    provide simulation-based estimates of gas uptake and adsorbate density fields, but their
+    speed-accuracy tradeoff remains insufficient for large-scale screening. In this work, we address
+    this gap with Multi-fidelity Amortized Density Field for Adsorption in Nanoporous Materials
+    (MADField), which reframes adsorption prediction as equilibrium density-field estimation.
+    MADField learns from two complementary fidelities, combining broad and scalable cDFT density
+    supervision with higher-fidelity GCMC density labels, and recovers gas uptake by integrating the
+    predicted density field. MADField improves uptake accuracy over the strongest baselines by 6.0x
+    for cDFT and 15.4x for GCMC, and its predicted fields accelerate cDFT solvers with 2.0x fewer
+    iteration steps while recovering 42 percent of cases that fail under standard settings. Finally,
+    we evaluate MADField for conventional CH4 working capacity screening on the 270k-structure
+    ARC-MOF database. Within this space of extremely rare high-capacity targets, 167 in total, the
+    model achieves 56x higher average precision than the strongest baseline and accelerates
+    inference by five orders of magnitude compared to GCMC. By prioritizing the MADField rankings,
+    selecting the top 1.7 percent of candidates recovers 95 percent of all targets, while the top 6
+    percent ensures 100 percent recall.
+- id: kim2026packora
+  type: conference
+  title: 'Packora: Systematic Design for Generative Molecular Crystal Structure Prediction'
+  authors:
+  - Nayoung Kim
+  - Kiyoung Seong
+  - Sungsoo Ahn
+  venue: ICLR
+  year: 2027
+  abbr: ICLR
+  arxiv: '2608.26962'
+  # Abstract source: https://arxiv.org/abs/2608.26962
+  abstract: >-
+    Molecular crystal structure prediction (CSP) is important in pharmaceuticals, agrochemicals, and
+    organic electronics, where subtle differences in molecular conformation and packing can strongly
+    affect material properties. We present Packora, a flow-based generative model for molecular CSP
+    that jointly predicts atomic coordinates and the lattice from molecular graphs. Packora supports
+    multi-component and organometallic crystals and can condition on any subset of molecular
+    conformers, stereochemical labels, and space-group information within a single model. Inspired
+    by the CCDC CSP blind test, we evaluate generation and ranking separately, using generation to
+    isolate generator quality and ranking to measure end-to-end performance under a common
+    relaxation and ranking pipeline. We also systematically study architecture, training,
+    conditioning, inference, and scaling, identifying an effective design based on cacheable
+    pairwise reasoning, training objective and numerical solver choices, conditioning dropout, and
+    balanced scaling of pairwise and single representations. Packora outperforms the baselines on
+    both structure generation and ranking benchmarks, achieving the best matched-budget coverage
+    across all six generation benchmarks, as well as higher experimental-form recovery, lower
+    experimental-form ranks, and faster convergence in ranking.
+- id: ram2027diffusion
+  type: conference
+  title: Diffusion Sampling of Adsorbate Configurations on Catalyst Surfaces
+  authors:
+  - Akhila Ram
+  - Minkyu Kim
+  - Juno Nam
+  - Sungsoo Ahn
+  - Aaron J Havens
+  - Benjamin Kurt Miller
+  - Rafael Gomez-Bombarelli
+  venue: ICLR
+  year: 2027
+  abbr: ICLR
+  html: https://openreview.net/forum?id=jrTPIJRwVx
+- id: seong2027exfitbench
+  type: conference
+  title: 'ExFiT-Bench: What Transfers When Universal Interatomic Potentials are Fine-Tuned on Experiments?'
+  authors:
+  - Kiyoung Seong
+  - Nayoung Kim
+  - Sungsoo Ahn
+  venue: ICLR
+  year: 2027
+  abbr: ICLR
+  html: https://openreview.net/forum?id=anOjWFxmTA
 - id: bae2026kfold
   type: preprint
   title: Predicting conformational changes induced by biomolecular interactions
@@ -69,103 +250,6 @@
     tractable foundation for sampling complex multi-state landscapes without retraining. These
     results demonstrate that formulating molecular assembly as an explicit structural transition
     moves structure prediction beyond static geometries toward capturing biomolecular dynamics.
-- id: woo2026pxrdbench
-  type: preprint
-  title: 'PXRD-Bench: How Close Are We to Determining Crystal Structures from Powder Diffraction?'
-  authors:
-  - Dongyeop Woo
-  - Nofit Segal
-  - Nayoung Kim
-  - Minkyu Kim
-  - Rafael Gomez-Bombarelli
-  - Sungsoo Ahn
-  venue: arXiv
-  year: 2026
-  abbr: '-'
-  arxiv: '2610.16480'
-  code: https://github.com/dongyeop3813/PXRD-Bench
-  cv_sort_order: 202610120934
-  # Abstract source: https://arxiv.org/abs/2610.16480v1
-  abstract: >-
-    Determining crystal structures from powder X-ray diffraction (PXRD) would enable routine
-    characterization of newly synthesized materials, including those absent from reference
-    databases. Generative models offer a promising approach, but existing evaluations remain
-    fragmented and largely assume single-phase samples with known composition. To fill this gap,
-    we introduce PXRD-Bench, a unified benchmark that extends evaluation to unknown per-element
-    atom counts and recovery of both structures in two-phase mixtures. It provides approximately
-    4.1 million training structures with simulated PXRD, tests generalization to unseen
-    compositions and structural prototypes, and evaluates recovery from experimental PXRD after
-    excluding structurally matching training entries. To provide a strong reference baseline, we
-    also introduce Bragglite, a PXRD-to-structure model developed through a systematic study of
-    PXRD modeling choices. It achieves a 44.2% Top-1 match rate on experimental RRUFF patterns
-    with known composition, 24.6% above the strongest prior baseline. Further analysis yields
-    several key findings: some models fail to benefit from experimental PXRD, while
-    generalization to unseen structural prototypes and recovery from two-phase mixtures remain
-    challenging. Together, our benchmark, systematic studies, and Bragglite clarify the
-    capabilities and limitations of current PXRD-to-structure models.
-- id: park2026code
-  type: preprint
-  title: Blending experimental electron density information to protein-ligand interaction
-  authors:
-  - Seonghyun Park
-  - Shuan Chen
-  - Jun Jin Choong
-  - Noboru Kuno
-  - Gyubok Lee
-  - Kaushalya Madhawa
-  - Keisuke Ozawa
-  - Hikaru Shindo
-  - Sungsoo Ahn
-  venue: arXiv
-  year: 2026
-  abbr: '-'
-  arxiv: '2610.14862'
-  code: https://github.com/seonghyun26/CoDE
-  cv_sort_order: 202610101232
-  # Abstract source: https://arxiv.org/abs/2610.14862v1
-  abstract: >-
-    Machine learning models for protein-ligand interactions commonly rely on atomic coordinates,
-    which are constructed by fitting molecular models to experimental electron-density maps.
-    However, most models represent each complex as a single fitted structure, which can omit
-    information about conformational heterogeneity, positional uncertainty, and local density
-    support for individual atoms at binding interfaces. To fill this gap, we present CoDE, a
-    Coordinate and Density Encoder, pre-trained on experimental density maps. We represent each
-    binding site on a shared three-dimensional voxel grid combining atomic occupancy,
-    experimental electron density, and its gradient magnitude. Using approximately 100K curated
-    complexes, we pre-train a channel-wise vision transformer to jointly reconstruct masked
-    atomic and density channels, learning a representation that integrates structural and
-    experimental information. We evaluate the frozen encoder on two downstream tasks: (i)
-    binding-affinity regression under leakage-controlled splits and (ii) pocket-conditioned
-    ligand generation. Across these settings, CoDE improves over an identically pre-trained
-    coordinate-only encoder and remains competitive with task-specific baselines, showing that
-    density complements fitted atomic coordinates for protein-ligand interaction modeling and
-    that the density-blended representation is useful for structure-based ligand generation.
-- id: jang2026soupfold
-  type: preprint
-  title: Co-folding with a Soup of Representations
-  authors:
-  - Hyosoon Jang
-  - Taewon Kim
-  - Sungsoo Ahn
-  venue: arXiv
-  year: 2026
-  abbr: '-'
-  arxiv: '2609.15552'
-  code: https://github.com/hsjang0/soupfold
-  cv_sort_order: 202609141336
-  # Abstract source: https://arxiv.org/abs/2609.15552v2
-  abstract: >-
-    Co-folding models such as AlphaFold3, Protenix, ESMFold2, and OpenDDE have advanced rapidly,
-    yet no single model consistently performs best across all biomolecular complexes. In this
-    paper, we show that their pair representations encode complementary information that can be
-    transferred across models to improve structure prediction. We introduce SoupFold, which
-    combines pair representations from multiple co-folding models in a common representation
-    space and generates structures from the combined representation. Importantly, SoupFold does
-    not retrain the co-folding models and learns only simple mappings to transfer
-    representations across models. We evaluate SoupFold on antibody-antigen, protein-protein,
-    protein-ligand, molecular glue, GPCR, and oligomeric complex prediction using AlphaFold3,
-    Protenix, ESMFold2, and OpenDDE. By combining representations across models, SoupFold
-    improves over individual co-folding models across the considered benchmarks.
 - id: kim2026atommof
   type: conference
   title: 'AtomMOF: All-Atom Flow Matching for MOF-Adsorbate Structure Prediction'
@@ -303,35 +387,6 @@
     multiple disease settings. Latent interventions further show that context can be removed at
     almost no cost to the other demands, leaving identity against fidelity as the remaining tension.
     Code is publicly available at https://github.com/yunhak0/scTrilemma .
-- id: kim2026packora
-  type: preprint
-  title: 'Packora: Systematic Design for Generative Molecular Crystal Structure Prediction'
-  authors:
-  - Nayoung Kim
-  - Kiyoung Seong
-  - Sungsoo Ahn
-  venue: arXiv
-  year: 2026
-  abbr: '-'
-  arxiv: '2608.26962'
-  cv_sort_order: 202608270000
-  # Abstract source: https://arxiv.org/abs/2608.26962
-  abstract: >-
-    Molecular crystal structure prediction (CSP) is important in pharmaceuticals, agrochemicals, and
-    organic electronics, where subtle differences in molecular conformation and packing can strongly
-    affect material properties. We present Packora, a flow-based generative model for molecular CSP
-    that jointly predicts atomic coordinates and the lattice from molecular graphs. Packora supports
-    multi-component and organometallic crystals and can condition on any subset of molecular
-    conformers, stereochemical labels, and space-group information within a single model. Inspired
-    by the CCDC CSP blind test, we evaluate generation and ranking separately, using generation to
-    isolate generator quality and ranking to measure end-to-end performance under a common
-    relaxation and ranking pipeline. We also systematically study architecture, training,
-    conditioning, inference, and scaling, identifying an effective design based on cacheable
-    pairwise reasoning, training objective and numerical solver choices, conditioning dropout, and
-    balanced scaling of pairwise and single representations. Packora outperforms the baselines on
-    both structure generation and ranking benchmarks, achieving the best matched-budget coverage
-    across all six generation benchmarks, as well as higher experimental-form recovery, lower
-    experimental-form ranks, and faster convergence in ranking.
 - id: seong2026discovering
   type: preprint
   title: Discovering Crystal Structure Prediction Algorithms with an AI Co-Scientist
@@ -366,40 +421,6 @@
     validation, transfer-guided interactive AI co-scientists can contribute to scientific algorithm
     discovery by identifying transferable modeling principles and combining them with targeted human
     domain guidance.
-- id: kim2026madfield
-  type: preprint
-  title: 'MADField: Multi-fidelity Amortized Density Field for Adsorption in Nanoporous Materials'
-  authors:
-  - Yoonho Kim
-  - Seongsu Kim
-  - Sungsoo Ahn
-  - Honghui Kim
-  venue: arXiv
-  year: 2026
-  abbr: '-'
-  arxiv: '2606.21284'
-  selected: true
-  cv_sort_order: 202606290000
-  # Abstract source: https://arxiv.org/abs/2606.21284
-  abstract: >-
-    High-throughput computational screening of nanoporous materials for gas storage and separation
-    requires fast and accurate characterization of adsorption equilibrium. Particle-based grand
-    canonical Monte Carlo (GCMC) and density-based classical density functional theory (cDFT)
-    provide simulation-based estimates of gas uptake and adsorbate density fields, but their
-    speed-accuracy tradeoff remains insufficient for large-scale screening. In this work, we address
-    this gap with Multi-fidelity Amortized Density Field for Adsorption in Nanoporous Materials
-    (MADField), which reframes adsorption prediction as equilibrium density-field estimation.
-    MADField learns from two complementary fidelities, combining broad and scalable cDFT density
-    supervision with higher-fidelity GCMC density labels, and recovers gas uptake by integrating the
-    predicted density field. MADField improves uptake accuracy over the strongest baselines by 6.0x
-    for cDFT and 15.4x for GCMC, and its predicted fields accelerate cDFT solvers with 2.0x fewer
-    iteration steps while recovering 42 percent of cases that fail under standard settings. Finally,
-    we evaluate MADField for conventional CH4 working capacity screening on the 270k-structure
-    ARC-MOF database. Within this space of extremely rare high-capacity targets, 167 in total, the
-    model achieves 56x higher average precision than the strongest baseline and accelerates
-    inference by five orders of magnitude compared to GCMC. By prioritizing the MADField rankings,
-    selecting the top 1.7 percent of candidates recovers 95 percent of all targets, while the top 6
-    percent ensures 100 percent recall.
 - id: seo2026vibeproteinbench
   type: preprint
   title: 'VibeProteinBench: An Evaluation Benchmark for Language-interfaced Vibe Protein Design'
