@@ -19,6 +19,10 @@ class ResearchMapTests(unittest.TestCase):
         data = copy.deepcopy(self.data)
         mutate(data)
         return map_module.validate(data, self.publications, self.pool)
+    def test_openreview_source_exceptions_are_narrow(self):
+        for key in ('ram2027diffusion', 'seong2027exfitbench', 'woo2026pxrdbench'):
+            errors = self.errors_for(lambda data: next(w for w in data['works'] if w['id'] == key)['sources'][0].update(url='https://openreview.net/pdf?id=unrelated'))
+            self.assertTrue(any(f'{key}: prefer arXiv' in error for error in errors))
 
     def test_corpus_and_reports_are_consistent(self):
         self.assertEqual(map_module.validate(self.data, self.publications, self.pool), [])
@@ -99,9 +103,9 @@ class ResearchMapTests(unittest.TestCase):
     def test_chronology_rejects_later_events_and_unverified_authorship(self):
         errors = self.errors_for(lambda data: data['works'][0]['chronology'].update(date='2026-12-06'))
         self.assertTrue(any('earliest eligible event' in error for error in errors))
-        errors = self.errors_for(lambda data: data['works'][0]['chronology']['events'][0].pop('author'))
+        errors = self.errors_for(lambda data: next(w for w in data['works'] if w['id'] == 'woo2026pxrdbench')['chronology']['events'][0].pop('author'))
         self.assertTrue(any('verify authorship' in error for error in errors))
-        errors = self.errors_for(lambda data: data['works'][0]['chronology']['events'][0].update(source='https://arxiv.org/abs/2602.07351'))
+        errors = self.errors_for(lambda data: next(w for w in data['works'] if w['id'] == 'woo2026pxrdbench')['chronology']['events'][0].update(source='https://arxiv.org/abs/2602.07351'))
         self.assertTrue(any('source must match its version' in error for error in errors))
 
     def test_biorxiv_chronology_is_verified_and_versioned(self):
@@ -117,7 +121,7 @@ class ResearchMapTests(unittest.TestCase):
         overview = figures.find("div[@class='rm-vertical']")
         layout = map_module.timeline_layout(self.data, self.publications)
         stations = [node for node in overview.iter('a') if node.get('class') == 'rm-static-paper rm-themed']
-        self.assertEqual(len(stations), 79)
+        self.assertEqual(len(stations), len(self.data['works']))
         for station in stations:
             work = next(work for work in self.data['works'] if work['id'] == station.get('data-work'))
             self.assertEqual(station.get('href'), layout['paper_urls'][work['id']])
@@ -145,9 +149,9 @@ class ResearchMapTests(unittest.TestCase):
             edges = [node for node in route.iter('g') if node.get('class') == 'rm-connection']
             self.assertEqual([(node.get('data-from'), node.get('data-to')) for node in edges],
                              [(a['id'], b['id']) for a, b in zip(members, members[1:])])
-        self.assertEqual(len([node for node in overview.iter('text') if node.get('class') == 'rm-work-label rm-compact-label']), 79)
+        self.assertEqual(len([node for node in overview.iter('text') if node.get('class') == 'rm-work-label rm-compact-label']), len(self.data['works']))
         markers = [node for node in overview.iter() if node.get('class') == 'rm-station']
-        self.assertEqual(len(markers), 79)
+        self.assertEqual(len(markers), len(self.data['works']))
         self.assertTrue(all(node.tag == 'circle' and node.get('r') == '9' for node in markers))
         self.assertTrue(all(node.get('r') == '16' for node in overview.iter('circle') if node.get('class') == 'rm-hit'))
         self.assertNotIn('rm-timeline-axis', map_module.render_overview(self.data, self.publications))
@@ -166,10 +170,10 @@ class ResearchMapTests(unittest.TestCase):
         stations = list(vertical.iter('a'))
         icons = [node for node in stations if node.get('class') == 'rm-static-paper rm-themed']
         captions = [node for node in vertical.iter('div') if node.get('class') == 'rm-paper-caption rm-themed']
-        self.assertEqual(len(icons), 79)
-        self.assertEqual(len(captions), 79)
-        self.assertEqual(len(list(vertical.iter('text'))), 158)
-        self.assertEqual(len([node for node in vertical.iter('g') if node.get('class') == 'rm-connection']), 97)
+        self.assertEqual(len(icons), len(self.data['works']))
+        self.assertEqual(len(captions), len(self.data['works']))
+        self.assertEqual(len(list(vertical.iter('text'))), 2 * len(self.data['works']))
+        self.assertEqual(len([node for node in vertical.iter('g') if node.get('class') == 'rm-connection']), 99)
         for caption in captions:
             work = next(work for work in self.data['works'] if work['id'] == caption.get('data-work'))
             summary = caption.find("div[@class='rm-caption-summary']")

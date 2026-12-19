@@ -116,7 +116,7 @@ ASSD retains its bibliographic discrepancy: the [official TMLR archive](https://
 
 When editing dates, keep the top-level selected event consistent with the earliest `events` entry. The validator rejects later selections, missing version pins, and unverified authorship fields.
 
-Prefer arXiv links already present in the bibliography and pin the version reviewed. When only partial evidence is available, set `review_status: partial`, explain the boundary in `coverage_note`, and limit claims accordingly. HoliMol, DND, and STGG remain partial reviews. Sources and chronology do not use OpenReview.
+Prefer arXiv links already present in the bibliography and pin the version reviewed. When only partial evidence is available, set `review_status: partial`, explain the boundary in `coverage_note`, and limit claims accordingly. HoliMol, DND, and STGG remain partial reviews. Sources generally exclude OpenReview. The only source exceptions are the OpenReview PDFs for `ram2027diffusion` and `seong2027exfitbench`; their chronology uses the conference notification date, not OpenReview.
 
 ## Regenerate and check
 

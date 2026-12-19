@@ -235,7 +235,7 @@ def validate(data, publications, pool):
             raw_url = source.get('url', '')
             url = raw_url if isinstance(raw_url, str) else ''
             require(urlparse(url).scheme == 'https' and bool(urlparse(url).netloc), f'{key}: source URL must be HTTPS')
-            require('openreview.net' not in url, f'{key}: prefer arXiv or an accessible author/publisher source')
+            require('openreview.net' not in url or (key in {'ram2027diffusion', 'seong2027exfitbench'} and ids == [key] and url == pubs.get(key, {}).get('html', '').replace('/forum?', '/pdf?')), f'{key}: prefer arXiv or an accessible author/publisher source')
             for field in ('label', 'locator'):
                 require(text(source.get(field)), f'{key}: source {field} missing')
             if url.startswith('https://arxiv.org/'):

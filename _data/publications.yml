@@ -179,6 +179,8 @@
   year: 2027
   abbr: ICLR
   html: https://openreview.net/forum?id=jrTPIJRwVx
+  abstract: >-
+    Reliable adsorption-energy estimation in heterogeneous catalysis requires sampling diverse low-energy adsorbate configurations on a slab, but existing data-driven methods rely on dense per-system placement labels that are computationally expensive to obtain and typically constrain the search to global rigid-body translations and rotations. We instead cast adsorbate placement as conditional Boltzmann sampling under an energy induced by a pretrained ML interatomic potential, which removes the need for dense per-system placement labels and exposes the full adsorbate coordinate space, including internal conformer degrees of freedom. We introduce AdsorbSample, an energy-trained conditional diffusion sampler whose source, controller, and differentiable restraint potentials are tailored to adsorbate--surface geometry, so that physically implausible configurations are suppressed in the proposal. On the OC20-Dense benchmarks, AdsorbSample achieves the highest MLIP Pass@(k) of all compared methods at every evaluated budget. In DFT-verified success, it improves over search-based placement at low sampling budgets and matches or exceeds learned placement models, while remaining competitive in post-relaxation validity and diversity.
 - id: seong2027exfitbench
   type: conference
   title: 'ExFiT-Bench: What Transfers When Universal Interatomic Potentials are Fine-Tuned on Experiments?'
@@ -190,6 +192,8 @@
   year: 2027
   abbr: ICLR
   html: https://openreview.net/forum?id=anOjWFxmTA
+  abstract: >-
+    Universal machine learning interatomic potentials (uMLIPs) are now widely adopted to enable simulations across diverse materials, which makes their evaluation increasingly important. Most benchmarks measure agreement with density functional theory (DFT), while some compare properties predicted by pretrained models with experiment. When measurements are available, however, a potential can be fine-tuned to match them before further use. We introduce ExFiT-Bench to evaluate uMLIPs in this setting. The benchmark focuses on ensemble-derived properties, for which experimental measurements provide no labels for individual configurations. Under a shared protocol, we fine-tune six uMLIPs on five tasks spanning elastic constants, a phase transition and a liquid structure factor in titanium, diamond and MgO. We evaluate the target observable and transfer to held-out temperatures, another polymorph, other observables and compositions. Fine-tuning reduces the on-target error for every model on every task, but the pretrained ranking does not consistently carry over. The correction often transfers to new conditions of the target observable, but transfer across observables and compositions is less reliable and can reduce accuracy. We release the benchmark data, code and a leaderboard for evaluating new uMLIPs and fine-tuning methods.
 - id: bae2026kfold
   type: preprint
   title: Predicting conformational changes induced by biomolecular interactions
