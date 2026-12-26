@@ -248,42 +248,44 @@ def flux():
 
 
 def curvature():
-    p = lambda z: np.exp(-z**2 / 2)
-    dp = lambda z: -z * p(z)
-    x = np.linspace(-3, 3, 500)
-    h = 0.8
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), layout="constrained")
-    for ax, c in zip(axes, (-1.0, 0.0)):
-        bare(ax)
+    """Slope moves probability through an interval; curvature makes it pile up or drain.
+
+    For kicks of fixed size h, (inflow - outflow) / h equals the average of the two
+    neighbors minus the center value, so both readings appear in each panel.
+    """
+    h, k = 1.0, 0.42
+    cases = (
+        ("(a) Slope", lambda z: 0.78 - 0.24 * z, "in $=$ out", "no change", bfs.MUTED),
+        ("(b) Peak", lambda z: 1.08 - k * z**2, "out $>$ in", "density falls", bfs.RED),
+        ("(c) Valley", lambda z: 0.52 + k * z**2, "in $>$ out", "density rises", bfs.BLUE),
+    )
+    x = np.linspace(-1.28, 1.28, 300)
+    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.75), layout="constrained")
+    for ax, (title, p, balance, result, color) in zip(axes, cases):
+        inside = np.linspace(-h / 2, h / 2, 100)
         ax.fill_between(x, p(x), color=bfs.PURPLE_LIGHT, lw=0)
+        ax.fill_between(inside, p(inside), color=bfs.PURPLE, alpha=0.24, lw=0)
         ax.plot(x, p(x), color=bfs.PURPLE)
-        ax.set(xlim=(-3, 3), ylim=(0, 1.36))
-        ax.set_xticks([c - h, c, c + h], [r"$x{-}\sigma$", r"$x$", r"$x{+}\sigma$"])
+        for z in (-h / 2, h / 2):
+            ax.plot([z, z], [0, p(z)], color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
+            flux = 0.5 * (p(z - h / 2) - p(z + h / 2)) / h      # net crossing at the boundary
+            half = 1.35 * flux
+            arrow(ax, (z - half, 0.2), (z + half, 0.2), bfs.TEAL, 2.4)
+        average, center = 0.5 * (p(-h) + p(h)), p(0.0)
+        change = 0.5 * (p(-h) - p(0)) - 0.5 * (p(0) - p(h))
+        assert np.isclose(change, average - center)
+        ax.plot([-h, h], [p(-h), p(h)], color=bfs.TEXT, lw=1, ls=(0, (2, 2)), zorder=4)
+        ax.plot([-h, h], [p(-h), p(h)], "o", color=bfs.TEXT, ms=4, zorder=6)
+        if abs(average - center) > 1e-9:
+            arrow(ax, (0, center), (0, average), color, 2.4)
+        ax.plot(0, center, "o", color=bfs.PURPLE_STRONG, ms=5.5, zorder=7)
+        bare(ax)
         ax.margins(0)
-
-    ax, c = axes[0], -1.0
-    line = lambda z: p(c) + dp(c) * (z - c)
-    z = np.array([c - 1.0, c + 1.0])
-    ax.plot(z, line(z), color=bfs.TEXT, lw=1.4)
-    ax.plot([c - h, c + h], [p(c)] * 2, color=bfs.MUTED, lw=1, ls=(0, (3, 3)))
-    arrow(ax, (c - h, p(c)), (c - h, line(c - h)), bfs.RED)
-    arrow(ax, (c + h, p(c)), (c + h, line(c + h)), bfs.GREEN)
-    ax.text(c - h - 0.1, (p(c) + line(c - h)) / 2, r"$-\sigma p'$", color=bfs.RED, ha="right", va="center")
-    ax.text(c + h + 0.1, p(c) + 0.10, r"$+\sigma p'$", color=bfs.GREEN, ha="left", va="center")
-    ax.plot(c, p(c), "o", color=bfs.TEXT, ms=5, zorder=6)
-    ax.set_title("(a) Slope cancels", loc="left")
-
-    ax, c = axes[1], 0.0
-    avg = p(h)
-    ax.plot([-h, h], [avg, avg], color=bfs.TEAL, lw=1.4)
-    ax.plot([-h, h], [avg, avg], "o", color=bfs.TEAL, ms=5, zorder=6)
-    ax.plot(0, 1, "o", color=bfs.TEXT, ms=5, zorder=6)
-    arrow(ax, (0, 1), (0, avg), bfs.RED)
-    ax.annotate(r"$\approx\frac{\sigma^2}{2}\,p''<0$", xy=(0.06, 0.87), xytext=(0.95, 1.12),
-                color=bfs.RED, ha="left", va="center",
-                arrowprops=dict(arrowstyle="-", color=bfs.RED, lw=0.8, shrinkA=2, shrinkB=2))
-    ax.text(0, 0.42, "neighbor average", color=bfs.TEAL, ha="center", va="top", fontsize=10)
-    ax.set_title("(b) Curvature survives", loc="left")
+        ax.set(xlim=(-1.28, 1.28), ylim=(0, 1.28))
+        ax.set_xticks([-h, 0, h], [r"$x{-}\sigma$", r"$x$", r"$x{+}\sigma$"])
+        ax.tick_params(axis="x", length=0)
+        ax.set_title(title, loc="center")
+        ax.set_xlabel(balance + "\n" + result, color=color, fontsize=11, linespacing=1.35)
     save(fig, "fp_curvature")
 
 

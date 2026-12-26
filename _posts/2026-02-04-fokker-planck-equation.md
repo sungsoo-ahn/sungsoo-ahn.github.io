@@ -99,6 +99,21 @@ $$\frac{\partial p_t}{\partial t} = -\nabla \cdot \mathbf{J}_t, \qquad \mathbf{J
 
 This is the Fokker-Planck equation, because the divergence of the gradient $$\nabla p_t$$ is the Laplacian $$\Delta p_t$$.
 
+### From slope to curvature
+
+The diffusion flux depends on the slope of the density, a first derivative. The Fokker-Planck equation contains the Laplacian, a second derivative. The step between them is conservation. A flux only carries probability through an interval. The density inside changes when the flux at one end differs from the flux at the other.
+
+- **A constant slope cancels.** Probability flows downhill, but it leaves as fast as it arrives. The density stays the same.
+- **Curvature survives.** At a peak, the density slopes down on both sides, so probability flows out on both sides and the density falls. In a valley, it flows in from both sides and the density rises.
+
+We can check this with the count above. Take an interval of width $$\sigma$$ centered at $$x$$. The net crossing is $$\frac{\sigma}{2}\,[p_t(x-\sigma) - p_t(x)]$$ at the left end and $$\frac{\sigma}{2}\,[p_t(x) - p_t(x+\sigma)]$$ at the right end. Inflow minus outflow, divided by the width $$\sigma$$, is
+
+$$\underbrace{\frac{p_t(x-\sigma) + p_t(x+\sigma)}{2}}_{\text{average of neighbors}} - \;p_t(x) \;\approx\; \frac{\sigma^2}{2}\,\frac{\partial^2 p_t}{\partial x^2}$$
+
+This gives a second way to read the diffusion term. Noise moves the density at each point toward the average of its neighbors. On a straight slope, that average equals the value in the middle, so nothing changes. At a peak it is lower, and in a valley it is higher.
+
+{% include figure.liquid loading="eager" path="assets/img/blog/fp_curvature.svg" alt="Three densities with an interval marked around x. On a straight slope, equal arrows enter and leave. At a peak, arrows leave on both sides and the center moves down to the average of its neighbors. In a valley, arrows enter from both sides and the center moves up." class="img-fluid rounded" zoomable=true caption="Slope moves probability; curvature accumulates it. Teal arrows show the diffusion flux at the two ends of the shaded interval. The dotted line joins the neighbors at \(x \pm \sigma\), and its midpoint is their average. (a) On a straight slope, inflow equals outflow, and the average matches the density at \(x\). (b) At a peak, both arrows point out, and the average is lower. (c) In a valley, both arrows point in, and the average is higher." %}
+
 ### The two fluxes together
 
 In the plane, we can see how the two fluxes combine:
@@ -153,7 +168,7 @@ This expansion explains why the noise contributes exactly two spatial derivative
 - **The second derivative survives.** The squared kick has mean $$g^2\,\Delta t$$, the same order as the time step.
 - **Higher derivatives vanish.** Odd moments are zero by symmetry, and even moments from the fourth onward are $$\mathcal{O}(\Delta t^2)$$.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/fp_curvature.svg" alt="Left: a tangent line on the slope of a bell curve, with equal upward and downward arrows at two neighbors. Right: at the top of the bell curve, the average of two neighbors lies below the peak." class="img-fluid rounded" zoomable=true caption="Averaging over kicks of size \(\sigma = g\sqrt{\Delta t}\). (a) The linear part of the density, shown by the tangent line, changes by equal and opposite amounts on the two sides and cancels. (b) At a peak, both neighbors are lower, so the average falls by about \(\frac{\sigma^2}{2}\lvert p^{\prime\prime}\rvert\). In a valley, the sign reverses and the density rises." %}
+The first two points are the slope and curvature argument again. The linear part of the density averages out, and the quadratic part does not. The third point is new: it shows that nothing beyond curvature matters in the limit.
 
 In $$D$$ dimensions, the coordinates of $$\boldsymbol{\epsilon}$$ are independent, so $$\mathbb{E}[\epsilon_i \epsilon_j] = g^2\,\Delta t\,\delta_{ij}$$. Only the diagonal of the Hessian remains, and its sum is the Laplacian:
 
