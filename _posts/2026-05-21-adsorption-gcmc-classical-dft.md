@@ -2,7 +2,7 @@
 layout: post
 title: "Filling a Pore: Gas Adsorption for ML Researchers"
 date: 2026-05-21
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 description: "How much gas fits in a pore? Isotherms, grand canonical Monte Carlo, classical DFT, and what a machine learning model should predict."
 post_type: tutorial
 editorial_status: human-reviewed
@@ -162,6 +162,16 @@ Setting the derivative of $$\Omega$$ to zero gives the formula in the loop. If y
 The integral is known exactly. Everything difficult sits in $$F_{\text{crowd}}$$, which papers call the **excess free energy functional**. The theory says that it exists, and that it does not depend on the walls. It does not tell us what it is. For beads on a line, <span id="cite-percus1976"></span>[Percus (1976)](#ref-percus1976) found the exact form, and this is why the teal curve above lands on the Monte Carlo result.
 
 **For real molecules in three dimensions, nobody knows the exact functional, and every program uses an approximation.** This is the one sentence to remember about labels from classical DFT. A better solver does not remove the error, because the error is in the functional.
+
+### Two routes to one density
+
+The tube made both methods easy to draw. In a real material they look like this, for carbon dioxide in a crystal with long hexagonal channels:
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/adsorption_gcmc_cdft_particle_density.png" class="img-fluid" zoomable=true alt="Panel a: Monte Carlo deletes, inserts, moves and rotates carbon dioxide molecules in a crystal with hexagonal channels, and averages the number of molecules over many snapshots. Panel b: classical DFT turns a faint initial density into a converged density along the channel walls, whose integral is the uptake. Panel c: the Monte Carlo snapshots are averaged into a density that also follows the channel walls." caption="Two routes to the density of gas in a crystal. (a) Monte Carlo collects snapshots of molecules, and the average count is the uptake. (b) Classical DFT starts from a guess and iterates to the converged density, and its integral is the uptake. (c) Averaging the Monte Carlo snapshots on a grid gives a density too, so the two methods can be compared point by point. Adapted from our MADField project." %}
+
+Each panel has a partner in the tube. Panel (a) is the row of beads that changes move by move. Carbon dioxide is a rod and not a ball, so the moves also rotate it. Panel (b) is the teal curve that settles step by step. Panel (c) is the histogram that grows under the beads.
+
+The uptake can be read from either route, by counting molecules or by integrating the density. **The density is the common language of the two methods.** We will use it to compare them, and later to train a model on both.
 
 ## Where Each One Struggles
 
