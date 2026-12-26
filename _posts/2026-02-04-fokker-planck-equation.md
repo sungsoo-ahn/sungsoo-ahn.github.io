@@ -65,6 +65,8 @@ Particles move, but they are never created or destroyed. The probability inside 
 
 $$\frac{\partial p_t}{\partial t} \approx \frac{J_t(x) - J_t(x+\Delta x)}{\Delta x} \;\longrightarrow\; -\frac{\partial J_t}{\partial x}$$
 
+{% include figure.liquid loading="eager" path="assets/img/blog/fp_flux_slab.svg" alt="A two-peaked density with an interval marked by dashed lines. A long arrow enters from the left, a short arrow leaves on the right, and the density inside the interval is slightly higher a moment later." class="img-fluid rounded" zoomable=true caption="Probability is conserved across an interval. More flows in at \(x\) than flows out at \(x+\Delta x\), so probability accumulates and the density inside rises. The blue curve is the exact density a short time later. Arrow lengths are proportional to the flux." %}
+
 In $$D$$ dimensions, this becomes the **continuity equation** $$\partial_t p_t = -\nabla \cdot \mathbf{J}_t$$. The Fokker-Planck equation has exactly this form, because the Laplacian is the divergence of a gradient:
 
 $$\frac{\partial p_t}{\partial t} = -\nabla \cdot \mathbf{J}_t, \qquad \mathbf{J}_t = \underbrace{\mathbf{f}\,p_t}_{\text{drift flux}} \; \underbrace{-\,\frac{g^2}{2}\,\nabla p_t}_{\text{diffusion flux}}$$
@@ -157,7 +159,7 @@ $$m(t) = m_0\,e^{-t}, \qquad v(t) = 1 + (v_0 - 1)\,e^{-2t}$$
 
 The mean decays to zero and the variance approaches one, whatever the starting point. The process forgets its initial condition and converges to $$\mathcal{N}(0,1)$$.
 
-The Fokker-Planck equation is linear in $$p$$, so a mixture of solutions is also a solution. An equal mixture of Gaussians started at $$\pm 1.7$$ with standard deviation $$0.3$$ therefore has a closed-form density at every time. It is a small stand-in for a data distribution with two modes, and it is the example in the opening figure. (The flux figure used the same SDE in the plane, with three Gaussians.) We can compare the exact density with a direct simulation:
+The Fokker-Planck equation is linear in $$p$$, so a mixture of solutions is also a solution. An equal mixture of Gaussians started at $$\pm 1.7$$ with standard deviation $$0.3$$ therefore has a closed-form density at every time. It is a small stand-in for a data distribution with two modes, and it is the example in the opening figure and the interval figure. (The figure of the two fluxes used the same SDE in the plane, with three Gaussians.) We can compare the exact density with a direct simulation:
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_simulation_check.svg" alt="Histograms of simulated particles at three times, with the exact density curve closely following each histogram." class="img-fluid rounded" zoomable=true caption="Exact Fokker-Planck solution (curve) against a histogram of 100,000 particles simulated with Euler-Maruyama (time step 0.005). The particles never see the density equation, yet their histogram follows its solution." %}
 

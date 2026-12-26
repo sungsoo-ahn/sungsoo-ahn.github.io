@@ -95,6 +95,45 @@ def scene():
     plt.close(fig)
 
 
+def flux_slab():
+    """One interval: inflow minus outflow changes the density inside."""
+    t, later = 0.3, 0.36
+    a, b = -0.85, -0.25
+    x = np.linspace(-3, 3, 800)
+    p, q = model.density(x, t), model.density(x, later)
+    J = lambda z: model.ode_velocity(z, t) * model.density(z, t)     # total flux
+    s = (x >= a) & (x <= b)
+    gain = np.trapezoid((q - p)[s], x[s])
+    print(f"slab: J(x)={J(a):.4f}, J(x+dx)={J(b):.4f}, (inflow-outflow)*dt="
+          f"{(J(a) - J(b)) * (later - t):.4f}, mass gained={gain:.4f}, min gain {(q - p)[s].min():.4f}")
+    fig, ax = plt.subplots(figsize=(WIDTH, 2.7), layout="constrained")
+    ax.fill_between(x, p, color=bfs.PURPLE_LIGHT, lw=0)
+    ax.fill_between(x[s], p[s], color=bfs.PURPLE, alpha=0.26, lw=0)
+    ax.fill_between(x[s], p[s], q[s], color=bfs.BLUE, alpha=0.75, lw=0)
+    ax.plot(x, p, color=bfs.PURPLE)
+    ax.plot(x[s], q[s], color=bfs.BLUE, lw=1.8)
+    for z in (a, b):
+        ax.plot([z, z], [0, 0.335], color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
+    k, y = 4.0, 0.052
+    arrow(ax, (a - k * J(a), y), (a, y), bfs.TEXT, 2.8)
+    arrow(ax, (b, y), (b + k * J(b), y), bfs.TEXT, 2.8)
+    ax.text(a - k * J(a) / 2, y + 0.012, r"$J_t(x)$", ha="center", va="bottom", fontsize=12)
+    ax.text(b + 0.08, y + 0.012, r"$J_t(x{+}\Delta x)$", ha="left", va="bottom", fontsize=12)
+    ax.text(a - k * J(a) / 2, y - 0.012, "inflow", ha="center", va="top")
+    ax.text(b + 0.08, y - 0.012, "outflow", ha="left", va="top")
+    mid = 0.5 * (a + b)
+    top = model.density(np.array(mid), later)
+    ax.annotate("density rises", xy=(mid, top), xytext=(mid, 0.355), ha="center", va="bottom",
+                color=bfs.BLUE, arrowprops=dict(arrowstyle="-", color=bfs.BLUE, lw=0.9, shrinkA=1, shrinkB=1))
+    ax.text(1.95, 0.262, r"$p_t(x)$", color=bfs.PURPLE_STRONG, fontsize=13, ha="left")
+    bare(ax)
+    ax.margins(0)
+    ax.set(xlim=(-3, 3), ylim=(0, 0.4))
+    ax.set_xticks([a, b], [r"$x$", r"$x{+}\Delta x$"])
+    ax.tick_params(axis="x", length=0)
+    save(fig, "fp_flux_slab")
+
+
 def flux():
     """Drift flux + diffusion flux = total flux, for the planar example."""
     t, lim, y0 = 0.2, 2.75, 0.4
@@ -260,6 +299,7 @@ if __name__ == "__main__":
         render()
     if SCENE.exists():
         scene()
+    flux_slab()
     flux()
     curvature()
     check()
