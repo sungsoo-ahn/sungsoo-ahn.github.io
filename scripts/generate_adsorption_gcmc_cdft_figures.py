@@ -1,447 +1,309 @@
-"""
-Generate figures for the adsorption / GCMC / classical DFT blog post.
+"""Generate the figures of the adsorption post.
 
-The particle-density overview is a restored PNG from the original post and is
-intentionally not regenerated here.
+    python scripts/adsorption_tube.py DATA_DIR
+    python scripts/adsorption_mof5.py DATA_DIR gcmc      # then dft, then movie
+    blender -b --factory-startup -P scripts/render_adsorption.py -- DATA_DIR mof    # then tube
+    python scripts/generate_adsorption_gcmc_cdft_figures.py DATA_DIR [name ...]
+
+Colors: amber is the framework alone (no crowding), purple is Monte Carlo, teal is classical DFT.
 """
 
-from html import escape
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+import sys
 
-import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Rectangle
+import numpy as np
 
+import adsorption_mof5 as mof
+import adsorption_tube as tube
 import blog_figure_style as bfs
+from generate_fokker_planck_figures import WIDTH, animate, canvas, feathered, save
 
-bfs.use_blog_style()
-
-
-TEXT_COLOR = bfs.TEXT
-ARROW_COLOR = bfs.MUTED
-
-BOX_MAIN = bfs.PURPLE_LIGHT
-EDGE_MAIN = bfs.PURPLE
-BOX_HIGHLIGHT = bfs.AMBER_LIGHT
-EDGE_HIGHLIGHT = bfs.AMBER
-BOX_OUTPUT = bfs.GREEN_LIGHT
-EDGE_OUTPUT = bfs.GREEN
-BOX_CORRECTION = bfs.PURPLE_SOFT
-EDGE_CORRECTION = bfs.PURPLE_STRONG
-
-COLOR_ACCEPT = bfs.GREEN
-COLOR_REJECT = bfs.RED
-COLOR_FRAMEWORK = bfs.MUTED
-COLOR_METHANE = bfs.AMBER
-COLOR_DENSITY = bfs.PURPLE
-
-DENSITY_CMAP = LinearSegmentedColormap.from_list(
-    "purple_density",
-    ["#fbf9ff", bfs.PURPLE_LIGHT, "#c8b8fb", bfs.PURPLE],
-)
+ROSE = "#D23F63"
+X, L = tube.X, tube.L
+DENSITY = LinearSegmentedColormap.from_list("density", ["#FFFFFF", "#D9CCFB", "#8E6BF0", "#4B2A9B", "#24104F"])
 
 
-class Svg:
-    """Small native-SVG helper for explanatory diagrams."""
-
-    def __init__(self, width: int, height: int):
-        self.width = width
-        self.height = height
-        self.parts: list[str] = []
-
-    def add(self, raw: str) -> None:
-        self.parts.append(raw)
-
-    def text(
-        self,
-        x: float,
-        y: float,
-        value: str,
-        *,
-        size: int = 18,
-        weight: int | str = 500,
-        fill: str = TEXT_COLOR,
-        anchor: str = "middle",
-        lines: list[str] | None = None,
-        italic: bool = False,
-    ) -> None:
-        items = lines if lines is not None else value.split("\n")
-        line_height = size * 1.22
-        start = y - line_height * (len(items) - 1) / 2
-        tspans = []
-        for i, item in enumerate(items):
-            tspans.append(
-                f'<tspan x="{x:.1f}" y="{start + i * line_height:.1f}">{escape(item)}</tspan>'
-            )
-        style = "font-style:italic;" if italic else ""
-        self.add(
-            f'<text text-anchor="{anchor}" font-size="{size}" font-weight="{weight}" '
-            f'fill="{fill}" style="{style}">{"".join(tspans)}</text>'
-        )
-
-    def rect(
-        self,
-        x: float,
-        y: float,
-        w: float,
-        h: float,
-        *,
-        fill: str = "white",
-        stroke: str = bfs.GRID,
-        sw: float = 1.6,
-        rx: float = 10,
-        opacity: float = 1.0,
-    ) -> None:
-        self.add(
-            f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" '
-            f'rx="{rx:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{sw:.1f}" '
-            f'opacity="{opacity:.2f}"/>'
-        )
-
-    def circle(self, x: float, y: float, r: float, *, fill: str, stroke: str = "white", sw: float = 1.0, opacity: float = 1.0) -> None:
-        self.add(
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="{sw:.1f}" opacity="{opacity:.2f}"/>'
-        )
-
-    def line(self, x1: float, y1: float, x2: float, y2: float, *, stroke: str = ARROW_COLOR, sw: float = 2.0, dashed: bool = False, marker: str | None = None, opacity: float = 1.0) -> None:
-        dash = ' stroke-dasharray="6 6"' if dashed else ""
-        marker_attr = f' marker-end="url(#{marker})"' if marker else ""
-        self.add(
-            f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-            f'stroke="{stroke}" stroke-width="{sw:.1f}" stroke-linecap="round"{dash}{marker_attr} '
-            f'opacity="{opacity:.2f}"/>'
-        )
-
-    def svg(self) -> str:
-        defs = (
-            '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" '
-            'markerWidth="8" markerHeight="8" orient="auto-start-reverse">'
-            f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{ARROW_COLOR}"/></marker>'
-            '<marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" '
-            'markerWidth="8" markerHeight="8" orient="auto-start-reverse">'
-            f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{EDGE_MAIN}"/></marker>'
-        )
-        style = (
-            "<style>"
-            "text{font-family:Arial,Helvetica,'DejaVu Sans',sans-serif;dominant-baseline:middle}"
-            f".caption{{fill:{bfs.MUTED};font-size:15px;font-weight:500}}"
-            "</style>"
-        )
-        return (
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.width}" height="{self.height}" '
-            f'viewBox="0 0 {self.width} {self.height}"><rect width="100%" height="100%" fill="white"/>'
-            f"<defs>{defs}</defs>{style}{''.join(self.parts)}</svg>\n"
-        )
+def figure(width, height):
+    return plt.figure(figsize=(width, height), dpi=200, facecolor="white")
 
 
-def _mini_framework(svg: Svg, x: float, y: float, w: float, h: float, *, density: bool = False, samples: int = 7) -> None:
-    svg.rect(x, y, w, h, fill="white", stroke=bfs.SPINE, sw=1.3, rx=4)
-    node_color = bfs.MUTED
-    for px, py in [(0.16, 0.20), (0.82, 0.25), (0.22, 0.72), (0.78, 0.68), (0.50, 0.48)]:
-        svg.circle(x + px * w, y + py * h, 4.4, fill=node_color, stroke="white", sw=0.8)
-    svg.line(x + 0.16 * w, y + 0.20 * h, x + 0.50 * w, y + 0.48 * h, stroke=bfs.SPINE, sw=1.3)
-    svg.line(x + 0.82 * w, y + 0.25 * h, x + 0.50 * w, y + 0.48 * h, stroke=bfs.SPINE, sw=1.3)
-    svg.line(x + 0.22 * w, y + 0.72 * h, x + 0.50 * w, y + 0.48 * h, stroke=bfs.SPINE, sw=1.3)
-    svg.line(x + 0.78 * w, y + 0.68 * h, x + 0.50 * w, y + 0.48 * h, stroke=bfs.SPINE, sw=1.3)
-
-    if density:
-        for px, py, r, alpha in [
-            (0.36, 0.66, 18, 0.28),
-            (0.58, 0.42, 24, 0.34),
-            (0.71, 0.32, 13, 0.24),
-        ]:
-            svg.circle(x + px * w, y + py * h, r, fill=COLOR_DENSITY, stroke="none", sw=0, opacity=alpha)
-    else:
-        pts = [
-            (0.32, 0.64),
-            (0.42, 0.58),
-            (0.62, 0.40),
-            (0.70, 0.33),
-            (0.52, 0.52),
-            (0.76, 0.63),
-            (0.28, 0.30),
-            (0.57, 0.73),
-            (0.68, 0.53),
-            (0.40, 0.38),
-        ][:samples]
-        for px, py in pts:
-            svg.circle(x + px * w, y + py * h, 4.2, fill=COLOR_METHANE, stroke="white", sw=0.7)
+def frame(ax, xlabel="", ylabel="", title="", color=None):
+    bfs.clean_axes(ax)
+    ax.set_xlabel(xlabel, labelpad=2)
+    ax.set_ylabel(ylabel, labelpad=4)
+    ax.set_title(title, color=color or bfs.TEXT, loc="left", pad=6)
 
 
-def generate_particle_density_overview(output_path):
-    """Native SVG overview: GCMC samples particles, cDFT solves density directly."""
-    output_path = Path(output_path)
-    svg_path = output_path.with_suffix(".svg")
-    png_path = output_path.with_suffix(".png")
-    svg = Svg(1160, 560)
-
-    svg.text(580, 34, "Particle and density views of adsorption", size=26, weight=700)
-    svg.text(580, 66, "same equilibrium problem, different representation", size=16, fill=bfs.MUTED, italic=True)
-
-    # Open-system setup.
-    svg.rect(38, 120, 210, 260, fill=bfs.PURPLE_SOFT, stroke=bfs.GRID, sw=1.6, rx=12)
-    svg.text(143, 145, "Open pore", size=18, weight=700, fill=EDGE_MAIN)
-    _mini_framework(svg, 72, 178, 142, 112, samples=6)
-    svg.text(143, 320, "reservoir fixes", size=15, fill=bfs.MUTED)
-    svg.text(143, 346, "μ, V, T", size=24, weight=700, fill=TEXT_COLOR)
-
-    # Branch arrows.
-    svg.line(248, 222, 342, 185, stroke=ARROW_COLOR, sw=2.4, marker="arrow")
-    svg.line(248, 278, 342, 375, stroke=ARROW_COLOR, sw=2.4, marker="arrow")
-
-    # GCMC branch.
-    svg.rect(342, 120, 300, 160, fill=BOX_MAIN, stroke=EDGE_MAIN, sw=2.0, rx=12)
-    svg.text(492, 144, "GCMC particle view", size=18, weight=700, fill=EDGE_MAIN)
-    _mini_framework(svg, 372, 172, 74, 58, samples=5)
-    _mini_framework(svg, 462, 172, 74, 58, samples=8)
-    _mini_framework(svg, 552, 172, 60, 58, samples=4)
-    svg.text(492, 250, "average many samples", size=15, fill=bfs.MUTED)
-
-    svg.rect(746, 120, 310, 160, fill=bfs.PURPLE_SOFT, stroke=bfs.GRID, sw=1.6, rx=12)
-    svg.text(901, 144, "Outputs", size=18, weight=700)
-    svg.text(820, 198, "uptake", size=15, fill=bfs.MUTED)
-    svg.text(820, 224, "⟨N⟩", size=25, weight=700, fill=EDGE_MAIN)
-    _mini_framework(svg, 904, 174, 94, 74, density=True)
-    svg.text(951, 262, "density ρ(r)", size=15, fill=bfs.MUTED)
-    svg.line(642, 200, 742, 200, stroke=ARROW_COLOR, sw=2.3, marker="arrow")
-
-    # cDFT branch.
-    svg.rect(342, 330, 300, 160, fill=BOX_OUTPUT, stroke=EDGE_OUTPUT, sw=2.0, rx=12)
-    svg.text(492, 354, "cDFT density view", size=18, weight=700, fill=EDGE_OUTPUT)
-    _mini_framework(svg, 374, 386, 88, 68, density=True)
-    svg.text(548, 407, "optimize ρ(r)", size=20, weight=700, fill=TEXT_COLOR)
-    svg.text(548, 437, "fixed-point solve", size=15, fill=bfs.MUTED)
-
-    svg.rect(746, 330, 310, 160, fill=bfs.AMBER_LIGHT, stroke=EDGE_HIGHLIGHT, sw=2.0, rx=12)
-    svg.text(901, 354, "ML target", size=18, weight=700, fill=EDGE_HIGHLIGHT)
-    _mini_framework(svg, 786, 386, 88, 68, density=True)
-    svg.text(958, 402, "density field", size=19, weight=700, fill=TEXT_COLOR)
-    svg.text(958, 430, "+ uptake", size=19, weight=700, fill=TEXT_COLOR)
-    svg.text(958, 458, "learn ρ(r), integrate N", size=14, fill=bfs.MUTED)
-    svg.line(642, 410, 742, 410, stroke=ARROW_COLOR, sw=2.3, marker="arrow")
-
-    # Branch comparison.
-    svg.text(492, 296, "high fidelity, sampling cost", size=16, fill=EDGE_MAIN)
-    svg.text(492, 506, "fast density estimate, approximate functional", size=16, fill=EDGE_OUTPUT)
-
-    svg_path.write_text(svg.svg(), encoding="utf-8")
-    if not bfs.render_svg_preview(svg_path, png_path, width=1400):
-        raise RuntimeError("Could not render SVG preview; install rsvg-convert or ImageMagick.")
-    print(f"Saved {svg_path} and {png_path}")
-
-
-def _clean_axis(ax):
-    ax.set_xticks([])
+def noyaxis(ax):
     ax.set_yticks([])
-    for spine in ax.spines.values():
-        spine.set_visible(False)
+    ax.spines["left"].set_visible(False)
 
 
-def _arrow(ax, start, end, color=ARROW_COLOR, lw=1.7, rad=0.0):
-    arrow = FancyArrowPatch(
-        start,
-        end,
-        arrowstyle="-|>",
-        mutation_scale=14,
-        linewidth=lw,
-        color=color,
-        connectionstyle=f"arc3,rad={rad}",
-        zorder=4,
-    )
-    ax.add_patch(arrow)
+def fill(folder):
+    """The MOF-5 cell fills with methane while the isotherm is drawn."""
+    d, g = np.load(folder / "movie.npz"), np.load(folder / "gcmc.npz")
+    p, n = d["p"], d["n"]
+    frames = []
+    for f in range(len(p)):
+        fig = figure(7.2, 3.7)
+        ax = fig.add_axes([0.0, 0.0, 0.52, 1.0])
+        ax.imshow(feathered(folder / f"mof_{f:03d}.png", 0.01), interpolation="lanczos")
+        ax.axis("off")
+        ax = fig.add_axes([0.63, 0.17, 0.35, 0.68])
+        ax.plot(np.r_[0, g["p"]], np.r_[0, g["n"]], color=bfs.PURPLE, lw=1.2, alpha=0.35)
+        ax.plot(p[:f + 1], n[:f + 1], color=bfs.AMBER, lw=1.1)
+        ax.plot(p[f], n[f], "o", color=bfs.AMBER, ms=8, clip_on=False, zorder=5)
+        ax.set(xlim=(0, 102), ylim=(0, 135), xticks=[0, 50, 100], yticks=[0, 50, 100])
+        frame(ax, "pressure (bar)", "", "methane molecules in the cell")
+        ax.text(98, 8, f"{p[f]:.0f} bar", ha="right", color=bfs.TEXT, fontsize=14)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("ads_fill", frames, [900] + [110] * (len(p) - 2) + [2600], len(p) - 1)
 
 
-def _rounded_box(ax, xy, width, height, label, fc, ec, fontsize=11):
-    box = FancyBboxPatch(
-        xy,
-        width,
-        height,
-        boxstyle="round,pad=0.03,rounding_size=0.04",
-        facecolor=fc,
-        edgecolor=ec,
-        linewidth=1.7,
-        zorder=3,
-    )
-    ax.add_patch(box)
-    ax.text(
-        xy[0] + width / 2,
-        xy[1] + height / 2,
-        label,
-        ha="center",
-        va="center",
-        fontsize=fontsize,
-        color=TEXT_COLOR,
-        fontweight="bold",
-        zorder=4,
-    )
-    return box
+def balance(_):
+    """Arrivals fall and departures rise with the number of beads inside; pressure lifts the arrivals."""
+    z_n = tube.partition(tube.wall(X))
+    n = np.arange(8)
+    fig = plt.figure(figsize=(WIDTH, 2.9))
+    left, right = fig.add_axes([0.085, 0.18, 0.42, 0.68]), fig.add_axes([0.60, 0.18, 0.385, 0.68])
+    left.plot(n[1:], n[1:], "o-", color=ROSE, lw=2, ms=5)
+    left.text(4.6, 5.9, "departures", color=ROSE, ha="right", va="bottom")
+    shades = ["#F3C47C", "#E0962A", "#9A5F10"]
+    for bulk, c, name, at in zip((0.05, 0.3, 0.6), shades, ("low", "medium", "high"), (1.0, 2.05, 3.7)):
+        z = tube.activity(bulk)
+        arrive = z * (n + 1) * z_n[n + 1] / z_n[n]      # so that p(n+1)/p(n) = arrive(n)/(n+1)
+        left.plot(n, arrive, "o-", color=c, lw=2, ms=5)
+        p = tube.exact_counts(tube.wall(X), z)[:9]
+        right.plot(np.arange(9), p, "o-", color=c, lw=2, ms=5)
+        k = int(p.argmax())
+        right.text(k, p[k] + 0.04, name, color=c, ha="center")
+        print(name, "mean N", p @ np.arange(9), "arrivals", np.round(arrive, 2))
+    left.text(4.0, 10.7, "arrivals", color=shades[2], ha="right")
+    left.set(xlim=(-0.2, 7.3), ylim=(0, 12), xticks=[0, 2, 4, 6])
+    frame(left, "beads inside", "rate", "in and out")
+    left.set_yticks([])
+    right.set(xlim=(-0.2, 8), ylim=(0, 0.75), xticks=[0, 2, 4, 6, 8])
+    frame(right, "beads inside", "", "how often we see each number")
+    noyaxis(right)
+    save(fig, "ads_balance")
 
 
-def _draw_framework_cell(ax):
-    ax.add_patch(Rectangle((0.1, 0.18), 0.8, 0.62, facecolor="white", edgecolor=EDGE_MAIN, linewidth=1.7))
-    for x, y in [(0.2, 0.25), (0.82, 0.31), (0.2, 0.7), (0.82, 0.68), (0.5, 0.49)]:
-        ax.add_patch(Circle((x, y), 0.035, color=COLOR_FRAMEWORK, zorder=2))
+def alone(_):
+    """The density without crowding, against the exact one, for a nearly empty and a crowded tube."""
+    v = tube.wall(X)
+    fig = plt.figure(figsize=(WIDTH, 2.6))
+    for k, (bulk, title) in enumerate(((0.05, "low pressure"), (0.6, "high pressure"))):
+        ax = fig.add_axes([0.05 + 0.50 * k, 0.19, 0.40, 0.66])
+        z = tube.activity(bulk)
+        ideal, exact = z * np.exp(-v), tube.solve(v, z)
+        ax.fill_between(X, 0, exact, color=bfs.PURPLE, alpha=0.22, lw=0)
+        ax.plot(X, exact, color=bfs.PURPLE, lw=2)
+        ax.plot(X, ideal, color=bfs.AMBER, lw=2, ls=(0, (4, 2)))
+        ax.set(xlim=(0, L), ylim=(0, (0.75, 7.6)[k]), xticks=[0, L], xticklabels=["wall", "wall"])
+        frame(ax, "position in the tube", "", title)
+        noyaxis(ax)
+        a, b = tube.WEIGHT @ ideal, tube.WEIGHT @ exact
+        ax.text(L / 2, (0.60, 3.7)[k], f"no crowding: {a:.1f} beads" if a < 10 else f"no crowding: {a:.0f} beads", color="#9A5F10", ha="center")
+        ax.text(L / 2, (0.50, 2.7)[k], f"exact: {b:.1f} beads", color=bfs.PURPLE_STRONG, ha="center")
+    save(fig, "ads_alone")
 
 
-def generate_gcmc_moves_figure(output_path):
-    fig, axes = plt.subplots(1, 4, figsize=(9.2, 3.05))
-    panels = [
-        ("translation", "move an existing molecule"),
-        ("rotation", "change orientation"),
-        ("insertion", "try a new molecule"),
-        ("deletion", "remove a molecule"),
-    ]
-
-    for idx, ax in enumerate(axes):
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-        _clean_axis(ax)
-        _draw_framework_cell(ax)
-
-        molecules = [(0.38, 0.38), (0.65, 0.58), (0.56, 0.32)]
-        for x, y in molecules:
-            ax.add_patch(Circle((x, y), 0.035, color=COLOR_METHANE, zorder=3))
-
-        if idx == 0:
-            _arrow(ax, (0.38, 0.38), (0.5, 0.52), color=COLOR_ACCEPT)
-            ax.add_patch(Circle((0.5, 0.52), 0.035, facecolor="none", edgecolor=COLOR_ACCEPT, linewidth=2.0, zorder=5))
-        elif idx == 1:
-            ax.plot([0.6, 0.72], [0.58, 0.58], color=COLOR_METHANE, linewidth=4, solid_capstyle="round", zorder=3)
-            ax.plot([0.6, 0.7], [0.48, 0.68], color=COLOR_ACCEPT, linewidth=2, zorder=4)
-            ax.text(0.72, 0.69, r"$\Omega$", fontsize=13, color=COLOR_ACCEPT, fontweight="bold")
-        elif idx == 2:
-            ax.add_patch(Circle((0.28, 0.58), 0.035, facecolor="none", edgecolor=COLOR_ACCEPT, linewidth=2.0, zorder=5))
-            _arrow(ax, (0.28, 0.88), (0.28, 0.63), color=COLOR_ACCEPT)
-        else:
-            ax.add_patch(Circle((0.65, 0.58), 0.055, facecolor="none", edgecolor=COLOR_REJECT, linewidth=2.0, zorder=5))
-            _arrow(ax, (0.65, 0.58), (0.65, 0.88), color=COLOR_REJECT)
-
-        title, subtitle = panels[idx]
-        ax.text(0.5, 0.97, title, ha="center", va="top", fontsize=13, fontweight="bold", color=TEXT_COLOR)
-        ax.text(0.5, 0.04, subtitle, ha="center", va="bottom", fontsize=10.5, color=TEXT_COLOR)
-
-    fig.suptitle("GCMC move set in a variable-N state space", fontsize=15, fontweight="bold", color=TEXT_COLOR, y=1.03)
-    fig.tight_layout()
-    fig.savefig(output_path, dpi=200, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-    print(f"Saved GCMC moves figure to {output_path}")
+def moves(folder):
+    """Monte Carlo moves in the tube, and the density they build up."""
+    d = np.load(folder / "tube.npz")
+    old, first = d["old"], int(d["start"])
+    z = tube.activity(float(d["bulk"]))
+    exact = tube.solve(tube.wall(X), z)
+    edges = np.linspace(0, L, 49)
+    mid, h = (edges[1:] + edges[:-1]) / 2, edges[1] - edges[0]
+    span = L + 2.0
+    frames, dur = [], []
+    shown = (d["label"] != "time lapse").sum()
+    for f, (label, m) in enumerate(zip(d["label"], d["step"])):
+        fig = figure(7.2, 3.9)
+        ax = fig.add_axes([0.02, 0.49, 0.96, 0.96 * 0.26 * 7.2 / 3.9])
+        ax.imshow(feathered(folder / f"tube_{f:03d}.png", 0.002), interpolation="lanczos")
+        ax.axis("off")
+        color = bfs.MUTED if label == "time lapse" else bfs.TEAL if "accepted" in str(label) else ROSE
+        fig.text(0.5, 0.985, str(label), ha="center", va="top", color=color, fontsize=13)
+        # Same horizontal scale as the render, which shows [-1, L + 1].
+        ax = fig.add_axes([0.02 + 0.96 * 1.0 / span, 0.12, 0.96 * L / span, 0.30])
+        seen = old[first:m + 1]
+        counts = np.histogram(seen[seen >= 0], edges)[0] / len(seen) / h
+        ax.bar(mid, counts, h, color=bfs.PURPLE, alpha=0.5, lw=0)
+        if f >= shown:
+            ax.plot(X, exact, color=bfs.TEXT, lw=1.3, ls=(0, (4, 3)))
+            ax.text(L / 2, 1.42, "dashed: exact density", ha="center", fontsize=11, color=bfs.TEXT)
+        ax.set(xlim=(0, L), ylim=(0, 1.7), xticks=[0, L], xticklabels=["wall", "wall"])
+        frame(ax, "", "", "average density so far")
+        ax.set_title("average density so far", loc="left", pad=3)
+        ax.text(L, 1.72, f"{m - first} moves", ha="right", va="bottom", color=bfs.MUTED)
+        noyaxis(ax)
+        frames.append(canvas(fig))
+        plt.close(fig)
+        dur.append((650 if f % 2 == 0 else 350) if f < shown else 110)
+    dur[-1] = 2600
+    animate("ads_moves", frames, dur, len(frames) - 1)
 
 
-def generate_snapshots_to_density_figure(output_path):
-    fig = plt.figure(figsize=(9.4, 4.45))
-    grid = fig.add_gridspec(2, 4, width_ratios=[1, 1, 0.35, 2.25], wspace=0.24, hspace=0.2)
-    rng = np.random.default_rng(8)
-    all_points = []
-
-    for idx in range(4):
-        ax = fig.add_subplot(grid[idx // 2, idx % 2])
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-        _clean_axis(ax)
-        ax.add_patch(Rectangle((0.08, 0.08), 0.84, 0.84, facecolor="white", edgecolor=bfs.SPINE, linewidth=1.2))
-
-        n_points = [7, 12, 9, 15][idx]
-        cluster_a = rng.normal([0.32, 0.68], [0.08, 0.08], (n_points // 2, 2))
-        cluster_b = rng.normal([0.68, 0.34], [0.1, 0.08], (n_points - n_points // 2, 2))
-        points = np.clip(np.vstack([cluster_a, cluster_b]), 0.13, 0.87)
-        all_points.append(points)
-
-        for x, y in points:
-            ax.add_patch(Circle((x, y), 0.022, color=COLOR_METHANE, alpha=0.9))
-        ax.text(0.5, 1.04, f"sample {idx + 1}", ha="center", va="bottom", fontsize=10.5, color=TEXT_COLOR)
-
-    arrow_axis = fig.add_subplot(grid[:, 2])
-    arrow_axis.set_xlim(0, 1)
-    arrow_axis.set_ylim(0, 1)
-    _clean_axis(arrow_axis)
-    _arrow(arrow_axis, (0.1, 0.5), (0.95, 0.5), color=EDGE_MAIN, lw=2.4)
-
-    density_axis = fig.add_subplot(grid[:, 3])
-    _clean_axis(density_axis)
-    points = np.vstack(all_points)
-    hist, _, _ = np.histogram2d(points[:, 0], points[:, 1], bins=45, range=[[0, 1], [0, 1]])
-    for _ in range(5):
-        hist = (
-            hist
-            + np.roll(hist, 1, axis=0)
-            + np.roll(hist, -1, axis=0)
-            + np.roll(hist, 1, axis=1)
-            + np.roll(hist, -1, axis=1)
-        ) / 5
-
-    density_axis.imshow(hist.T, origin="lower", extent=(0, 1, 0, 1), cmap=DENSITY_CMAP)
-    density_axis.add_patch(Rectangle((0, 0), 1, 1, facecolor="none", edgecolor=EDGE_MAIN, linewidth=1.8))
-    density_axis.text(
-        0.5,
-        1.04,
-        r"coarse-grained density $\rho(\mathbf{r})$",
-        ha="center",
-        va="bottom",
-        fontsize=13.5,
-        fontweight="bold",
-        color=TEXT_COLOR,
-    )
-    density_axis.text(
-        0.5,
-        -0.08,
-        r"integrate grid $\rightarrow$ uptake $\langle N\rangle$",
-        ha="center",
-        va="top",
-        fontsize=11.5,
-        color=TEXT_COLOR,
-    )
-
-    fig.suptitle("From particle snapshots to a density field", fontsize=15, fontweight="bold", color=TEXT_COLOR, y=0.99)
-    fig.savefig(output_path, dpi=200, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-    print(f"Saved snapshots-to-density figure to {output_path}")
+def relax(_):
+    """Classical DFT: the density itself relaxes onto the Monte Carlo average."""
+    v, z = tube.wall(X), tube.activity(0.5)
+    seen = tube.solve(v, z, mix=0.1, record=True)
+    log, states, _ = tube.gcmc(z, 6_000_000, 20, 3, L, tube.DEPTH, tube.RANGE)
+    x = states[1000:]
+    edges = np.linspace(0, L, 97)
+    mid, h = (edges[1:] + edges[:-1]) / 2, edges[1] - edges[0]
+    mc = np.histogram(x[x >= 0], edges)[0] / len(x) / h
+    count = (x >= 0).sum(1).mean()
+    uptake = [r @ tube.WEIGHT for r in seen]
+    last = next(i for i in range(len(seen)) if np.abs(seen[i] - seen[-1]).max() < 0.01)
+    print("relax: steps", last, "DFT", uptake[-1], "GCMC", count)
+    local = tube.solve(v, z, "local")
+    print("local functional uptake", local @ tube.WEIGHT, "peak", local.max(), "exact peak", seen[-1].max())
+    pick = np.unique(np.r_[0:14, np.geomspace(14, last, 30).astype(int)])
+    frames = []
+    for i in pick:
+        fig = figure(7.2, 3.0)
+        ax = fig.add_axes([0.03, 0.17, 0.60, 0.68])
+        ax.bar(mid, mc, h, color=bfs.PURPLE, alpha=0.32, lw=0)
+        ax.plot(X, seen[i], color=bfs.TEAL, lw=2.3)
+        ax.set(xlim=(0, L), ylim=(0, 4.6), xticks=[0, L], xticklabels=["wall", "wall"])
+        frame(ax, "position in the tube", "", "density")
+        noyaxis(ax)
+        ax.text(L / 2, 4.1, "classical DFT, " + ("start" if i == 0 else f"step {i}"), color=bfs.TEAL, ha="center")
+        ax.text(L / 2, 3.6, "Monte Carlo average", color=bfs.PURPLE, ha="center")
+        ax = fig.add_axes([0.73, 0.17, 0.25, 0.68])
+        ax.axhline(count, color=bfs.PURPLE, lw=2, alpha=0.5)
+        ax.plot(np.arange(1, i + 2), np.minimum(uptake[:i + 1], 60), color=bfs.TEAL, lw=2.2)
+        ax.plot(i + 1, uptake[i], "o", color=bfs.TEAL, ms=6, clip_on=False)
+        ax.set(xscale="log", xlim=(1, last + 1), ylim=(3, 8), yticks=[4, 6, 8], xticks=[1, 10, 100], xticklabels=["1", "10", "100"])
+        ax.minorticks_off()
+        frame(ax, "step", "", "beads inside")
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("ads_relax", frames, [1300] + [160] * (len(frames) - 2) + [2600], len(frames) - 1)
 
 
-def generate_cdft_fixed_point_figure(output_path):
-    """Route both convergence branches without crossing a density box."""
-    fig, ax = plt.subplots(figsize=(7.2, 4.0), layout="constrained")
-    ax.set(xlim=(0, 10), ylim=(0, 5.6))
-    _clean_axis(ax)
-    steps = [
-        ((.3, 3.65), "Current density\n" + r"$\rho^{(n)}$", BOX_MAIN, EDGE_MAIN),
-        ((3.6, 3.65), "Evaluate\nexcess correction", BOX_CORRECTION, EDGE_CORRECTION),
-        ((6.9, 3.65), "Boltzmann\nupdate + mixing", BOX_HIGHLIGHT, EDGE_HIGHLIGHT),
-        ((6.9, 1.1), "New density\n" + r"$\rho^{(n+1)}$", BOX_MAIN, EDGE_MAIN),
-        ((3.6, 1.1), "Converged?", BOX_OUTPUT, EDGE_OUTPUT),
-        ((.3, 1.1), "Return density", BOX_OUTPUT, EDGE_OUTPUT),
-    ]
-    for xy, label, fill, edge in steps:
-        _rounded_box(ax, xy, 2.75, .85, label, fill, edge, fontsize=12)
-    for start, end in [
-        ((3.1, 4.08), (3.5, 4.08)), ((6.4, 4.08), (6.8, 4.08)),
-        ((8.28, 3.5), (8.28, 2.1)), ((6.8, 1.53), (6.45, 1.53)),
-    ]:
-        _arrow(ax, start, end)
-    _arrow(ax, (3.45, 1.53), (3.1, 1.53), color=COLOR_ACCEPT)
-    ax.text(3.28, .72, "Yes", color=COLOR_ACCEPT, fontsize=12, ha="center")
-    # A clear return lane between the rows, with its final arrow outside all boxes.
-    ax.plot([4.98, 4.98, 1.67], [2.08, 2.75, 2.75], color=COLOR_REJECT, lw=1.7)
-    _arrow(ax, (1.67, 2.75), (1.67, 3.5), color=COLOR_REJECT)
-    ax.text(3.3, 2.95, "No: iterate", color=COLOR_REJECT, fontsize=12, ha="center")
-    ax.text(5, 5.05, "The cDFT fixed-point loop", ha="center",
-            fontsize=15, fontweight="bold", color=TEXT_COLOR)
-    ax.text(5, .25, "Check the residual; small updates alone can be misleading.",
-            ha="center", fontsize=11, color=TEXT_COLOR)
-    for issue in bfs.audit_figure(fig):
-        print(f"cDFT layout: {issue}")
-    bfs.save_svg_png(fig, output_path, dpi=220, transparent=False)
+def isotherm(folder):
+    """MOF-5: three estimates of the isotherm, and how often an insertion succeeds."""
+    g, d = np.load(folder / "gcmc.npz"), np.load(folder / "dft.npz")
+    fig = plt.figure(figsize=(WIDTH, 3.0))
+    ax = fig.add_axes([0.085, 0.17, 0.53, 0.70])
+    zero = lambda a: np.r_[0, a]
+    ax.plot(zero(d["p"]), zero(d["ideal"]), "-", color=bfs.AMBER, lw=2.2)
+    ax.plot(zero(d["p"]), zero(d["n"]), "s-", color=bfs.TEAL, lw=2, ms=4.5)
+    ax.plot(zero(g["p"]), zero(g["n"]), "o-", color=bfs.PURPLE, lw=2, ms=5)
+    ax.text(47, 158, "no crowding", color="#9A5F10", ha="right")
+    ax.text(101, 137, "classical DFT", color=bfs.TEAL, ha="right", va="bottom")
+    ax.text(101, 97, "Monte Carlo", color=bfs.PURPLE, ha="right", va="top")
+    ax.set(xlim=(0, 102), ylim=(0, 175), xticks=[0, 25, 50, 75, 100], yticks=[0, 50, 100, 150])
+    frame(ax, "pressure (bar)", "", "methane molecules per cell")
+    ax = fig.add_axes([0.73, 0.17, 0.255, 0.70])
+    ax.plot(g["n"], 100 * g["acc"][:, 1], "o-", color=ROSE, lw=2, ms=5)
+    ax.set(xlim=(0, 122), ylim=(0, 38), xticks=[0, 50, 100], yticks=[0, 10, 20, 30],
+           yticklabels=[r"0\%", r"10\%", r"20\%", r"30\%"])
+    frame(ax, "molecules per cell", "", "")
+    fig.text(0.985, 0.915, "insertions accepted", ha="right", color=bfs.TEXT, fontsize=11.5)
+    save(fig, "ads_isotherm")
 
 
+def excess(folder):
+    """Absolute uptake counts everything; excess subtracts the gas that would fit without attraction."""
+    g = np.load(folder / "gcmc.npz")
+    p = g["p"].astype(float)
+    void = 0.812
+    gas = np.array([mof.peng_robinson(q)[1] for q in p]) * void * mof.A**3
+    fig = plt.figure(figsize=(WIDTH, 2.8))
+    ax = fig.add_axes([0.10, 0.18, 0.62, 0.70])
+    q = np.r_[0, p]
+    total, gas = np.r_[0, g["n"]], np.r_[0, gas]
+    ax.fill_between(q, total - gas, total, color=bfs.AMBER, alpha=0.25, lw=0)
+    ax.plot(q, total, "o-", color=bfs.PURPLE, lw=2, ms=5)
+    ax.plot(q, total - gas, "o-", color=ROSE, lw=2, ms=5)
+    ax.set(xlim=(0, 100), ylim=(0, 125), xticks=[0, 25, 50, 75, 100], yticks=[0, 50, 100])
+    frame(ax, "pressure (bar)", "", "methane molecules per cell")
+    ax.text(102, total[-1], "absolute", color=bfs.PURPLE, va="center", clip_on=False)
+    ax.text(102, (total - gas / 2)[-1], "gas that would be\nthere anyway", color="#9A5F10", va="center", clip_on=False, fontsize=10.5)
+    ax.text(102, (total - gas)[-1] - 1, "excess", color=ROSE, va="center", clip_on=False)
+    print("absolute", np.round(total, 1), "excess", np.round(total - gas, 1))
+    save(fig, "ads_excess")
+
+
+def slices(folder):
+    """Density of methane in MOF-5, averaged through the cell, from the three methods."""
+    g, d = np.load(folder / "gcmc.npz"), np.load(folder / "dft.npz")
+    kinds, atoms = mof.framework()
+    fig = plt.figure(figsize=(WIDTH, 4.15))
+    names = (("no crowding", "#9A5F10"), ("classical DFT", bfs.TEAL), ("Monte Carlo", bfs.PURPLE))
+    for row, pressure in enumerate((1, 65)):
+        k = list(g["p"]).index(pressure)
+        fields = [d["rho_ideal"][k], d["rho"][k], g["rho"][k]]
+        maps = [f.mean(2) for f in fields]
+        top = 0.8 * maps[2].max()
+        for c, (m, (name, color)) in enumerate(zip(maps, names)):
+            ax = fig.add_axes([0.085 + 0.31 * c, 0.485 - 0.475 * row, 0.29, 0.29 * WIDTH / 4.15])
+            ax.imshow(m.T, origin="lower", extent=(0, mof.A, 0, mof.A), cmap=DENSITY, vmin=0, vmax=top, interpolation="bilinear")
+            ax.set(xticks=[], yticks=[])
+            for s in ax.spines.values():
+                s.set_color(bfs.SPINE)
+            if row == 0:
+                ax.set_title(name, color=color, pad=5)
+            if c == 0:
+                ax.set_ylabel(f"{pressure} bar", labelpad=6)
+            total = fields[c].sum() * (mof.A / mof.GRID) ** 3
+            ax.text(0.5, 0.5, f"{total:.1f}" if total < 10 else f"{total:.0f}", transform=ax.transAxes, ha="center", va="center",
+                    fontsize=12, bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=2))
+    a, b = g["rho"][list(g["p"]).index(1)].ravel(), d["rho"][0].ravel()
+    print("correlation of the 1 bar densities", np.corrcoef(a, b)[0, 1])
+    save(fig, "ads_slices")
+
+
+def twins(_):
+    """Two tubes with almost the same isotherm but very different densities."""
+    from scipy.optimize import brentq
+    strong = tube.wall(X, 4.0, 0.35)
+    middle = lambda c: -c * np.exp(-((X - L / 2) / 2.4) ** 2)
+    z = tube.activity(0.15)
+    count = lambda v, z: tube.exact_counts(v, z) @ np.arange(10)
+    goal = count(strong, z)
+    weak = middle(brentq(lambda c: count(middle(c), z) - goal, -1, 5))
+    fig = plt.figure(figsize=(WIDTH, 2.7))
+    for k, (v, color, name) in enumerate(((strong, bfs.PURPLE, "tube 1"), (weak, bfs.TEAL, "tube 2"))):
+        ax = fig.add_axes([0.03, 0.56 - 0.37 * k, 0.42, 0.29])
+        rho = tube.solve(v, z)
+        ax.fill_between(X, 0, rho, color=color, alpha=0.3, lw=0)
+        ax.plot(X, rho, color=color, lw=2)
+        ax.set(xlim=(0, L), ylim=(0, (2.6, 0.62)[k]), xticks=[0, L], xticklabels=["", ""] if k == 0 else ["wall", "wall"])
+        frame(ax, "", "", "")
+        noyaxis(ax)
+        ax.text(L / 2, ax.get_ylim()[1] * 0.98, f"{name}: {goal:.1f} beads", ha="center", va="top", color=color)
+        print(name, "integral", rho @ tube.WEIGHT, goal)
+    fig.text(0.03, 0.905, "density (at the black dot)", fontsize=11.5, color=bfs.TEXT)
+    ax = fig.add_axes([0.57, 0.19, 0.41, 0.66])
+    bulks = np.linspace(0.002, 0.7, 80)
+    p = tube.pressure(bulks)
+    curves = [np.array([count(v, tube.activity(b)) for b in bulks]) for v in (strong, weak)]
+    print("largest difference of the isotherms", np.abs(curves[0] - curves[1]).max())
+    ax.plot(p, curves[0], color=bfs.PURPLE, lw=4, alpha=0.5)
+    ax.plot(p, curves[1], color=bfs.TEAL, lw=2, ls=(0, (4, 2)))
+    ax.plot(tube.pressure(0.15), goal, "o", color=bfs.TEXT, ms=7)
+    ax.set(xlim=(0, 1.6), ylim=(0, 6.2), xticks=[], yticks=[0, 3, 6])
+    frame(ax, "pressure", "", "beads inside")
+    ax.text(1.6, 3.6, "tube 1", color=bfs.PURPLE, ha="right")
+    ax.text(1.6, 2.9, "tube 2 (dashed)", color=bfs.TEAL, ha="right")
+    save(fig, "ads_twins")
+
+
+ALL = dict(fill=fill, balance=balance, alone=alone, moves=moves, relax=relax, isotherm=isotherm, excess=excess,
+           slices=slices, twins=twins)
 
 if __name__ == "__main__":
-    output_dir = Path("assets/img/blog")
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    for ext in ("svg", "png"):
-        generate_gcmc_moves_figure(output_dir / f"adsorption_gcmc_cdft_moves.{ext}")
-        generate_snapshots_to_density_figure(output_dir / f"adsorption_gcmc_cdft_snapshots_to_density.{ext}")
-        generate_cdft_fixed_point_figure(output_dir / f"adsorption_gcmc_cdft_fixed_point.{ext}")
-
-    print("Done!")
+    data, names = Path(sys.argv[1]), sys.argv[2:] or list(ALL)
+    with ProcessPoolExecutor(3) as pool:
+        for job in [pool.submit(ALL[n], data) for n in names]:
+            job.result()
