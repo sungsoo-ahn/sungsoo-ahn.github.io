@@ -101,6 +101,45 @@ def work_movie(folder):
     animate("pm_wasted_work", frames, [900] + [100] * (count - 2) + [2800], count - 1)
 
 
+def distribution_movie(folder):
+    """Films A and B above the distribution of the beads and the one set by the bowl."""
+    films = (("forward", "Film A", F), ("reverse", "Film B", R))
+    paths = {kind: film_work(kind)[1] for kind, _, _ in films}
+    count, sub = 31, 20
+    left, right = model.L / 2 - 5.7, model.L / 2 + 5.7       # the camera's horizontal range
+    z = np.linspace(left, right, 500)
+    bell = lambda m: np.exp(-0.5 * (z - m) ** 2) / np.sqrt(2 * np.pi)
+    frames = []
+    for f in range(count):
+        t = model.FAST * f / (count - 1)
+        c = float(model.center(t, model.FAST))
+        fig = plt.figure(figsize=(7.2, 4.45), dpi=200, facecolor="white")
+        for i, (kind, title, color) in enumerate(films):
+            x0, w = 0.5 * i + 0.01, 0.48
+            ax = fig.add_axes([x0, 0.445, w, 0.48])
+            ax.imshow(bead_frame(folder, kind, f), interpolation="lanczos", aspect="auto")
+            ax.axis("off")
+            fig.text(x0 + w / 2, 0.985, title, ha="center", va="top", color=color, fontsize=14)
+            ax = fig.add_axes([x0, 0.13, w, 0.32])
+            rho = bell(c + float(model.mean_lag(t, model.FAST, kind == "reverse")))
+            ax.fill_between(z, rho, color=color, alpha=0.28, lw=0)
+            ax.plot(z, rho, color=color, lw=2.2)
+            ax.plot(z, bell(c), color=bfs.PURPLE_STRONG, lw=1.8, ls=(0, (4, 2.5)))
+            ax.plot(paths[kind][f * sub], np.full(paths[kind].shape[1], -0.035), "o", ms=4, color=color,
+                    alpha=0.6, mew=0)
+            ax.axhline(0, color=bfs.SPINE, lw=0.8)
+            ax.set(xlim=(left, right), ylim=(-0.07, 0.46))
+            ax.axis("off")
+            if f == (0 if kind == "forward" else count - 1):
+                ax.text(c + 1.35, 0.33, "same", color=bfs.PURPLE_STRONG, fontsize=13)
+        fig.text(0.26, 0.055, r"filled: beads $\rho_t$", ha="center", va="center", fontsize=13, color=bfs.TEXT)
+        fig.text(0.74, 0.055, r"dashed: bowl $p_t \propto e^{-\beta U(\cdot,t)}$", ha="center", va="center",
+                 fontsize=13, color=bfs.PURPLE_STRONG)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("pm_film_distributions", frames, [1500] + [100] * (count - 2) + [2400], 17)
+
+
 def bead_movie(name, folder, kinds, titles, colors, still):
     frames = []
     count = len(list(Path(folder).glob(f"{kinds[0]}_*.png")))
@@ -123,6 +162,7 @@ def bead_movie(name, folder, kinds, titles, colors, still):
 
 
 def movies(folder):
+    distribution_movie(folder)
     work_movie(folder)
     bead_movie("pm_which_way", folder, ("forward", "reverse"), ("Film A", "Film B"),
                (bfs.TEXT, bfs.TEXT), 20)

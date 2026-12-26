@@ -50,11 +50,36 @@ To turn the clue into a number, we need a precise bead. Let the bowl be a quadra
 > The bead starts in equilibrium, $$\mathbf{x}(0) \sim p_0 \propto e^{-\beta U(\cdot,0)}$$. The figures use $$\beta = 1$$ and $$L = 3$$.
 {: .block-example }
 
-The reversed film starts from equilibrium in the final bowl, runs the bowl back to its starting place, and is then played backward. Drawing both ensembles over time shows the lag directly:
+### From films to distributions
+
+How is a film related to a distribution that changes over time? There are two distributions to follow, and it helps to keep them apart.
+
+- **The bowl sets a target.** If the bowl stopped at time $$t$$ and we waited, the beads would settle into $$p_t \propto e^{-\beta U(\cdot,t)}$$. Moving the bowl therefore moves a distribution, from $$p_0$$ to $$p_T$$.
+- **The beads have their own distribution.** Freeze the film at time $$t$$. With many beads, the picture shows a density $$\rho_t$$. It chases the target but does not have to match it.
+
+{% include animation.liquid path="assets/img/blog/pm_film_distributions.webp" still="assets/img/blog/pm_film_distributions-still.webp" alt="Films A and B with density curves below each. In film A the filled bead density starts on top of the dashed bowl density and falls behind it. In film B it starts ahead of the dashed curve and meets it at the end." caption="Each frame of a film is a distribution. The dashed curve \(p_t\) is where the beads would settle in the current bowl. The filled curve \(\rho_t\) is the exact density of the beads, and the dots are the beads in the picture. Film A starts at equilibrium and falls behind. Film B starts ahead and ends at equilibrium." %}
+
+Both films show the same moving target. They differ in where the beads match it. Film A matches at the first frame, because we let the beads settle before moving the bowl. Film B matches at the last frame, because that is where its recording began.
+
+So a film contains three levels of information:
+
+| In the film | In mathematics |
+|---|---|
+| One bead, all frames | a path $$\mathbf{x}(t)$$ |
+| All beads, one frame | a density $$\rho_t$$ |
+| All beads, all frames | a path distribution $$\mathcal{P}$$ |
+
+The symbols $$\mathcal{P}_F$$ and $$\mathcal{P}_R$$ stand for the last row: film A and film B with infinitely many beads. A path distribution determines the density at every frame. It also records how each bead gets from one frame to the next, which the densities alone do not tell us.
+
+This is also how to read a diffusion model. Each frame of the noising film is a noisier version of the data distribution, from $$p_{\text{data}}$$ in the first frame to nearly Gaussian noise in the last.
+
+### Speed gives the direction away
+
+How far $$\rho_t$$ falls behind depends on how fast the bowl moves. Here are both path distributions at two speeds:
 
 {% include figure.liquid loading="eager" path="assets/img/blog/pm_path_ensembles.svg" alt="Position against time for many bead paths. With a fast bowl, the mean forward path falls below the dashed bowl center and the mean reversed path rises above it. With a slow bowl, all three curves nearly coincide." class="img-fluid rounded" zoomable=true caption="Forward paths (teal) and reversed films (amber), with their exact means as thick lines. When the bowl moves fast, the means separate on either side of the bowl center. When it moves slowly, the two ensembles are almost the same." %}
 
-Speed is what gives the direction away. If the bowl moves slowly, the beads stay close to equilibrium at every moment, and equilibrium has no arrow of time. If it moves fast, the beads are always catching up.
+If the bowl moves slowly, the beads stay close to equilibrium at every moment, and equilibrium has no arrow of time. If it moves fast, the beads are always catching up.
 
 ### Wasted work
 
@@ -141,7 +166,15 @@ In physics, the wasted work $$W - \Delta F$$ is called the **dissipated work**. 
 
 ## Three Consequences
 
-Each result below follows from the path ratio in one step. We write $$\langle\cdot\rangle_F$$ for an average over forward paths.
+Write $$r = \mathcal{P}_F/\mathcal{P}_R$$ for the path ratio, so that $$\ln r = \beta(W-\Delta F)$$, and $$\langle\cdot\rangle_F$$ for an average over forward paths. Three laws of physics are three things we can do with $$r$$:
+
+| Do this | Use this fact | Get this |
+|---|---|---|
+| Average $$1/r$$ | $$\mathcal{P}_R$$ sums to one | Jarzynski: $$\langle e^{-\beta W}\rangle_F = e^{-\beta\Delta F}$$ |
+| Average $$\ln r$$ | a KL is never negative | Second law: $$\langle W\rangle_F \ge \Delta F$$ |
+| Group paths by $$W$$ | $$r$$ depends only on $$W$$ | Crooks: $$\frac{P_F(W)}{P_R(-W)} = e^{\beta(W-\Delta F)}$$ |
+
+We take them one at a time.
 
 ### Average the ratio: Jarzynski's equality
 
@@ -153,6 +186,8 @@ Averaging $$\mathcal{P}_R/\mathcal{P}_F$$ over forward paths gives the total pro
 {: .block-lemma }
 
 The right side is due to <span id="cite-jarzynski1997"></span>[Jarzynski (1997)](#ref-jarzynski1997). It is surprising as physics: a property of equilibrium comes out of runs that may be arbitrarily far from equilibrium. We need an exact draw from $$p_0$$, invariant kernels, and a forward process that can reach every path the reversed one can. We do not need slow motion.
+
+The weights also repair the lag. The last frame of film A shows $$\rho_T$$, not the target $$p_T$$. If each bead counts in proportion to its weight $$w$$, the last frame becomes an exact picture of $$p_T$$, because reweighting $$\mathcal{P}_F$$ by $$w$$ gives $$\mathcal{P}_R$$, and film B does end at the target.
 
 ### Average the logarithm: the second law and the ELBO
 
