@@ -1,0 +1,49 @@
+"""Running examples of the path-measures post. NumPy only (Blender imports it).
+
+Bead in a moving trap: U(x, t) = |x - c(t)|^2 / 2 at beta = 1, with the center moving
+from 0 to L in time T along the first axis. Overdamped dynamics with unit mobility,
+    dx = -(x - c) dt + u dt + sqrt(2) dw,
+where u is an optional control. Everything is Gaussian, so the work statistics are exact.
+"""
+
+import numpy as np
+
+L = 3.0
+FAST, SLOW = 1.0, 20.0
+
+
+def center(t, T):
+    return L * np.asarray(t) / T
+
+
+def dissipation(T):
+    """Exact mean dissipated work <W> - dF; dF = 0 and Var W = 2 <W>."""
+    return (L / T) ** 2 * (T - 1 + np.exp(-T))
+
+
+def mean_lag(t, T, reverse=False):
+    """Mean of x - c: negative for the forward movie, positive for the reversed one."""
+    s = T - np.asarray(t) if reverse else np.asarray(t)
+    return (1 if reverse else -1) * (L / T) * (1 - np.exp(-s))
+
+
+def simulate(n, T, steps, rng, reverse=False, control=0.0, dim=1):
+    """Paths indexed by forward time. The reverse protocol is simulated, then flipped.
+
+    Returns paths (steps + 1, n, dim) and the work done in the protocol that was run.
+    """
+    dt = T / steps
+    c = center(np.linspace(0, T, steps + 1), T)
+    if reverse:
+        c = c[::-1]
+    x = rng.standard_normal((n, dim))
+    x[:, 0] += c[0]
+    out, work = [x.copy()], np.zeros(n)
+    for k in range(steps):
+        work += 0.5 * ((x[:, 0] - c[k + 1]) ** 2 - (x[:, 0] - c[k]) ** 2)
+        force = -x.copy()
+        force[:, 0] += c[k + 1] + control
+        x = x + force * dt + np.sqrt(2 * dt) * rng.standard_normal(x.shape)
+        out.append(x.copy())
+    out = np.array(out)
+    return (out[::-1] if reverse else out), work

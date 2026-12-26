@@ -25,627 +25,315 @@ related_posts: false
 
 ## Introduction
 
-A diffusion model transforms noise into data by learning to reverse a noising process. The forward process (data $$\to$$ noise) and the reverse process (noise $$\to$$ data) are stochastic processes running in opposite directions: probability distributions over trajectories, not single points. In a variational formulation, a path-space KL contributes to the training objective, and an exact reverse model, with the correct starting marginal, reproduces the forward path law.
+Here are two films of the same experiment. Beads jitter in a bowl, and the bowl slides to the right. One film is shown as it was recorded. The other was recorded with the bowl sliding to the left, and is shown backward. Which is which?
 
-Diffusion models are one instance of a broader pattern: two opposing stochastic processes whose path-measure ratio encodes useful information. Physicists developed the same framework in the 1990s to understand systems driven out of equilibrium. In physics, state A might be an unbound protein-drug system and state B the bound complex; in diffusion models, state A is the data distribution and state B is Gaussian noise. The useful common object is a ratio of path measures; interpreting it as physical work requires the thermodynamic assumptions developed below.
+{% include animation.liquid path="assets/img/blog/pm_which_way.webp" still="assets/img/blog/pm_which_way-still.webp" alt="Two looping films side by side. In both, a translucent bowl holding small beads slides to the right. In film A the beads trail behind on the left wall. In film B they sit ahead on the right wall." caption="Film A and film B. Each bead moves randomly and independently of the others. One of the films is played backward." %}
 
-The free-energy problem makes this comparison concrete. We often need a normalizer ratio $$Z_B/Z_A$$ rather than either normalizer separately. Equilibrium reweighting can estimate it from one endpoint, but poor overlap makes the estimate noisy. Annealed importance sampling (AIS) introduces intermediate distributions and accumulates a weight $$w$$ along each chain.
+You can probably tell. This post is about turning that judgment into a number. For any recorded path, we compare its probability under the forward process with its probability under the reversed one:
 
-Under the AIS assumptions, $$\langle w\rangle=Z_B/Z_A$$, while Jensen's inequality gives $$\langle\log w\rangle\leq\log(Z_B/Z_A)$$. The gap is a KL divergence between forward and reverse chain measures. Constant weights make the bound tight; equilibrating between finitely sized distribution changes need not do so.
+$$\ln \frac{\mathcal{P}_F[\text{path}]}{\mathcal{P}_R[\text{path}]}$$
 
-For Boltzmann intermediates and suitable relaxation dynamics, $$\log w=-\beta W$$, where $$W$$ is the work done by changing the potential and $$\beta=1/(k_BT)$$. The normalizer identity then becomes Jarzynski's equality (<span id="cite-jarzynski1997"></span>[Jarzynski, 1997](#ref-jarzynski1997)):
+Physicists studied this ratio in the 1990s, because it relates the work spent on a system to its free energy. Machine learning uses the same ratio. Annealed importance sampling (AIS) averages it to estimate a normalizing constant. A diffusion model is trained to make it disappear: noising is a film, generation is a second film, and training succeeds when nobody can tell the second one from the first played backward.
 
-$$\langle e^{-\beta W}\rangle=e^{-\beta\Delta F},
-\qquad \Delta F=-\beta^{-1}\log(Z_B/Z_A).$$
+We start with the beads, derive the ratio in a few lines, and read off Jarzynski's equality, the second law, and Crooks' theorem. Then we follow the same ratio into diffusion models, learned samplers, and GFlowNets.
 
-The derivation below starts with the free-energy problem, proves the discrete AIS ratio, and then develops the continuous-time tools. The final comparison with diffusion models and GFlowNets separates this shared mathematics from the additional assumptions needed to interpret a ratio as physical work.
+## Building Intuition: Which Way Is the Film Playing?
 
-## Part 1: The Free Energy Problem
+Film B is the one played backward. The clue is where the beads sit. When the bowl moves, the beads need time to respond, so they trail behind the bottom of the bowl. In film B they run ahead of it, as if they knew where the bowl was going. Played backward, a lag looks like foresight.
 
-### Configurations, States, and the Boltzmann Distribution
+To turn the clue into a number, we need a precise bead. Let the bowl be a quadratic potential whose center $$\mathbf{c}(t)$$ moves a distance $$L$$ in time $$T$$, and let the bead slide downhill while being kicked by noise:
 
-Consider $$N$$ atoms with positions $$\mathbf{x} = (\mathbf{r}_1, \ldots, \mathbf{r}_N) \in \mathbb{R}^{3N}$$. A single assignment of all positions, one snapshot of the system, is a configuration. A potential energy function $$U(\mathbf{x})$$ assigns each configuration an energy based on interactions between atoms: bonds, electrostatics, van der Waals forces, and so on.
-
-In ML terms, think of $$\mathbf{x}$$ as a data point in $$\mathbb{R}^{3N}$$ and $$U(\mathbf{x})$$ as a negative log-probability up to a constant. A thermodynamic state is not a single configuration; it is the *entire probability distribution* over configurations defined by $$U$$. At temperature $$T$$, this distribution is the Boltzmann distribution:
-
-> **Boltzmann distribution.**
+> **Bead in a moving bowl.** With $$U(\mathbf{x},t) = \frac{1}{2}\lVert\mathbf{x}-\mathbf{c}(t)\rVert^2$$ and inverse temperature $$\beta$$,
 >
-> $$p(\mathbf{x}) = \frac{e^{-\beta U(\mathbf{x})}}{Z}, \qquad Z = \int e^{-\beta U(\mathbf{x})} \, d\mathbf{x}, \qquad \beta = \frac{1}{k_B T}$$
+> $$d\mathbf{x} = -\nabla U(\mathbf{x},t)\,dt + \sqrt{2/\beta}\;d\mathbf{w}$$
 >
-> The Boltzmann factor $$e^{-\beta U(\mathbf{x})}$$ assigns high probability to low-energy configurations. The partition function $$Z$$ normalizes the distribution — it sums the Boltzmann weight over all possible configurations.
-{: .block-definition }
+> The bead starts in equilibrium, $$\mathbf{x}(0) \sim p_0 \propto e^{-\beta U(\cdot,0)}$$. The figures use $$\beta = 1$$ and $$L = 3$$.
+{: .block-example }
 
-A state is therefore an energy-based model: $$U$$ defines the unnormalized log-density, and $$Z$$ is the intractable normalizing constant — for even $$N = 100$$ atoms, it is an integral over $$\mathbb{R}^{300}$$.
+The reversed film starts from equilibrium in the final bowl, runs the bowl back to its starting place, and is then played backward. Drawing both ensembles over time shows the lag directly:
 
-**How states are represented.** Thermodynamic states depend on the potential, temperature, boundary conditions, and any restriction to a basin. In alchemical calculations we construct a common configuration space and change its potential; physical folding or binding states can instead be restricted regions of the same potential. Standard-state and restraint corrections are needed when relating an alchemical calculation to a binding affinity. For example:
+{% include figure.liquid loading="eager" path="assets/img/blog/pm_path_ensembles.svg" alt="Position against time for many bead paths. With a fast bowl, the mean forward path falls below the dashed bowl center and the mean reversed path rises above it. With a slow bowl, all three curves nearly coincide." class="img-fluid rounded" zoomable=true caption="Forward paths (teal) and reversed films (amber), with their exact means as thick lines. When the bowl moves fast, the means separate on either side of the bowl center. When it moves slowly, the two ensembles are almost the same." %}
 
-- **Drug binding.** State A: protein and drug molecule simulated separately in solvent — $$U_A$$ includes protein-solvent and drug-solvent interactions but no protein-drug interactions. State B: protein and drug simulated together — $$U_B$$ adds the protein-drug interaction terms. Same atoms, different $$U$$ because the interaction terms change.
-- **Alchemical transformation.** To compare two drug candidates, state A uses the force field parameters of molecule 1 and state B uses those of molecule 2. The potential $$U$$ changes because the atomic charges, Lennard-Jones parameters, or even the number of atoms differ.
-- **Crystal polymorphism.** Same molecule, but $$U_A$$ and $$U_B$$ include different periodic boundary conditions and lattice geometries, giving different packing interactions.
+Speed is what gives the direction away. If the bowl moves slowly, the beads stay close to equilibrium at every moment, and equilibrium has no arrow of time. If it moves fast, the beads are always catching up.
 
-In each case, the configuration space $$\mathbf{x} \in \mathbb{R}^{3N}$$ is the same (or can be made the same via dummy atoms), but $$U_A(\mathbf{x}) \neq U_B(\mathbf{x})$$. This gives two Boltzmann distributions $$p_A(\mathbf{x})$$ and $$p_B(\mathbf{x})$$ with partition functions $$Z_A$$ and $$Z_B$$.
+There is a physical name for the cost of making them catch up. Each time the bowl moves under a bead that is not at the bottom, the energy of the bead changes. The sum of these changes is the **work** $$W$$. A trailing bead sits on the back wall, so moving the bowl away lifts it, and the work is positive. In the next section we will see that work is exactly the evidence we are looking for:
 
+$$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R} = \beta\,(W - \Delta F)$$
 
-### Free Energy
+Here $$\Delta F$$ is a constant that does not depend on the path. It is zero for our bowl, because the bowl changes position but not shape. If the bowl also rose by a height $$h$$, every run would cost an extra $$h$$, and $$\Delta F$$ would equal $$h$$. This extra work would say nothing about direction, which is why it is subtracted.
 
-The Helmholtz free energy packages the intractable partition function into a single thermodynamic quantity:
+The ratio also gives a judge for the game. If each film is equally likely to be the forward one, Bayes' rule says
 
-> **Helmholtz free energy.**
->
-> $$F = -k_B T \ln Z = \langle U \rangle - TS$$
->
-> where $$\langle U \rangle = \mathbb{E}_{p}[U(\mathbf{x})]$$ is the average potential energy under the Boltzmann distribution and $$S$$ is the entropy. Free energy balances energy (low $$U$$ — the system finds favorable interactions) against entropy (high $$S$$ — many configurations are accessible). The equilibrium state minimizes $$F$$.
-{: .block-definition }
+$$\Pr(\text{forward} \mid \text{path}) = \frac{1}{1 + e^{-\beta(W-\Delta F)}}$$
 
-**Notation.** Throughout this post, angle brackets $$\langle \cdot \rangle$$ denote expectations (averages): $$\langle f \rangle = \mathbb{E}_p[f(\mathbf{x})] = \int f(\mathbf{x}) p(\mathbf{x}) \, d\mathbf{x}$$. A subscript indicates which distribution the average is over — $$\langle \cdot \rangle_A$$ means averaging over the Boltzmann distribution of state A.
+This is logistic regression with work as the only feature. For our bead the average work can be computed exactly for $$\beta = 1$$:
 
-Since each state has its own $$U$$ and $$Z$$, each state has its own free energy: $$F_A = -k_B T \ln Z_A$$ and $$F_B = -k_B T \ln Z_B$$. We rarely need $$F_A$$ or $$F_B$$ individually; we need their *difference*. The sign of $$\Delta F = F_B - F_A$$ tells us which state is thermodynamically favored: if $$\Delta F < 0$$, state B is more stable (lower free energy); if $$\Delta F > 0$$, state A wins. The magnitude tells us whether the preference is marginal or overwhelming.
+$$\langle W \rangle = \frac{L^2}{T^2}\bigl(T - 1 + e^{-T}\bigr)$$
 
+The fast bowl ($$T=1$$) costs $$3.31$$ on average, and a path with that much work is forward with probability $$0.96$$. The slow bowl ($$T=20$$) costs only $$0.43$$, and the judge is close to guessing.
 
-This makes $$\Delta F$$ the central quantity in three classes of problems:
+## The Path Ratio
 
-- **Protein folding.** State A is the unfolded ensemble (high entropy, many disordered conformations). State B is the folded state (low energy, compact structure with favorable contacts). The protein folds spontaneously if $$\Delta F_{\text{unfolded} \to \text{folded}} < 0$$ — the energy gain from forming contacts outweighs the entropy loss from ordering. Typical folding free energies are small: 5–15 kcal/mol, the difference between large opposing terms. Predicting the sign correctly requires getting both the energy and entropy right.
+We now derive the ratio in discrete time, where a path is a list of states $$\mathbf{x}_0, \ldots, \mathbf{x}_K$$ and its probability is a product. The result holds for any sequence of distributions, not only for bowls.
 
-- **Drug binding.** State A is the drug and protein separated in solution. State B is the drug bound in the protein's active site. The binding free energy $$\Delta F_{\text{bind}}$$ determines affinity: a drug with $$\Delta F_{\text{bind}} = -10$$ kcal/mol binds $$\sim 10^7$$ times more tightly than one with $$\Delta F_{\text{bind}} = -1$$ kcal/mol (since the equilibrium constant goes as $$K \propto e^{-\beta \Delta F}$$). Binding free energy calculation is the gold standard for computational drug design — pharmaceutical companies routinely use free energy perturbation (FEP) to prioritize candidates before synthesis.[^fep]
+### The setup
 
-[^fep]: FEP includes energetic and entropic contributions through an equilibrium average. Its practical accuracy depends on sampling, the force field, and the thermodynamic cycle; it is not the only statistical-mechanical route to a binding free energy.
+Take unnormalized densities $$\hat{p}_0, \ldots, \hat{p}_K$$ with normalizers $$Z_k$$, so that $$p_k = \hat{p}_k / Z_k$$. For the beads, $$\hat{p}_k = e^{-\beta U_k}$$, where $$U_k$$ is the bowl at step $$k$$. Draw $$\mathbf{x}_0 \sim p_0$$ and repeat two moves:
 
-- **Crystal polymorphism.** The same molecule can pack into different crystal structures (polymorphs). State A and B are two such packing arrangements, each with its own $$U_A, U_B$$. The polymorph with lower $$F$$ is the one that forms at equilibrium. Getting this wrong has real consequences — the wrong polymorph of a pharmaceutical can have different solubility, bioavailability, or stability.[^ritonavir]
+1. **Shift.** Replace $$\hat{p}_k$$ by $$\hat{p}_{k+1}$$ while the state stays at $$\mathbf{x}_k$$.
+2. **Relax.** Draw $$\mathbf{x}_{k+1} \sim T_{k+1}(\cdot \mid \mathbf{x}_k)$$, where the kernel $$T_{k+1}$$ leaves $$p_{k+1}$$ invariant.
 
-[^ritonavir]: Famously, ritonavir had to be reformulated after a more stable polymorph appeared unexpectedly, disrupting supply of the HIV drug for months.
+{% include figure.liquid loading="eager" path="assets/img/blog/pm_shift_relax.svg" alt="Three panels. A bead rests near the bottom of a parabola. The parabola shifts right and the bead is lifted vertically. The bead then slides down the new parabola along a wavy line." class="img-fluid rounded" zoomable=true caption="One step of the process. The shift moves the bowl under a fixed bead and changes its energy by the work \(U_{k+1}(\mathbf{x}_k) - U_k(\mathbf{x}_k)\). The relaxation moves the bead in a fixed bowl and exchanges heat with the surroundings." %}
 
-In all three cases, the computational challenge is identical: compute $$\Delta F$$ from the potential energy functions $$U_A$$ and $$U_B$$.
+This is the algorithm of AIS (<span id="cite-neal2001"></span>[Neal, 2001](#ref-neal2001)). It is also a time discretization of the bead, provided that the relaxation step keeps $$p_{k+1}$$ exactly invariant, for example through a Metropolis correction. Each relaxation may be short. Nothing requires the state to reach equilibrium.
 
-### Free Energy Differences and Why They're Hard
+The reversed process undoes the moves in the opposite order. It draws $$\mathbf{x}_K \sim p_K$$, relaxes, shifts back, and repeats. Its kernel $$\tilde{T}_{k}$$ is the time reversal of $$T_k$$ at equilibrium:
 
-The free energy difference between states A and B is:
+$$p_k(\mathbf{x})\,T_k(\mathbf{y}\mid\mathbf{x}) = p_k(\mathbf{y})\,\tilde{T}_k(\mathbf{x}\mid\mathbf{y})$$
 
-> **Free energy difference.**
->
-> $$\Delta F = F_B - F_A = -k_B T \ln \frac{Z_B}{Z_A}$$
->
-> where $$Z_A = \int e^{-\beta U_A(\mathbf{x})} \, d\mathbf{x}$$ and $$Z_B = \int e^{-\beta U_B(\mathbf{x})} \, d\mathbf{x}$$.
-{: .block-definition }
+In words, a movie of a system in equilibrium looks the same forward under $$T_k$$ and backward under $$\tilde{T}_k$$. When $$T_k$$ satisfies detailed balance, the two kernels are equal.
 
-Computing $$Z_A$$ and $$Z_B$$ individually is intractable, but their *ratio* can in principle be estimated by rewriting it as an expectation under one endpoint's distribution. Zwanzig showed how (<span id="cite-zwanzig1954"></span>[Zwanzig, 1954](#ref-zwanzig1954)):
+### Relaxation leaves no evidence of its own
 
-> **Zwanzig's identity (free energy perturbation).**
->
-> $$e^{-\beta \Delta F} = \left\langle e^{-\beta (U_B - U_A)} \right\rangle_A$$
->
-> where $$\langle \cdot \rangle_A$$ denotes an average over the equilibrium distribution of state A.
-{: .block-definition }
-
-This is exact but often useless in practice. The average is dominated by rare configurations where $$U_B(\mathbf{x}) - U_A(\mathbf{x})$$ is small, meaning configurations that lie in the overlap between the two Boltzmann distributions. When A and B are very different, which is usually the interesting case, the relevant overlap can be very small and the estimator can have large, or even unbounded, variance.
-
-{% include figure.liquid loading="eager" path="assets/img/blog/pm_boltzmann_overlap.svg" alt="Separated equilibrium densities have only a small overlap region that contributes to reweighting." class="img-fluid rounded z-depth-1" zoomable=true caption="Two Boltzmann distributions with minimal overlap. The shaded region is where the Zwanzig estimator gets its signal — small for the separated densities shown here; the shape is illustrative." %}
-
-The core problem is to bridge A and B without requiring direct overlap between their equilibrium distributions. AIS supplies that bridge.
-
----
-
-## Part 2: The AIS Framework
-
-AIS (<span id="cite-neal2001"></span>[Neal, 2001](#ref-neal2001)) fixes the overlap problem from direct free-energy comparison by bridging states A and B through intermediate distributions. Neighboring distributions overlap even when the endpoints do not. The resulting forward and reverse path measures yield three identities; in the physics specialization, these become Jarzynski's equality, Crooks' fluctuation theorem, and the second law.
-
-### The AIS Setup
-
-AIS bridges two distributions by constructing intermediates $$\hat{p}_0, \hat{p}_1, \ldots, \hat{p}_K$$ — unnormalized densities with unknown normalizing constants $$Z_k$$. The forward chain works as follows:
-
-1. Draw $$\mathbf{x}_0 \sim p_0 = \hat{p}_0 / Z_0$$.
-2. For $$k = 1, \ldots, K$$: apply an MCMC transition $$T_k(\mathbf{x}_k \mid \mathbf{x}_{k-1})$$ that leaves $$p_k$$ invariant.
-3. Record the log importance weight:
-
-$$\log w = \sum_{k=0}^{K-1} \bigl[\log \hat{p}_{k+1}(\mathbf{x}_k) - \log \hat{p}_k(\mathbf{x}_k)\bigr]$$
-
-Two runs give different weights because each MCMC chain follows a different random path — $$w$$ is a random variable. With many intermediates (slow annealing), each density ratio is close to 1 and $$\log w$$ clusters tightly around $$\log(Z_K/Z_0)$$. With few intermediates (fast annealing), the ratios fluctuate wildly and the estimate degrades.
-
-### Forward and Reverse Path Measures
-
-The forward path measure is the joint probability of the entire chain $$(\mathbf{x}_0, \ldots, \mathbf{x}_K)$$:
-
-$$\mathcal{P}_F[\mathbf{x}_0, \ldots, \mathbf{x}_K] = p_0(\mathbf{x}_0) \prod_{k=1}^{K} T_k(\mathbf{x}_k \mid \mathbf{x}_{k-1})$$
-
-The reverse path measure starts from $$p_K$$ and steps backward:
-
-$$\mathcal{P}_R[\mathbf{x}_0, \ldots, \mathbf{x}_K] = p_K(\mathbf{x}_K) \prod_{k=1}^{K} \tilde{T}_k(\mathbf{x}_{k-1} \mid \mathbf{x}_k)$$
-
-where $$\tilde{T}_k$$ is the time-reversal of $$T_k$$ under its invariant density $$p_k$$, defined by $$p_k(\mathbf{x}) T_k(\mathbf{y} \mid \mathbf{x}) = p_k(\mathbf{y}) \tilde{T}_k(\mathbf{x} \mid \mathbf{y})$$.
-
-### The Path Measure Ratio
-
-The log-ratio decomposes as:
-
-$$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R} = \ln \frac{p_0(\mathbf{x}_0)}{p_K(\mathbf{x}_K)} + \sum_{k=1}^{K} \ln \frac{T_k(\mathbf{x}_k \mid \mathbf{x}_{k-1})}{\tilde{T}_k(\mathbf{x}_{k-1} \mid \mathbf{x}_k)}$$
-
-This reversal identity gives $$\ln \frac{T_k(\mathbf{x}_k \mid \mathbf{x}_{k-1})}{\tilde{T}_k(\mathbf{x}_{k-1} \mid \mathbf{x}_k)} = \ln p_k(\mathbf{x}_k) - \ln p_k(\mathbf{x}_{k-1})$$. Substituting:
-
-$$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R} = \ln p_0(\mathbf{x}_0) - \ln p_K(\mathbf{x}_K) + \sum_{k=1}^{K} \bigl[\ln p_k(\mathbf{x}_k) - \ln p_k(\mathbf{x}_{k-1})\bigr]$$
-
-The MCMC kernels have cancelled completely — the ratio depends only on the densities $$p_k$$, not the transition kernels $$T_k$$.
-
-The sum telescopes when we group terms by sample point. Each $$\mathbf{x}_j$$ contributes $$+\ln p_j(\mathbf{x}_j)$$ from the $$k=j$$ term and $$-\ln p_{j+1}(\mathbf{x}_j)$$ from the $$k=j+1$$ term:
-
-$$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R} = -\sum_{k=0}^{K-1} \bigl[\ln p_{k+1}(\mathbf{x}_k) - \ln p_k(\mathbf{x}_k)\bigr]$$
-
-Writing $$\ln p_k = \ln \hat{p}_k - \ln Z_k$$ and recognizing the importance weight:
-
-> **Path measure ratio.**
->
-> $$\log \frac{\mathcal{P}_F}{\mathcal{P}_R} = \log \frac{Z_K}{Z_0} - \log w$$
->
-> The MCMC kernels cancel by the reversal identity (ordinary detailed balance is the case where the reverse kernel equals the forward kernel), and the path measure ratio depends only on the importance weight $$w$$ and the normalizing constant ratio $$Z_K / Z_0$$. (All logs in the AIS framework are natural logarithms.)
-{: .block-definition }
-
-### Unbiasedness of AIS
-
-From $$\mathcal{P}_R / \mathcal{P}_F = w / (Z_K/Z_0)$$, sum over all trajectories weighted by $$\mathcal{P}_F$$:
-
-$$\left\langle \frac{\mathcal{P}_R}{\mathcal{P}_F} \right\rangle_F = \sum_{\text{traj}} \mathcal{P}_R = 1$$
-
-$$\left\langle \frac{w}{Z_K/Z_0} \right\rangle_F = 1$$
-
-> **Unbiasedness of AIS.**
->
-> $$\langle w \rangle_F = \frac{Z_K}{Z_0}$$
->
-> The average importance weight over forward chains is exactly the normalizing constant ratio — regardless of the number of intermediates $$K$$ or the quality of the MCMC transitions.
-{: .block-definition }
-
-This guarantee assumes an exact draw from $$p_0$$, kernels that leave their assigned $$p_k$$ invariant, finite normalizers, and support sufficient to reweight the reverse measure from the forward one. Full equilibration at each level is not required.
-
-### The ELBO and Its Gap
-
-Taking logs and applying Jensen's inequality ($$\log \langle w \rangle \geq \langle \log w \rangle$$):
-
-$$\langle \log w \rangle_F \leq \log \frac{Z_K}{Z_0}$$
-
-The left side is the ELBO — the evidence lower bound. The gap has an information-theoretic interpretation:
-
-> **ELBO gap = KL divergence.**
->
-> $$\log \frac{Z_K}{Z_0} - \langle \log w \rangle_F = D_{\text{KL}}(\mathcal{P}_F \| \mathcal{P}_R)$$
->
-> The gap between the true log-normalizing-constant ratio and the ELBO equals the KL divergence between forward and reverse path measures. The bound is tight if and only if $$\mathcal{P}_F = \mathcal{P}_R$$.
-{: .block-definition }
-
-This follows directly:
+The two path probabilities are
 
 $$\begin{aligned}
-D_{\text{KL}}(\mathcal{P}_F \Vert \mathcal{P}_R)
-&= \langle \log(\mathcal{P}_F / \mathcal{P}_R) \rangle_F\\
-&= \log(Z_K/Z_0) - \langle \log w \rangle_F.
+\mathcal{P}_F &= p_0(\mathbf{x}_0)\prod_{k=0}^{K-1} T_{k+1}(\mathbf{x}_{k+1}\mid\mathbf{x}_k)\\
+\mathcal{P}_R &= p_K(\mathbf{x}_K)\prod_{k=0}^{K-1} \tilde{T}_{k+1}(\mathbf{x}_{k}\mid\mathbf{x}_{k+1})
 \end{aligned}$$
 
-The Jensen bound is tight exactly when $$w$$ is constant almost surely under the forward measure. Full equilibration at each of finitely many intermediate distributions is not sufficient. For example, a one-step change from $$\mathcal{N}(0,1)$$ to $$\mathcal{N}(m,1)$$ has $$\log w=mx_0-m^2/2$$ with $$x_0\sim\mathcal{N}(0,1)$$. Its variance is $$m^2$$ even if the subsequent transition draws an exact equilibrium sample. A finely spaced schedule with adequate mixing can reduce the gap; the schedule and dynamics matter together.
+The reversal identity turns every ratio of kernels into a ratio of densities, so the kernels cancel:
 
-**The variance problem.** With too few intermediates, most chains have $$w \ll Z_K/Z_0$$, and rare ones with $$w \gg Z_K/Z_0$$ dominate the average. The estimator is unbiased under the assumptions above but can have very large variance — Zwanzig's overlap problem from the free-energy section, transferred from configuration space to trajectory space.
+$$\frac{\mathcal{P}_F}{\mathcal{P}_R} = \frac{p_0(\mathbf{x}_0)}{p_K(\mathbf{x}_K)}\prod_{k=0}^{K-1}\frac{p_{k+1}(\mathbf{x}_{k+1})}{p_{k+1}(\mathbf{x}_k)}$$
 
----
+Now collect the terms at each state. The state $$\mathbf{x}_k$$ appears once in a numerator, under the density it relaxed in, and once in a denominator, under the next density. The final state cancels completely, which leaves
 
-## Part 3: Non-Equilibrium Processes and Work
+$$\frac{\mathcal{P}_F}{\mathcal{P}_R} = \prod_{k=0}^{K-1}\frac{p_{k}(\mathbf{x}_k)}{p_{k+1}(\mathbf{x}_k)}$$
 
-Non-equilibrium physics is a special case of the AIS identities: choose Boltzmann intermediates along a protocol and Langevin dynamics as the transition kernel. This specialization turns the log importance weight into work, and the same path-measure ratio becomes the thermodynamic identities derived in the Non-Equilibrium Equalities section.
+Only the shifts remain. This is the main calculation of the post, and it agrees with the films: a bead relaxing in a fixed bowl at equilibrium gives no clue about direction, while moving the bowl does. Pulling out the normalizers gives the following.
 
-**Intermediates = Boltzmann distributions along a protocol.** Define a protocol parameter $$\lambda_k$$ interpolating from $$\lambda_0 = 0$$ (state A) to $$\lambda_K = 1$$ (state B), with:
-
-$$\hat{p}_k(\mathbf{x}) = e^{-\beta U(\mathbf{x}, \lambda_k)}, \qquad U(\mathbf{x}, \lambda) = (1 - \lambda) U_A(\mathbf{x}) + \lambda \, U_B(\mathbf{x})$$
-
-**Relaxation by Langevin dynamics.** First change the protocol from $$\lambda_k$$ to $$\lambda_{k+1}$$ at fixed $$\mathbf{x}_k$$, then relax at the new potential. With mobility set to one, an Euler–Maruyama approximation to that relaxation is
-
-$$\mathbf{x}_{k+1}=\mathbf{x}_k-\nabla U(\mathbf{x}_k,\lambda_{k+1})\Delta t+\sqrt{2/\beta}\,\boldsymbol{\xi}_k,\qquad \boldsymbol{\xi}_k\sim\mathcal{N}(0,\Delta t\,\mathbf I).$$
-
-An unadjusted Euler step does **not** generally leave the Boltzmann density invariant at finite $$\Delta t$$. Exact finite-step AIS requires an invariant kernel, such as a Metropolis-adjusted Langevin transition or an exact frozen-potential transition. The unadjusted equation is a discretization of the continuous-time physics, not an exact finite-step AIS kernel.
-
-**The importance weight becomes work.** With the distributions and dynamics specified, we can evaluate the per-step log-density ratio from the AIS framework in this physical setting:
-
-$$\log \hat{p}_{k+1}(\mathbf{x}_k) - \log \hat{p}_k(\mathbf{x}_k) = -\beta\bigl[U(\mathbf{x}_k, \lambda_{k+1}) - U(\mathbf{x}_k, \lambda_k)\bigr]$$
-
-So $$\log w = -\beta \sum_{k=0}^{K-1} [U(\mathbf{x}_k, \lambda_{k+1}) - U(\mathbf{x}_k, \lambda_k)]$$. Physicists call this sum the work:
-
-> **Work (discrete).**
+> **Path ratio.** Let $$w = \prod_{k=0}^{K-1} \hat{p}_{k+1}(\mathbf{x}_k)/\hat{p}_k(\mathbf{x}_k)$$. Then
 >
-> $$W = \sum_{k=0}^{K-1} \bigl[U(\mathbf{x}_k, \lambda_{k+1}) - U(\mathbf{x}_k, \lambda_k)\bigr]$$
+> $$\frac{\mathcal{P}_R}{\mathcal{P}_F} = \frac{w}{Z_K/Z_0}$$
+{: .block-lemma }
+
+The weight $$w$$ can be computed along the path, and the unknown normalizers enter only as one constant.
+
+### In the language of physics
+
+For $$\hat{p}_k = e^{-\beta U_k}$$, the logarithm of $$w$$ is a sum of energy changes at fixed state, which is the work from the previous section:
+
+$$W = \sum_{k=0}^{K-1}\bigl[U_{k+1}(\mathbf{x}_k) - U_k(\mathbf{x}_k)\bigr], \qquad w = e^{-\beta W}$$
+
+The logarithm of a normalizer also has a name, the **free energy** $$F_k = -\beta^{-1}\ln Z_k$$. A difference $$\Delta F = F_K - F_0$$ tells us, for example, how strongly a drug binds or which crystal form is stable. With these two definitions, the path ratio becomes $$\ln(\mathcal{P}_F/\mathcal{P}_R) = \beta(W-\Delta F)$$, as promised.
+
+The quantity $$W - \Delta F$$ is the **dissipated work**, the part spent beyond what the change of state requires. The path ratio says that dissipation and evidence for the direction of time are the same thing.
+
+## Three Consequences
+
+Each result below follows from the path ratio in one step. We write $$\langle\cdot\rangle_F$$ for an average over forward paths.
+
+### Average the ratio: Jarzynski's equality
+
+Averaging $$\mathcal{P}_R/\mathcal{P}_F$$ over forward paths gives the total probability of $$\mathcal{P}_R$$, which is one. Therefore the average weight is the ratio of normalizers:
+
+> **AIS and Jarzynski's equality.**
 >
-> The total change in potential energy due to protocol steps, evaluated at the current configuration. Each term is the energy cost of shifting the potential from $$\lambda_k$$ to $$\lambda_{k+1}$$ while the particle sits at $$\mathbf{x}_k$$. The importance weight is $$w = e^{-\beta W}$$.
-{: .block-definition }
+> $$\langle w \rangle_F = \frac{Z_K}{Z_0} \quad\Longleftrightarrow\quad \langle e^{-\beta W}\rangle_F = e^{-\beta \Delta F}$$
+{: .block-lemma }
 
-For the linear interpolation,
+The right side is due to <span id="cite-jarzynski1997"></span>[Jarzynski (1997)](#ref-jarzynski1997). It is surprising as physics: a property of equilibrium comes out of runs that may be arbitrarily far from equilibrium. We need an exact draw from $$p_0$$, invariant kernels, and a forward process that can reach every path the reversed one can. We do not need slow motion.
 
-$$\begin{aligned}
-&U(\mathbf{x}, \lambda_{k+1}) - U(\mathbf{x}, \lambda_k)\\
-&\qquad= \Delta\lambda_k \cdot [U_B(\mathbf{x}) - U_A(\mathbf{x})].
-\end{aligned}$$
+### Average the logarithm: the second law and the ELBO
 
-The work at each step is the energy difference between B and A, scaled by the protocol step size.
+Averaging $$\ln(\mathcal{P}_F/\mathcal{P}_R)$$ instead gives a KL divergence, which cannot be negative:
 
-{% include figure.liquid loading="eager" path="assets/img/blog/pm_alternating_steps.svg" alt="Alternating protocol changes and relaxation steps move sample configurations through changing energy landscapes." class="img-fluid rounded z-depth-1" zoomable=true caption="The mechanism of a non-equilibrium process (= AIS). Amber panels are work steps, where the potential shifts while particles stay fixed; teal panels are relaxation steps, where particles move under the current potential." %}
+$$\beta\bigl(\langle W\rangle_F - \Delta F\bigr) = \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_R) \ge 0$$
 
-Now run many independent copies. Each receives different noise, producing different trajectories and different work values:
+This is the second law of thermodynamics, $$\langle W\rangle_F \ge \Delta F$$, with an exact expression for the gap. In the notation of AIS, the same line reads
 
-- **Lucky run (low work, high $$w$$).** The sample lands in a high-density region of $$p_{k+1}$$ before the distribution shifts much — per-step ratios are close to 1, $$\log w$$ stays near $$\log(Z_K/Z_0)$$, and work $$W$$ is close to $$\Delta F$$.
-- **Unlucky run (high work, low $$w$$).** The chain gets trapped in a mode of $$p_k$$ with low density under $$p_{k+1}$$ — each step gives a large negative density ratio, $$\log w$$ falls far below $$\log(Z_K/Z_0)$$, and work $$W$$ far exceeds $$\Delta F$$.
+$$\ln\frac{Z_K}{Z_0} - \langle \ln w\rangle_F = \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_R)$$
 
-{% include figure.liquid loading="eager" path="assets/img/blog/pm_work_trajectories.svg" alt="Toy trajectories, their cumulative work, and a work histogram illustrate variation between switching runs." class="img-fluid rounded z-depth-1" zoomable=true caption="Many runs of the same protocol produce different trajectories and work values. Low-work trajectories are rare but dominate the exponential average, which is why Jarzynski's equality is statistically demanding." %}
+Here $$\langle\ln w\rangle_F$$ is an evidence lower bound (ELBO), and its gap is the average evidence that gives away the direction of the film. The fast bowl has a gap of $$3.31$$ nats and the slow one $$0.43$$.
 
-**Quasistatic vs. driven processes.** Protocol speed and relaxation jointly control the work distribution:
+### Sort paths by work: Crooks' theorem
 
-- **Quasistatic limit:** Infinitesimal protocol changes with adequate equilibration can make work concentrate at $$\Delta F$$. Merely increasing $$K$$ at fixed physical duration does not slow the protocol, and exact equilibration between finitely sized changes does not eliminate work variance.
-- **Driven protocol:** The system can lag behind the instantaneous equilibrium density. The mean excess work $$\langle W\rangle-\Delta F\geq0$$ equals the path-space KL divided by $$\beta$$. Equality or strict inequality is determined by the path measures, not by finite $$K$$ alone.
+The ratio depends on the path only through $$W$$. We can therefore group all paths with the same work. Playing a path backward flips the sign of its work, so the distribution of work in the reversed experiment satisfies (<span id="cite-crooks1999"></span>[Crooks, 1999](#ref-crooks1999))
 
-**Notation bridge.** The two notational systems used throughout this post map as follows:
+> **Crooks' fluctuation theorem.**
+>
+> $$\frac{P_F(W)}{P_R(-W)} = e^{\beta(W-\Delta F)}$$
+{: .block-lemma }
 
-<div class="table-responsive" markdown="1">
+The two distributions cross exactly at $$W = \Delta F$$, where the judge has no preference.
 
-| AIS | Physics |
-|---|---|
-| Unnormalized density $$\hat{p}_k$$ | Boltzmann factor $$e^{-\beta U(\mathbf{x}, \lambda_k)}$$ |
-| Log importance weight $$\ln w$$ | $$-\beta W$$ (negative work times inverse temperature) |
-| Log normalizing constant ratio $$\ln(Z_K/Z_0)$$ | $$-\beta \Delta F$$ (negative free energy difference) |
-| Path measure ratio $$\ln(Z_K/Z_0) - \ln w$$ | $$\beta(W - \Delta F)$$ |
+{% include figure.liquid loading="eager" path="assets/img/blog/pm_work_distributions.svg" alt="Two panels of bell-shaped work distributions, forward in teal and reversed in amber. For the fast bowl they are wide and far apart. For the slow bowl they are narrow and mostly overlap. In both panels they cross at the free-energy difference." class="img-fluid rounded" zoomable=true caption="Work distributions for the bead. Histograms are simulations and curves are the exact Gaussians. The two always cross at \(\Delta F\). Moving slowly brings them together." %}
 
-</div>
+### Why unbiased does not mean easy
 
-**The AIS identities become physics.** The path measure ratio $$\ln(\mathcal{P}_F / \mathcal{P}_R) = \ln(Z_K/Z_0) - \ln w$$ becomes $$\beta(W - \Delta F)$$, where $$\Delta F = -(1/\beta)\ln(Z_K/Z_0)$$ is the free energy difference. The three AIS identities from the AIS framework now have direct physical names:
+Jarzynski's equality is exact, but the average can be dominated by runs we almost never see. Crooks' theorem shows which ones. Multiplying $$P_F(W)$$ by the normalized weight $$e^{-\beta(W-\Delta F)}$$ gives $$P_R(-W)$$, the amber curve. The runs that carry the average are the forward runs that look like typical reversed films. For the fast bowl, only about one run in 200 does at least that well.
 
-<div class="table-responsive" markdown="1">
+The extreme case is $$K=1$$: a single shift with no relaxation. The weight is then $$\hat{p}_1(\mathbf{x}_0)/\hat{p}_0(\mathbf{x}_0)$$, and the equality becomes ordinary importance sampling, known in physics as free energy perturbation (<span id="cite-zwanzig1954"></span>[Zwanzig, 1954](#ref-zwanzig1954)). Samples from $$p_0$$ must land where $$p_1$$ has its mass, and in high dimension they rarely do. Intermediate distributions help because each shift is small and the relaxations in between let the state follow.
 
-| AIS identity | Physics name | Statement |
-|---|---|---|
-| Unbiasedness: $$\langle w \rangle = Z_K/Z_0$$ | Jarzynski's equality | $$\langle e^{-\beta W} \rangle = e^{-\beta \Delta F}$$ |
-| ELBO: $$\langle \log w \rangle \leq \log(Z_K/Z_0)$$ | Second law | $$\langle W \rangle \geq \Delta F$$ |
-| ELBO gap = KL | Dissipation = KL | $$\langle W \rangle - \Delta F = (1/\beta) \, D_{\text{KL}}(\mathcal{P}_F \| \mathcal{P}_R)$$ |
+There are three ways to do better. We can move slowly, which costs time. We can record both films and find where the work distributions cross. The best way to do so amounts to the logistic regression from earlier, with $$\Delta F$$ as the unknown bias (<span id="cite-shirts2003"></span>[Shirts et al., 2003](#ref-shirts2003)). Or we can change the dynamics so that the films agree, which is where learning comes in.
 
-</div>
+## Diffusion Models: Learning the Reversed Film
 
-The path measure ratio contains more than expectations: it relates the full *distribution* of $$W$$ under the forward and reverse processes. This is Crooks' fluctuation theorem, the strongest of the three results, developed fully in the non-equilibrium equalities section.
+So far both processes were given and we measured the ratio. In a diffusion model, only one process is given. The forward process turns data into noise,
 
----
+$$d\mathbf{x} = \mathbf{f}(\mathbf{x},t)\,dt + g(t)\,d\mathbf{w}, \qquad \mathbf{x}(0)\sim p_0 = p_{\text{data}}$$
 
-## Part 4: Continuous-Time Machinery
+and we *learn* a second process that starts from noise and runs from $$t=T$$ to $$t=0$$. The goal is that its film, played backward, cannot be told from the noising film.
 
-Discrete chains are enough for AIS, but Langevin dynamics live in continuous time. To carry the same path-measure ratio to SDEs, we need path integrals, Radon-Nikodym derivatives, Girsanov's theorem, and forward-backward SDEs.
+### Two reverse processes to compare
 
-AIS introduced path measures in discrete time — products of MCMC kernels over finite chains. But continuous-time dynamics, such as the Langevin SDE, produce trajectories in $$C([0, T]; \mathbb{R}^d)$$, where the discrete product formula no longer applies. We need a continuous-time theory of path measures.[^pathmeasure]
+The noising film can itself be generated backward. Starting from $$\mathbf{x}(T)\sim p_T$$, the reverse-time SDE takes steps
 
+$$\mathbf{x}_{t-\Delta t} = \mathbf{x}_t - \bigl[\mathbf{f} - g^2\nabla\ln p_t(\mathbf{x}_t)\bigr]\Delta t + g\sqrt{\Delta t}\,\mathbf{z}$$
 
-[^pathmeasure]: I use "path measure" throughout this post. Physicists often say "path integral" for the same concept — summing/integrating over all possible trajectories weighted by an action. The mathematical content is closely related to Feynman's path integral in quantum mechanics, but our context is classical stochastic dynamics rather than quantum amplitudes.
+The [Fokker-Planck post](/blog/2026/fokker-planck-equation/) showed that this process has the right density at every time. A stronger statement holds: it has the same distribution over whole paths as the noising process, $$\mathcal{P}_F$$ (<span id="cite-anderson1982"></span>[Anderson, 1982](#ref-anderson1982)).
 
-### The Path Integral Picture
+The model $$\mathcal{P}_\theta$$ makes two replacements. It starts from a simple prior $$\pi$$ instead of $$p_T$$, and it uses a network $$\mathbf{s}_\theta(\mathbf{x},t)$$ instead of the score $$\nabla\ln p_t$$. Everything else is the same.
 
-A finite-grid path has an ordinary joint density. For overdamped Langevin dynamics with mobility one, the Euler–Maruyama conditional density is
+### The path KL is score matching
 
-$$P(\mathbf{x}_{k+1}\mid\mathbf{x}_k)
-=(4\pi\Delta t/\beta)^{-d/2}
-\exp\!\left[-\frac{\beta}{4\Delta t}
-\left|\Delta\mathbf{x}_k+\nabla U(\mathbf{x}_k,\lambda_k)\Delta t\right|^2\right],$$
+Both processes take Gaussian steps with the same variance $$g^2\Delta t$$, and their means differ by $$g^2(\nabla\ln p_t - \mathbf{s}_\theta)\,\Delta t$$. The KL divergence between two such Gaussians is the squared distance of the means divided by twice the variance:
 
-where $$d$$ is the configuration dimension and $$\Delta\mathbf{x}_k=\mathbf{x}_{k+1}-\mathbf{x}_k$$. The joint density of the discretized path is
+$$\frac{\lVert g^2(\nabla\ln p_t - \mathbf{s}_\theta)\,\Delta t\rVert^2}{2g^2\Delta t} = \frac{g^2}{2}\,\lVert\nabla\ln p_t-\mathbf{s}_\theta\rVert^2\,\Delta t$$
 
-$$\mathcal P_\Delta(\mathbf{x}_{0:N})=p_A(\mathbf{x}_0)\prod_{k=0}^{N-1}P(\mathbf{x}_{k+1}\mid\mathbf{x}_k).$$
+One power of $$\Delta t$$ survives, so summing over steps gives an integral. The starting points add one more term.
 
-Taking its logarithm yields a sum of squared drift residuals. This motivates action-based pictures of trajectories: a large residual is a less likely increment under the Gaussian transition. Underdamped dynamics requires positions and velocities instead.[^underdamped]
-
-### Why the Path Integral Picture Is Not Enough
-
-Brownian sample paths are almost surely nondifferentiable. We therefore cannot replace the finite-grid sum by an ordinary integral involving $$\lvert\dot{\mathbf{x}}+\nabla U\rvert^2$$ and call it the density of an exact continuous path. There is no flat Lebesgue-like reference measure on this infinite-dimensional path space.
-
-Onsager–Machlup formulas can describe small-tube probabilities around sufficiently regular comparison paths, with the appropriate correction terms and convention. They are not ordinary probability densities of Brownian sample paths. For the expectation identities here, the useful object is a density **relative to another path measure**, obtained through a Radon–Nikodym derivative.
-
-[^underdamped]: Underdamped Langevin dynamics adds velocities; noise usually acts only on velocities. Its change-of-measure conditions must respect that noise structure, so one cannot change arbitrary position drifts with the scalar-noise formula below.
-
-### Radon-Nikodym Derivatives: The Right Way to Compare Path Measures
-
-Individual path measures have no density with respect to a flat reference. Two path measures can nevertheless have densities relative to each other when the required absolute continuity holds. Matching diffusion coefficients is important, but it is not sufficient by itself. This is the same idea as importance sampling: we don't need $$p(x)$$ and $$q(x)$$ individually — we need their ratio $$p(x)/q(x)$$.
-
-Given two probability measures $$\mathbb{P}$$ and $$\mathbb{Q}$$ on the same space, the Radon-Nikodym derivative $$d\mathbb{P}/d\mathbb{Q}$$ is the density of $$\mathbb{P}$$ with respect to $$\mathbb{Q}$$ — the function that reweights $$\mathbb{Q}$$-samples to produce $$\mathbb{P}$$-expectations:
-
-$$\mathbb{E}_{\mathbb{P}}[f(X)] = \mathbb{E}_{\mathbb{Q}}\left[\frac{d\mathbb{P}}{d\mathbb{Q}}(X) \cdot f(X)\right]$$
-
-For distributions on $$\mathbb{R}^d$$, this is just the likelihood ratio $$p(x)/q(x)$$. For path measures — distributions on $$C([0, T]; \mathbb{R}^d)$$ — the Radon-Nikodym derivative is a functional of the entire trajectory. It exists when the numerator measure is absolutely continuous with respect to the denominator. Initial-law support and drift-integrability conditions matter as well as the diffusion coefficient.
-
-
-
-### Girsanov's Theorem: Change of Measure for SDEs
-
-Consider two forward SDEs with the same initial law and constant scalar noise amplitude $$\sigma>0$$:
-
-$$\begin{aligned}
-dX_t &= a(X_t,t)\,dt+\sigma\,dW_t,\\
-dX_t &= \tilde a(X_t,t)\,dt+\sigma\,d\widetilde W_t.
-\end{aligned}$$
-
-Write $$\delta_t=a(X_t,t)-\tilde a(X_t,t)$$. Assume the SDEs are well posed and the change-of-measure exponential is a true martingale. A sufficient integrability condition is Novikov's condition under the reference law:
-
-$$\mathbb E_{\mathbb P^{\tilde a}}\!\left[
-\exp\!\left(\frac{1}{2\sigma^2}\int_0^T|\delta_t|^2dt\right)\right]<\infty.$$
-
-> **Girsanov's formula.**
+> **Path KL of a diffusion model.**
 >
 > $$\begin{aligned}
-> \log\frac{d\mathbb P^a}{d\mathbb P^{\tilde a}}(X)
-> ={}&\frac{1}{\sigma^2}\int_0^T\delta_t\cdot
-> \bigl(dX_t-\tilde a(X_t,t)\,dt\bigr)\\
-> &-\frac{1}{2\sigma^2}\int_0^T|\delta_t|^2dt.
+> \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_\theta) ={}& \mathrm{KL}(p_T\,\Vert\,\pi)\\
+> &+ \int_0^T \frac{g^2}{2}\,\mathbb{E}_{p_t}\lVert\nabla\ln p_t-\mathbf{s}_\theta\rVert^2\,dt
 > \end{aligned}$$
-{: .block-definition }
+{: .block-lemma }
 
-Under the reference process, $$dX_t-\tilde a_tdt=\sigma dW_t$$. Thus the first term is a zero-mean stochastic integral when square integrable. The second is an ordinary time integral, but remains random because its integrand depends on the path. If the initial laws differ, their log density ratio must also be included.
+The integral is a score matching loss. In continuous time, this comparison of two drifts is known as Girsanov's theorem, and it needs the usual regularity conditions. The path KL also controls what we care about in the end. Looking at only the last frame of the film cannot make two processes easier to tell apart, so
 
-Equivalently, expanding the reference-drift term gives
+$$\mathrm{KL}(p_{\text{data}}\,\Vert\,p_\theta) \le \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_\theta)$$
 
-$$\log\frac{d\mathbb P^a}{d\mathbb P^{\tilde a}}(X)
-=\frac{1}{\sigma^2}\int_0^T(a_t-\tilde a_t)\cdot dX_t
--\frac{1}{2\sigma^2}\int_0^T\bigl(|a_t|^2-|\tilde a_t|^2\bigr)dt.$$
+This is how a regression on scores becomes a bound on the likelihood (<span id="cite-songml2021"></span>[Song et al., 2021](#ref-songml2021)).
 
-The final integrand is a **difference of squared norms**, not the squared norm of the drift difference. The discrete calculation makes that distinction explicit.
+{% include animation.liquid path="assets/img/blog/pm_diffusion_films.webp" still="assets/img/blog/pm_diffusion_films-still.webp" alt="Three looping panels in which a cloud of Gaussian noise gathers into a two-armed spiral. The first two panels end in the same sharp spiral. The third ends in a blurred, thick spiral." caption="Left: a noising film played backward. Middle: samples generated from noise with the exact score. Right: samples generated with the score of a blurred spiral, as if the network could not resolve the arms. The first two films have the same path distribution up to the small mismatch at the noisy end. The third does not, and the path KL measures by how much." %}
 
-### Discrete Derivation of Girsanov's Formula
+Two remarks connect this to practice. The true score is unknown, but denoising score matching replaces it with the score of $$p(\mathbf{x}_t\mid\mathbf{x}_0)$$, which changes the loss only by a constant. Also, the bound requires the weight $$g^2/2$$. The simplified loss of DDPM (<span id="cite-ho2020"></span>[Ho et al., 2020](#ref-ho2020)) uses a different weight over time. It has the same ideal solution, but it is no longer this KL.
 
-At a step of length $$\Delta t$$, the two Euler–Maruyama kernels have means $$\mathbf{x}_k+a_k\Delta t$$ and $$\mathbf{x}_k+\tilde a_k\Delta t$$, with common covariance $$\sigma^2\Delta t\,\mathbf I$$. Their Gaussian normalizers cancel:
+### Where the weight went
+
+The ELBO of a diffusion model is the ELBO from the previous section. Fix a data point $$\mathbf{x}_0$$ and define the weight
+
+$$w = \frac{\mathcal{P}_\theta(\mathbf{x}_0,\ldots,\mathbf{x}_K)}{\mathcal{P}_F(\mathbf{x}_1,\ldots,\mathbf{x}_K\mid\mathbf{x}_0)}$$
+
+Its average over noising paths is the model likelihood $$p_\theta(\mathbf{x}_0)$$, just as the average of $$e^{-\beta W}$$ was a ratio of normalizers. The average of $$\ln w$$ is a lower bound on $$\ln p_\theta(\mathbf{x}_0)$$, just as the average work was a bound on $$\Delta F$$. The roles line up as follows:
+
+| | Beads and AIS | Diffusion model |
+|---|---|---|
+| Forward | moving bowl | noising |
+| Reverse | bowl moved back | learned |
+| $$\langle w\rangle$$ | $$Z_K/Z_0$$ | $$p_\theta(\mathbf{x}_0)$$ |
+| $$\langle \ln w\rangle$$ | $$-\beta\langle W\rangle$$ | ELBO |
+| Gap | dissipated work | path KL given $$\mathbf{x}_0$$ |
+
+The analogy has a limit. In a diffusion model, $$-\ln w$$ is not the work done by any physical protocol. The two fields share the ratio and what follows from it, not the thermodynamics.
+
+## Learning Both Films: Samplers and GFlowNets
+
+Suppose now that we have no data, only an unnormalized density $$\hat{p}_K$$ to sample from. This is the setting of AIS, and of molecular simulation. We can again learn, but this time we may also change the forward process.
+
+### Carrying the beads
+
+The beads lag because only the noise and the slope of the bowl move them. What if we also push each bead with the velocity of the bowl?
+
+{% include animation.liquid path="assets/img/blog/pm_escorted.webp" still="assets/img/blog/pm_escorted-still.webp" alt="Two looping films of a bowl sliding right. On the left, the beads trail behind the bottom of the bowl. On the right, the beads stay centered in the bowl as it moves." caption="The same bowl and the same speed, without and with a push. On the right, every bead receives the extra drift \(\mathbf{u} = \dot{\mathbf{c}}\). The beads stay in equilibrium with the moving bowl, every run has the same weight, and the film has no visible direction relative to the bowl." %}
+
+The right film moves as fast as the left one, yet it dissipates nothing. This idea is known in physics as *escorted* simulation (<span id="cite-vaikuntanathan2008"></span>[Vaikuntanathan and Jarzynski, 2008](#ref-vaikuntanathan2008)). For a general sequence of densities $$\pi_t = \hat{\pi}_t/Z_t$$, we do not know the right push, but we can learn it. Controlled Monte Carlo Diffusions (<span id="cite-vargas2024"></span>[Vargas et al., 2024](#ref-vargas2024)) adds a control $$\mathbf{u}_\theta$$ to the forward process,
+
+$$d\mathbf{x} = \bigl[\nabla\ln\pi_t + \mathbf{u}_\theta\bigr]dt + \sqrt{2}\,d\mathbf{w}$$
+
+and the matching one to the reversed process, and trains both so that $$\mathcal{P}_F = \mathcal{P}_R$$. The weight along a path becomes
+
+$$\ln w = \int_0^T \bigl[\partial_t\ln\hat{\pi}_t + \mathbf{u}\cdot\nabla\ln\pi_t + \nabla\cdot\mathbf{u}\bigr]dt$$
+
+The first term is the work, and the other two are the correction for being pushed. If $$\mathbf{u}$$ transports the densities exactly, the continuity equation $$\partial_t\pi_t = -\nabla\cdot(\pi_t\mathbf{u})$$ makes the integrand equal to $$\partial_t\ln Z_t$$. The weight is then the same for every path, and a single run gives $$Z_T/Z_0$$. If $$\mathbf{u}$$ is imperfect, $$w$$ still has the right average, so errors in learning cost variance and not bias (up to the time discretization).
+
+### Three ways to make the films agree
+
+What loss should we train with? All of the common choices act on the log ratio $$\ln(\mathcal{P}_F/\mathcal{P}_R)$$, which we know up to the constant $$\ln Z$$:
+
+- **Its mean** is the KL divergence. The unknown constant does not affect the gradient, but the average must be taken over paths from the current forward process.
+- **Its variance** is zero exactly when the ratio is constant, which means the two processes agree. The constant drops out, and the paths may come from any process that covers the relevant ones, including a replay buffer.
+- **Its square**, with the constant replaced by a learned scalar $$Z_\theta$$, is the trajectory balance loss of GFlowNets.
+
+Our group used the second option for [transition path sampling](https://openreview.net/forum?id=WQV9kB1qSU) (<span id="cite-seong2025"></span>[Seong et al., 2025](#ref-seong2025)). There the target is itself a distribution over paths: molecular dynamics started in one state and conditioned on ending in another. Such paths are too rare to wait for, so we learn a bias force that produces them. Because the loss works with paths from any source, we can reuse the few good ones.
+
+GFlowNets (<span id="cite-bengio2021"></span>[Bengio et al., 2021](#ref-bengio2021)) carry the idea to discrete objects such as molecular graphs. A forward policy $$P_F$$ builds an object step by step, a backward policy $$P_B$$ takes it apart, and the target is a reward $$R(\mathbf{x})$$ in place of $$\hat{p}_K$$. Trajectory balance (<span id="cite-malkin2022"></span>[Malkin et al., 2022](#ref-malkin2022)) is
+
+$$\left(\ln\frac{Z_\theta\prod_k P_F(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}{R(\mathbf{x}_K)\prod_k P_B(\mathbf{x}_k\mid\mathbf{x}_{k+1})}\right)^2$$
+
+Inside the logarithm is the path ratio once more. The reversed film starts from an object drawn in proportion to its reward and takes it apart. When the loss is zero for all paths, the forward policy is that film played backward, so it builds objects in proportion to their reward.
+
+## Conclusion
+
+Record a random process, play it backward, and ask how easily the two can be told apart. For a driven physical system, the answer is the dissipated work. Its exponential average gives Jarzynski's equality, its mean gives the second law, and its distribution gives Crooks' theorem. For a diffusion model, the answer is the score matching loss. Physics is handed both films and measures the difference. Generative modeling adjusts one film, or both, until there is no difference left.
+
+## Appendix: The Ratio in Continuous Time
+
+The main text used discrete steps. Here we take the limit for two general diffusions with the same noise $$\sigma$$. The forward process has drift $$\mathbf{a}$$ and starts from $$\mu$$. The reversed process starts from $$\nu$$ at time $$T$$ and steps backward with drift $$\mathbf{b}$$:
 
 $$\begin{aligned}
-\log\frac{P^a(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}
-{P^{\tilde a}(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}
-&=-\frac{|\Delta\mathbf{x}_k-a_k\Delta t|^2
--|\Delta\mathbf{x}_k-\tilde a_k\Delta t|^2}{2\sigma^2\Delta t}\\
-&=\frac{(a_k-\tilde a_k)\cdot\Delta\mathbf{x}_k}{\sigma^2}
--\frac{|a_k|^2-|\tilde a_k|^2}{2\sigma^2}\Delta t.
+\mathbf{x}_{t+\Delta t} &= \mathbf{x}_t + \mathbf{a}_t(\mathbf{x}_t)\,\Delta t + \sigma\sqrt{\Delta t}\,\mathbf{z}\\
+\mathbf{x}_{t} &= \mathbf{x}_{t+\Delta t} - \mathbf{b}_{t+\Delta t}(\mathbf{x}_{t+\Delta t})\,\Delta t + \sigma\sqrt{\Delta t}\,\mathbf{z}'
 \end{aligned}$$
 
-Summing over steps gives the discretized path log-ratio. Under conditions justifying the limit, the left-endpoint sum becomes the Itô integral above. This algebra checks the formula; the martingale and absolute-continuity conditions justify it for continuous paths.
+Write $$\Delta\mathbf{x} = \mathbf{x}_{t+\Delta t}-\mathbf{x}_t$$. The log ratio of the two Gaussian kernels is
 
-As a sign check, take $$a=2$$, $$\tilde a=1$$, $$\sigma=1$$, $$T=1$$, and $$X_0=0$$. The path log-ratio is $$X_1-3/2$$, exactly the log-ratio of the endpoint densities $$\mathcal N(2,1)$$ and $$\mathcal N(1,1)$$. Using $$\lvert a-\tilde a\rvert^2$$ in the expanded formula would incorrectly give $$X_1-1/2$$.
+$$\frac{\lVert\Delta\mathbf{x}-\mathbf{b}\,\Delta t\rVert^2 - \lVert\Delta\mathbf{x}-\mathbf{a}\,\Delta t\rVert^2}{2\sigma^2\Delta t}$$
 
-Girsanov compares processes running in the same time direction. Next we need to compare forward and backward descriptions.
+The large terms $$\lVert\Delta\mathbf{x}\rVert^2/\Delta t$$ cancel. Summing the rest gives the formula used by [Vargas et al. (2024)](#ref-vargas2024):
 
-### Forward-Backward SDEs
-
-Girsanov's theorem compares two processes running in the *same* direction — two forward SDEs with different drifts. But we need to compare processes running in *opposite* directions: the forward protocol (A $$\to$$ B) against the reverse protocol (B $$\to$$ A). This requires pairing a forward Itô SDE with a backward Itô SDE, which introduces a new notational distinction (forward vs. backward integration). We adopt the notation from <span id="cite-vargas2024"></span>[Vargas et al., 2024](#ref-vargas2024):
-
-> **Forward-backward SDEs.**
+> **Forward-backward ratio.**
 >
-> $$d X_t = a(X_t, t) \, dt + \sigma \, \fwd{d} W_t, \qquad X_0 \sim \mu \qquad \Rightarrow \qquad X \sim \fwd{\mathbb{P}}^{\mu, a}$$
->
-> $$d X_t = b(X_t, t) \, dt + \sigma \, \bwd{d} W_t, \qquad X_T \sim \nu \qquad \Rightarrow \qquad X \sim \bwd{\mathbb{P}}^{\nu, b}$$
->
-> where $$\fwd{d} W_t$$ and $$\bwd{d} W_t$$ denote forward and backward Itô integration (see the [Fokker-Planck post](/blog/2026/fokker-planck-equation/#ito-calculus) for definitions of Itô calculus and stochastic integrals), and $$\fwd{\mathbb{P}}^{\mu, a}$$, $$\bwd{\mathbb{P}}^{\nu, b}$$ are the associated path measures on $$C([0, T]; \mathbb{R}^d)$$.
-{: .block-definition }
+> $$\begin{aligned}
+> \ln\frac{d\mathcal{P}_F}{d\mathcal{P}_R} ={}& \ln\frac{\mu(\mathbf{x}_0)}{\nu(\mathbf{x}_T)}\\
+> &+ \frac{1}{\sigma^2}\int_0^T\Bigl(\mathbf{a}\cdot\overrightarrow{d\mathbf{x}} - \tfrac{1}{2}\lVert\mathbf{a}\rVert^2dt\Bigr)\\
+> &- \frac{1}{\sigma^2}\int_0^T\Bigl(\mathbf{b}\cdot\overleftarrow{d\mathbf{x}} - \tfrac{1}{2}\lVert\mathbf{b}\rVert^2dt\Bigr)
+> \end{aligned}$$
+{: .block-lemma }
 
-The forward SDE generates trajectories from $$\mu$$ at time 0; the backward SDE generates trajectories from $$\nu$$ at time $$T$$. For the physics setting, $$a_t = \frac{\sigma^2}{2} \nabla \log \pi_t = -\nabla U_t$$ with $$\pi_t$$ interpolating from $$\pi_0$$ to $$\pi_T$$ — exactly the non-equilibrium protocol from the work section. For diffusion models, $$a_t$$ is the noising drift and $$b_t$$ is the learned denoising drift.
+The arrows matter. The first integral evaluates $$\mathbf{a}$$ at the left end of each step (an [Itô integral](/blog/2026/fokker-planck-equation/#ito-calculus)), and the second evaluates $$\mathbf{b}$$ at the right end.
 
-**Discrete-time counterpart.** Discretizing the forward SDE with step size $$\Delta t$$ gives the Euler-Maruyama chain:
+**Recovering work.** For the bead, $$\sigma^2 = 2/\beta$$ and $$\mathbf{a} = -\nabla U$$. The reversed bead also slides downhill, but backward in time, so $$\mathbf{b} = +\nabla U$$. The squared terms cancel. The two integrals average the left-end and right-end rules, which is the Stratonovich integral $$\circ$$:
 
-$$\mathbf{x}_{k+1} = \mathbf{x}_k + a(\mathbf{x}_k, t_k) \Delta t + \sigma \boldsymbol{\xi}_k, \qquad \boldsymbol{\xi}_k \sim \mathcal{N}(0, \Delta t \, \mathbf{I})$$
+$$-\frac{\beta}{2}\int_0^T\nabla U\cdot\bigl(\overrightarrow{d\mathbf{x}}+\overleftarrow{d\mathbf{x}}\bigr) = -\beta\int_0^T\nabla U\circ d\mathbf{x}$$
 
-with path measure $$\fwd{\mathbb{P}}^{\mu, a}[\mathbf{x}_0, \ldots, \mathbf{x}_N] = \mu(\mathbf{x}_0) \cdot \prod_k P(\mathbf{x}_{k+1} \mid \mathbf{x}_k)$$. The backward SDE discretizes analogously, starting from $$\mathbf{x}_N \sim \nu$$ and stepping in reverse:
+Stratonovich integrals obey the ordinary chain rule, $$dU = \partial_tU\,dt + \nabla U\circ d\mathbf{x}$$. With $$W = \int_0^T\partial_tU\,dt$$ and $$\Delta U = U_T(\mathbf{x}_T)-U_0(\mathbf{x}_0)$$, the integral equals $$-\beta(\Delta U - W)$$. The equilibrium endpoints contribute $$\beta(\Delta U-\Delta F)$$. Adding the two gives
 
-$$\mathbf{x}_{k} = \mathbf{x}_{k+1} - b(\mathbf{x}_{k+1}, t_{k+1}) \Delta t + \sigma \boldsymbol{\xi}_k,\qquad \Delta t=t_{k+1}-t_k>0.$$
+$$\ln\frac{d\mathcal{P}_F}{d\mathcal{P}_R} = \beta(W-\Delta F)$$
 
-with path measure $$\bwd{\mathbb{P}}^{\nu, b}[\mathbf{x}_0, \ldots, \mathbf{x}_N] = \nu(\mathbf{x}_N) \cdot \prod_k P_R(\mathbf{x}_k \mid \mathbf{x}_{k+1})$$. The reverse transition $$P_R(\mathbf{x}_k \mid \mathbf{x}_{k+1})$$ is a Gaussian centered at $$\mathbf{x}_{k+1} - b(\mathbf{x}_{k+1}, t_{k+1}) \Delta t$$ — the same noise variance, but the drift is evaluated at $$\mathbf{x}_{k+1}$$ and pushes backward. The minus sign is essential because simulation steps toward smaller values of the original time coordinate. This Gaussian discretization need not equal the exact invariant-density reversal kernel in the AIS framework at finite step size.
+The integral $$\int\nabla U\circ d\mathbf{x}$$ is the heat absorbed by the bead, so the chain rule here is the first law of thermodynamics.
 
-*AIS parallel: For the invariant-kernel construction in the AIS framework, $$w=(Z_K/Z_0)\mathcal P_R/\mathcal P_F$$. Thus the normalized weight is the reverse-to-forward density ratio, not the forward-to-reverse ratio.*
+**When the films agree.** The ratio is one on every path exactly when $$\nu$$ is the final density of the forward process and
 
-### The Forward-Backward Radon-Nikodym Derivative
+$$\mathbf{b}_t = \mathbf{a}_t - \sigma^2\nabla\ln\rho_t$$
 
-The remaining object is the log-ratio between the forward and backward path measures. Vargas et al. (2024, Proposition 2.2) give it as:
-
-> **Forward-backward Radon-Nikodym derivative.** Given a reference path measure $$\fwd{\mathbb{P}}^{\Gamma_0, \gamma^+} = \bwd{\mathbb{P}}^{\Gamma_T, \gamma^-}$$:
->
-> $$\ln \frac{d\fwd{\mathbb{P}}^{\mu, a}}{d\bwd{\mathbb{P}}^{\nu, b}}(X) = \ln \frac{d\mu}{d\Gamma_0}(X_0) - \ln \frac{d\nu}{d\Gamma_T}(X_T)$$
->
-> $$\quad + \frac{1}{\sigma^2} \int_0^T (a_t - \gamma_t^+)(X_t) \cdot \left(\fwd{d}X_t - \frac{1}{2}(a_t + \gamma_t^+)(X_t) \, dt\right)$$
->
-> $$\quad - \frac{1}{\sigma^2} \int_0^T (b_t - \gamma_t^-)(X_t) \cdot \left(\bwd{d}X_t - \frac{1}{2}(b_t + \gamma_t^-)(X_t) \, dt\right)$$
-{: .block-definition }
-
-This generalizes Girsanov's theorem. The proof applies Girsanov twice — once for the forward process, once for the backward — using the reference to bridge between them. The reference can vary, but its endpoints and two drifts must describe one consistent path measure, and the required absolute continuity must hold. They cannot be selected independently. Different valid references redistribute terms in the same ratio.[^otchoice]
-
-[^otchoice]: The connection to optimal transport is direct: the Benamou-Brenier formula characterizes optimal transport as a variational problem over path measures, and the Schrödinger bridge problem — finding the path measure closest to a reference that matches given marginals — is a regularized version of OT. See Vargas et al. (2024, Section 3.1) for details.
-
-### Nelson's Relation: When the RND Is Trivial
-
-Nelson's relation characterizes when the forward-backward RND equals 1, meaning the two path measures are identical (<span id="cite-nelson1967"></span>[Nelson, 1967](#ref-nelson1967)):
-
-> **Nelson's relation.** $$\fwd{\mathbb{P}}^{\mu, a} = \bwd{\mathbb{P}}^{\nu, b}$$ if and only if $$\nu = \fwd{\mathbb{P}}^{\mu, a}_T$$ and
->
-> $$b_t = a_t - \sigma^2 \nabla \log \rho_t^{\mu, a}, \qquad \forall \, t \in (0, T]$$
->
-> where $$\rho_t^{\mu, a}$$ is the time-marginal density of the forward process.
-{: .block-definition }
-
-This relation describes the exact time reversal of a process, including one far from equilibrium. It does not imply thermodynamic reversibility. The density $$\rho_t^{\mu,a}$$ is the process's actual marginal, which generally differs from the instantaneous Boltzmann density $$\pi_t$$ during a driven protocol.
-
-For example, with $$a_t=-\nabla U_t$$ and $$\sigma^2=2/\beta$$, the exact backward drift is $$-\nabla U_t-\sigma^2\nabla\log\rho_t^{\mu,a}$$. The physical reverse protocol instead uses $$+\nabla U_t$$ in backward-time notation and starts from equilibrium at the final potential. These are the same only under the appropriate equilibrium/reversibility conditions. Crooks compares the physical protocols, not a process with its tautologically identical exact time reversal.
-
-### The Work Identity: Plugging in the Physics
-
-We now plug the physics, potential $$U$$, temperature $$\beta$$, and protocol $$\lambda(t)$$, into the general forward-backward RND and recover the identity $$\ln(\mathcal{P}_F / \mathcal{P}_R) = \beta(W - \Delta F)$$. This is the continuous-time version of the AIS framework's path measure ratio $$\ln(Z_K/Z_0) - \ln w$$. The Stratonovich chain rule collapses the path integrals into the work functional, generalizing beyond any particular discretization.
-
-We now return to the physics notation. The three descriptions use the following correspondences:
-
-<div class="table-responsive" markdown="1">
-
-| Physics | General SDEs | AIS |
-|---|---|---|
-| $$\mathcal{P}_F$$ | $$\fwd{\mathbb{P}}^{\mu, a}$$ | Forward chain distribution |
-| $$\mathcal{P}_R$$ | $$\bwd{\mathbb{P}}^{\nu, b}$$ | Reverse chain distribution |
-| $$U(\mathbf{x}, \lambda)$$ | $$-\frac{\sigma^2}{2} \ln \hat{\pi}_t(\mathbf{x})$$ | $$-\log \hat{p}_k(\mathbf{x})$$ |
-| $$\beta = 1/k_BT$$ | $$2/\sigma^2$$ | 1 (absorbed into densities) |
-| Work $$W$$ | $$\int_0^T \frac{\partial U}{\partial \lambda} \dot{\lambda} \, dt$$ | $$-\log w$$ |
-| $$\Delta F$$ | $$-\frac{\sigma^2}{2} \ln(Z_T/Z_0)$$ | $$-\log(Z_K/Z_0)$$ |
-
-</div>
-
-We specialize the forward-backward RND to the non-equilibrium physics setting. Recall from the work section the time-dependent potential $$U(\mathbf{x}, \lambda(t))$$ with Boltzmann distribution $$\pi_t(\mathbf{x}) = e^{-\beta U(\mathbf{x}, \lambda(t))} / Z_t$$. The forward SDE is overdamped Langevin under this potential, and the backward SDE reverses the drift:
-
-$$\text{Forward:} \quad dX_t = -\nabla U(X_t, \lambda(t)) \, dt + \sqrt{2/\beta} \, \fwd{d}W_t, \qquad X_0 \sim \pi_0$$
-
-$$\text{Backward:} \quad dX_t = +\nabla U(X_t, \lambda(t)) \, dt + \sqrt{2/\beta} \, \bwd{d}W_t, \qquad X_T \sim \pi_T$$
-
-The backward process describes the physical reverse protocol in the original time coordinate: stepping backward applies the force $$-\nabla U$$ at the reversed schedule. Assume a smooth protocol, normalizable endpoint Boltzmann densities, well-posed dynamics, and the absolute-continuity and integrability conditions needed for the path ratios. Both runs begin in equilibrium at their respective starting endpoints.
-
-Combining the conditional forward/reverse ratio with these equilibrium endpoint densities gives the work identity below. One must not set both reference drifts to zero while independently prescribing arbitrary endpoint laws; that would not define a consistent reference process.
-
-> **Path measure ratio (core identity, rigorous form).**
->
-> $$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R}(X) = -\beta \Delta F + \beta W[X]$$
->
-> where the work is $$W[X] = \int_0^T \frac{\partial U}{\partial \lambda}(X_t, \lambda(t)) \dot{\lambda}(t) \, dt$$ and the free energy difference is $$\Delta F = F_T - F_0 = -\frac{1}{\beta} \ln \frac{Z_T}{Z_0}$$.
-{: .block-definition }
-
-The general forward-backward RND was given above. This work identity is the result of *specializing* it to the physics setting — choosing the specific drifts $$\pm \nabla U$$ from the non-equilibrium protocol and using the Stratonovich chain rule to collapse the path integrals into the work functional $$W$$ from the work section.
-
-<details>
-<summary><strong>Derivation of the work identity (click to expand)</strong></summary>
-
-<p><strong>Step 1: Conditional path ratio.</strong> Let \(g_k=\nabla U(\mathbf{x}_k,\lambda_k)\). The forward Gaussian kernel has residual \(\Delta\mathbf{x}_k+g_k\Delta t\); the reversed physical kernel has residual \(-\Delta\mathbf{x}_k+g_{k+1}\Delta t\). Expanding their log-ratio gives a midpoint force term and a squared-force difference:</p>
-
-$$-\frac{\beta}{2}(g_k+g_{k+1})\cdot\Delta\mathbf{x}_k
--\frac{\beta\Delta t}{4}\bigl(|g_k|^2-|g_{k+1}|^2\bigr).$$
-
-<p>The squared-force terms telescope to a vanishing boundary term as the grid is refined, under the stated regularity conditions. The midpoint sum converges to a Stratonovich integral. Adding the equilibrium starting densities gives:</p>
-
-$$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R}(X) = \ln \frac{\pi_0(X_0)}{\pi_T(X_T)} - \beta \int_0^T \nabla U(X_t, \lambda(t)) \circ dX_t$$
-
-<p>This is a continuous-time identity. The finite Euler kernels illustrate its limiting algebra; without an invariant-kernel adjustment or discretization correction, they do not give the exact finite-step work identity.</p>
-
-<p><strong>Step 2: Apply the Stratonovich chain rule to \(U(X_t, \lambda(t))\).</strong> The Stratonovich integral \(\circ dX_t\) preserves the ordinary chain rule from calculus — \(df(X_t) = f'(X_t) \circ dX_t\) — which is why the following telescoping works. (The Itô integral does not preserve the chain rule; it would add a correction term \(\frac{1}{2}\sigma^2 \Delta U\), which must then be tracked separately.) Applying the Stratonovich chain rule:</p>
-
-$$dU(X_t, \lambda(t)) = \nabla U \circ dX_t + \frac{\partial U}{\partial \lambda} \dot{\lambda} \, dt$$
-
-<p>Rearranging and integrating from \(0\) to \(T\):</p>
-
-$$-\beta \int_0^T \nabla U \circ dX_t = -\beta \bigl[U(X_T, \lambda_T) - U(X_0, \lambda_0)\bigr] + \beta \int_0^T \frac{\partial U}{\partial \lambda} \dot{\lambda} \, dt$$
-
-<p>The second term is \(\beta W\) — the work from the work section.</p>
-
-<p><strong>Step 3: Combine and cancel.</strong> Substituting into Step 1 and using \(\pi_t = e^{-\beta U(\cdot, \lambda(t))}/Z_t\):</p>
-
-$$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R}(X) = \underbrace{\ln \frac{\pi_0(X_0)}{\pi_T(X_T)}}_{-\beta U_0(X_0) + \beta U_T(X_T) + \ln(Z_T/Z_0)} \underbrace{- \beta[U_T(X_T) - U_0(X_0)]}_{\text{from chain rule}} + \beta W$$
-
-<p>The potential energy terms cancel exactly:</p>
-
-$$= \ln \frac{Z_T}{Z_0} + \beta W = -\beta \Delta F + \beta W = \beta(W - \Delta F)$$
-
-<p>∎</p>
-
-<p><strong>Why Stratonovich?</strong> The Stratonovich integral preserves the ordinary chain rule, which is why the telescoping in Step 2 works cleanly. Using the Itô integral instead would introduce an additional \(\frac{1}{2}\sigma^2 \Delta U\) correction term (the Itô-Stratonovich conversion), which must then be tracked and cancelled — possible but messier.</p>
-
-</details>
-
-The continuous-time path measure ratio has the same form $$\beta(W - \Delta F)$$ as the discrete AIS ratio $$\ln(Z_K/Z_0) - \ln w$$ from the AIS framework, with $$\ln w = -\beta W$$ and $$\Delta F = -(1/\beta)\ln(Z_K/Z_0)$$. The continuous-time derivation adds no new equality. It relates the exact SDE identity to discrete approximations. Exact finite-step AIS has its own invariant-kernel proof; convergence of a numerical scheme alone is not a guarantee that finite-step exponential-work estimates are unbiased. The next section extracts the three named equalities from this identity.
-
----
-
-## Part 5: Non-Equilibrium Equalities
-
-The discrete and continuous derivations give the same identity:
-
-- **Discrete (the AIS framework):** $$\ln(\mathcal{P}_F / \mathcal{P}_R) = \ln(Z_K/Z_0) - \ln w$$, from detailed balance cancellation in AIS chains.
-- **Continuous (the continuous-time section):** $$\ln(\mathcal{P}_F / \mathcal{P}_R) = \beta(W - \Delta F)$$, from the Stratonovich chain rule applied to the Langevin SDE.
-
-These are the same identity in different notation ($$\ln w = -\beta W$$, $$\ln(Z_K/Z_0) = -\beta \Delta F$$). This part extracts the three named results that follow from it.
-
-### Jarzynski's Equality
-
-The derivation is the same as the AIS framework's unbiasedness proof, now in physics notation. From $$\mathcal{P}_F / \mathcal{P}_R = e^{\beta(W - \Delta F)}$$, integrating $$\mathcal{P}_R / \mathcal{P}_F$$ against $$\mathcal{P}_F$$ gives 1:
-
-$$\left\langle e^{-\beta(W - \Delta F)} \right\rangle_F = 1$$
-
-> **Jarzynski's equality (Jarzynski, 1997).**
->
-> $$\left\langle e^{-\beta W} \right\rangle_F = e^{-\beta \Delta F}$$
->
-> The exponential average of work over forward non-equilibrium trajectories gives the exact equilibrium free energy difference — regardless of protocol speed, number of steps, or how far from equilibrium the process is driven.
-{: .block-definition }
-
-The equality has three useful consequences:
-
-1. $$\Delta F$$ is an equilibrium quantity. $$W$$ is measured from non-equilibrium trajectories. The equality holds for *any* protocol.
-2. The second law $$\langle W \rangle \geq \Delta F$$ follows from Jensen's inequality: $$e^{-\beta \Delta F} = \langle e^{-\beta W} \rangle \geq e^{-\beta \langle W \rangle}$$.
-3. The bound is tight only when $$W$$ is constant — the quasistatic limit where every trajectory gives $$W = \Delta F$$.
-
-In AIS terms: $$\langle w \rangle = Z_K/Z_0$$ (unbiasedness), $$\langle \log w \rangle \leq \log(Z_K/Z_0)$$ (the ELBO), and the bound is tight when all importance weights are equal (perfect annealing).
-
-**The variance problem.** This is the same overlap issue encountered in Parts 1 and 2, now in the work variable: rare low-work trajectories carry exponentially large weight, and the effective sample size collapses for fast protocols.
-
-### Crooks' Fluctuation Theorem
-
-The path measure ratio relates the *entire distribution* of work, not only its expectations. For a given work value $$W$$, group all trajectories that produce that value:
-
-> **Crooks' fluctuation theorem (<span id="cite-crooks1999"></span>[Crooks, 1999](#ref-crooks1999)).**
->
-> $$\frac{P_F(W)}{P_R(-W)} = e^{\beta(W - \Delta F)}$$
->
-> The ratio of the probability of observing work $$W$$ in the forward direction to the probability of observing work $$-W$$ in the reverse direction is exponentially related to how far $$W$$ deviates from $$\Delta F$$.
-{: .block-definition }
-
-Crooks is stronger than Jarzynski: it relates the *entire work distribution*, rather than only an exponential average. Jarzynski is recovered by integrating both sides over $$W$$.
-
-<details>
-<summary><strong>Deriving Jarzynski from Crooks (click to expand)</strong></summary>
-
-<p>Start from Crooks: \(P_F(W) = e^{\beta(W - \Delta F)} P_R(-W)\). Multiply both sides by \(e^{-\beta W}\) and integrate over all \(W\):</p>
-
-$$\int e^{-\beta W} P_F(W) \, dW = e^{-\beta \Delta F} \int P_R(-W) \, dW = e^{-\beta \Delta F}$$
-
-<p>The left side is \(\langle e^{-\beta W} \rangle_F\), giving Jarzynski's equality. ∎</p>
-
-</details>
-
-**Physical intuition.** For $$W<\Delta F$$, Crooks gives $$P_F(W)<P_R(-W)$$; the two densities are equal only at $$W=\Delta F$$. Their crossing illustrates the free-energy difference. Bennett-style bidirectional estimation instead uses the likelihood-ratio relation across the work samples, rather than locating the intersection of noisy histograms. Shirts et al. develop the maximum-likelihood estimator and its variance properties (<span id="cite-shirts2003"></span>[Shirts et al., 2003](#ref-shirts2003)).
-
-{% include figure.liquid loading="eager" path="assets/img/blog/pm_crooks_intersection.svg" alt="Forward and sign-reversed reverse work densities cross at the free-energy difference." class="img-fluid rounded z-depth-1" zoomable=true caption="Crooks' fluctuation theorem makes the free-energy difference visible as the crossing of \(P_F(W)\) and \(P_R(-W)\). The crossing illustrates the identity; BAR uses bidirectional likelihood information across samples rather than just a histogram intersection." %}
-
-### Dissipation as KL Divergence
-
-From Jarzynski and Jensen, the second law gives $$\langle W \rangle_F \geq \Delta F$$. The gap is the average dissipated work $$\langle W_{\text{diss}} \rangle = \langle W \rangle_F - \Delta F$$. This gap has an information-theoretic interpretation:
-
-> **Dissipated work as KL divergence.**
->
-> $$\langle W_{\text{diss}} \rangle = \frac{1}{\beta} D_{\text{KL}}(\mathcal{P}_F \| \mathcal{P}_R)$$
->
-> The average work wasted beyond the free energy difference equals (up to temperature) the KL divergence between the forward and reverse path measures. Reversible processes (zero dissipation) have $$\mathcal{P}_F = \mathcal{P}_R$$.
-{: .block-definition }
-
-This is the ELBO gap identity from the AIS framework in physics notation. The same information-geometric view also underlies thermodynamic metric and optimal-protocol results (<span id="cite-sivak2012"></span>[Sivak & Crooks, 2012](#ref-sivak2012)):
-
-$$D_{\text{KL}}(\mathcal{P}_F \| \mathcal{P}_R) = \left\langle \ln \frac{\mathcal{P}_F}{\mathcal{P}_R} \right\rangle_F = \left\langle \beta(W - \Delta F) \right\rangle_F = \beta \langle W_{\text{diss}} \rangle$$
-
-For the paired physical protocols above, the path-space KL equals dissipated work times $$\beta$$. Zero KL means equal path measures and constant work $$W=\Delta F$$ almost surely. For a learned generative process, a similar KL measures model mismatch; calling it physical dissipation requires an additional thermodynamic interpretation.
-
----
-
-## Part 6: Connections to Generative Models
-
-The AIS-Jarzynski connection has been the throughline of this post since the AIS framework. The same path-measure language also helps read diffusion models and GFlowNets. A diffusion model has a forward noising path measure and a learned reverse denoising path measure; its variational loss can be read as a KL between those path measures. A GFlowNet (<span id="cite-bengio2021"></span>[Bengio et al., 2021](#ref-bengio2021)) has a forward construction path measure and a backward deconstruction path measure; trajectory balance (<span id="cite-malkin2022"></span>[Malkin et al., 2022](#ref-malkin2022)) asks their ratio to match the terminal reward up to the partition function.
-
-The diagnostic is the same in all three cases: how different are the forward and reverse path measures? In AIS this appears as loose importance weights, in diffusion models as the gap between the learned reverse process and the true reverse process, and in GFlowNets as variance in the trajectory-balance log-ratio. This shared diagnostic is useful, but physical dissipation applies only when the forward and reverse measures represent the thermodynamic protocols specified above.
-
----
-
-## Closing
-
-AIS, diffusion models, and GFlowNets can all be analyzed by comparing path measures. The useful questions are concrete: which measure generates the samples, which ratio is being estimated, and what assumptions make that ratio valid?
-
-For AIS, exact initialization and invariant transitions support the normalizer identity. For SDEs, absolute continuity and stochastic-integral conventions matter. Only in the specified thermodynamic setting does the ratio become $$\beta(W-\Delta F)$$. Keeping those conditions visible makes the analogy useful without treating every generative-model loss as literal physical work.
-
----
+where $$\rho_t$$ is the density of the forward process at time $$t$$ (<span id="cite-nelson1967"></span>[Nelson, 1967](#ref-nelson1967)). With $$\mathbf{a}=\mathbf{f}$$ and $$\sigma = g$$, this is the reverse-time SDE of a diffusion model. For the controlled sampler, $$\mathbf{a} = \nabla\ln\pi_t+\mathbf{u}$$ and $$\sigma^2=2$$. Asking for $$\rho_t=\pi_t$$ gives the matching reversed drift $$\mathbf{b} = -\nabla\ln\pi_t+\mathbf{u}$$.
 
 ## References
 
+- <span id="ref-neal2001"></span>R. M. Neal, "Annealed importance sampling," *Statistics and Computing*, 2001. [DOI](https://doi.org/10.1023/A:1008923215028). <a href="#cite-neal2001" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-jarzynski1997"></span>C. Jarzynski, "Nonequilibrium equality for free energy differences," *Physical Review Letters*, 1997. [DOI](https://doi.org/10.1103/PhysRevLett.78.2690). <a href="#cite-jarzynski1997" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-crooks1999"></span>G. E. Crooks, "Entropy production fluctuation theorem and the nonequilibrium work relation for free energy differences," *Physical Review E*, 1999. [DOI](https://doi.org/10.1103/PhysRevE.60.2721). <a href="#cite-crooks1999" class="reversefootnote" role="doc-backlink">↩</a>
-- <span id="ref-neal2001"></span>R. M. Neal, "Annealed importance sampling," *Statistics and Computing*, 2001. [DOI](https://doi.org/10.1023/A:1008923215028). <a href="#cite-neal2001" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-zwanzig1954"></span>R. W. Zwanzig, "High-temperature equation of state by a perturbation method," *Journal of Chemical Physics*, 1954. [DOI](https://doi.org/10.1063/1.1740409). <a href="#cite-zwanzig1954" class="reversefootnote" role="doc-backlink">↩</a>
-- <span id="ref-nelson1967"></span>E. Nelson, *Dynamical Theories of Brownian Motion*, Princeton University Press, 1967. [PDF](https://web.math.princeton.edu/~nelson/books/bmotion.pdf). <a href="#cite-nelson1967" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-shirts2003"></span>M. R. Shirts, E. Bair, G. Hooker, and V. S. Pande, "Equilibrium free energies from nonequilibrium measurements using maximum-likelihood methods," *Physical Review Letters*, 2003. [DOI](https://doi.org/10.1103/PhysRevLett.91.140601). <a href="#cite-shirts2003" class="reversefootnote" role="doc-backlink">↩</a>
-- <span id="ref-sivak2012"></span>D. A. Sivak and G. E. Crooks, "Thermodynamic metrics and optimal paths," *Physical Review Letters*, 2012. [DOI](https://doi.org/10.1103/PhysRevLett.108.190602). <a href="#cite-sivak2012" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-anderson1982"></span>B. D. O. Anderson, "Reverse-time diffusion equation models," *Stochastic Processes and their Applications*, 1982. [DOI](https://doi.org/10.1016/0304-4149(82)90051-5). <a href="#cite-anderson1982" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-songml2021"></span>Y. Song, C. Durkan, I. Murray, and S. Ermon, "Maximum likelihood training of score-based diffusion models," *NeurIPS*, 2021. [arXiv](https://arxiv.org/abs/2101.09258). <a href="#cite-songml2021" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-ho2020"></span>J. Ho, A. Jain, and P. Abbeel, "Denoising diffusion probabilistic models," *NeurIPS*, 2020. [arXiv](https://arxiv.org/abs/2006.11239). <a href="#cite-ho2020" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-vaikuntanathan2008"></span>S. Vaikuntanathan and C. Jarzynski, "Escorted free energy simulations: Improving convergence by reducing dissipation," *Physical Review Letters*, 2008. [DOI](https://doi.org/10.1103/PhysRevLett.100.190601). <a href="#cite-vaikuntanathan2008" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-vargas2024"></span>F. Vargas, S. Padhy, D. Blessing, and N. Nüsken, "Transport meets variational inference: Controlled Monte Carlo Diffusions," *ICLR*, 2024. [ICLR 2024](https://openreview.net/forum?id=PP1rudnxiW). <a href="#cite-vargas2024" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-seong2025"></span>K. Seong, S. Park, S. Kim, W. Y. Kim, and S. Ahn, "Transition path sampling with improved off-policy training of diffusion path samplers," *ICLR*, 2025. [OpenReview](https://openreview.net/forum?id=WQV9kB1qSU). <a href="#cite-seong2025" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-bengio2021"></span>E. Bengio, M. Jain, M. Korablyov, D. Precup, and Y. Bengio, "Flow network based generative models for non-iterative diverse candidate generation," *NeurIPS*, 2021. [NeurIPS](https://proceedings.neurips.cc/paper/2021/hash/e614f646836aaed9f89ce58e837e2310-Abstract.html). <a href="#cite-bengio2021" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-malkin2022"></span>N. Malkin, M. Jain, E. Bengio, C. Sun, and Y. Bengio, "Trajectory balance: Improved credit assignment in GFlowNets," *NeurIPS*, 2022. [NeurIPS](https://proceedings.neurips.cc/paper_files/paper/2022/hash/27b51baca8377a0cf109f6ecc15a0f70-Abstract-Conference.html). <a href="#cite-malkin2022" class="reversefootnote" role="doc-backlink">↩</a>
-
----
-
-## Footnotes
+- <span id="ref-nelson1967"></span>E. Nelson, *Dynamical Theories of Brownian Motion*, Princeton University Press, 1967. [PDF](https://web.math.princeton.edu/~nelson/books/bmotion.pdf). <a href="#cite-nelson1967" class="reversefootnote" role="doc-backlink">↩</a>
