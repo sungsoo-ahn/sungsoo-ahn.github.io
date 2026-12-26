@@ -1,471 +1,261 @@
+"""Generate the figures of the Fokker-Planck post.
+
+    uv run python scripts/generate_fokker_planck_figures.py            # vector figures
+    uv run python scripts/generate_fokker_planck_figures.py --render   # also re-render the 3D scene
+
+Needs a LaTeX installation (usetex) and, for --render, Blender on PATH. Text is
+typeset by LaTeX and exported as outlines, so the math does not depend on the
+fonts installed on the reader's machine.
+
+All curves and flux arrows are evaluated from the closed-form solution in
+fokker_planck_model.py. Colors: purple density, amber drift, teal diffusion.
 """
-Generate figures for the Fokker-Planck equation blog post.
 
-Three figures for the "Reading the Equation: Drift vs. Diffusion" section:
-1. Drift advection — curve-based: flux arrows proportional to density, slab with net flux
-2. Gaussian smoothing — before/after convolution with gain/loss shading, kernel above peak
-3. Diffusion schematic — single density curve with highlighted slab, bidirectional flux arrows
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 
-Color convention:
-  - Drift/advection figures: warm tones (amber/orange arrows and annotations)
-  - Diffusion figures: cool tones (teal/blue arrows and annotations)
-  - Density curves: slate blue throughout
-"""
-
-import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch, Rectangle
-from scipy.ndimage import gaussian_filter1d
+import numpy as np
+from PIL import Image
+from matplotlib.colors import LinearSegmentedColormap
 
 import blog_figure_style as bfs
+import fokker_planck_model as model
 
-
-# ──────────────────────────────────────────────
-# Color palette
-# ──────────────────────────────────────────────
-TEXT_COLOR = bfs.TEXT
-
-# Density curves (consistent across all figures)
-DENSITY_SLATE = bfs.PURPLE       # primary purple for density curves
-DENSITY_FILL = bfs.PURPLE_LIGHT  # light purple fill under density
-DENSITY_AFTER = bfs.TEAL         # teal for "after" curves
-
-# Warm palette (drift / advection)
-WARM_ARROW = bfs.AMBER           # amber for drift arrows
-WARM_ANNOT = bfs.AMBER           # warm annotations
-WARM_HIGHLIGHT = bfs.AMBER_LIGHT # light amber fill
-WARM_BORDER = bfs.AMBER          # amber border
-
-# Cool palette (diffusion)
-COOL_ARROW = bfs.TEAL            # teal for diffusion arrows
-COOL_ANNOT = bfs.TEAL            # teal for annotations
-COOL_HIGHLIGHT = bfs.TEAL_LIGHT  # light teal fill
-COOL_BORDER = bfs.TEAL           # teal border
-
-# Gain/loss shading (Gaussian smoothing figure)
-GAIN_COLOR = bfs.GREEN
-GAIN_ALPHA = 0.45
-LOSS_COLOR = bfs.RED
-LOSS_ALPHA = 0.45
-
-ANNOTATION_BG = 'white'
-ANNOTATION_BG_ALPHA = 0.85
-
-LABEL_FS = 13
-SUBLABEL_FS = 10.5
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets/img/blog"
+SCENE = ROOT / "scripts/fokker_planck_scene.webp"
+ANCHORS = ROOT / "scripts/fokker_planck_scene_anchors.json"
+WIDTH = 5.85  # inches; 11-12 pt text stays readable when scaled to a phone
 
 bfs.use_blog_style()
-
-
-# ──────────────────────────────────────────────
-# Shared helpers
-# ──────────────────────────────────────────────
-def _style_axis(ax, xlim, ylim, xlabel=None, ylabel=None):
-    """Clean spines, subtle ticks."""
-    ax.set_xlim(xlim)
-    ax.set_ylim(ylim)
-    ax.spines['top'].set_visible(False)
-    ax.spines['right'].set_visible(False)
-    ax.spines['left'].set_color(bfs.SPINE)
-    ax.spines['bottom'].set_color(bfs.SPINE)
-    ax.tick_params(colors=bfs.MUTED, labelsize=9)
-    if xlabel:
-        ax.set_xlabel(xlabel, fontsize=11, color=TEXT_COLOR, labelpad=6)
-    if ylabel:
-        ax.set_ylabel(ylabel, fontsize=11, color=TEXT_COLOR, labelpad=6)
-
-
-def _gauss(x, mu, sigma, amplitude=1.0):
-    return amplitude * np.exp(-0.5 * ((x - mu) / sigma) ** 2)
-
-
-def _two_bump(x):
-    """Standard two-bump density used across figures for visual continuity."""
-    return _gauss(x, 2.5, 0.55, 0.50) + _gauss(x, 5.5, 1.2, 0.28)
-
-
-def _arrow(ax, start, end, lw=2.0, ms=15, color=bfs.TEXT, zorder=3):
-    a = FancyArrowPatch(start, end, arrowstyle='-|>', color=color,
-                        linewidth=lw, mutation_scale=ms, zorder=zorder)
-    ax.add_patch(a)
-
-
-def _eqbox(ax, x, y, text, fs=SUBLABEL_FS, ec=bfs.SPINE):
-    ax.text(x, y, text, ha='center', va='top', fontsize=fs,
-            color=TEXT_COLOR,
-            bbox=dict(boxstyle='round,pad=0.3', fc=ANNOTATION_BG,
-                      alpha=ANNOTATION_BG_ALPHA, ec=ec, lw=0.6))
-
-
-# ──────────────────────────────────────────────
-# Figure 1: Drift Advection (curve-based)
-# ──────────────────────────────────────────────
-def generate_drift_advection_figure(output_path):
-    """
-    Two-panel figure grounded on density curves:
-    (a) Density with flux arrows whose thickness ~ local flux.
-    (b) Density with highlighted slab showing incoming/outgoing flux.
-    """
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(12, 4.5),
-                                      gridspec_kw={'wspace': 0.32})
-
-    X_MIN, X_MAX = -0.5, 9.0
-    Y_MIN, Y_MAX = -0.14, 0.62
-
-    x = np.linspace(X_MIN, X_MAX, 800)
-    p = _two_bump(x)
-
-    # ── Panel (a): Flux arrows along x-axis ──
-    ax = ax_a
-    _style_axis(ax, (X_MIN, X_MAX), (Y_MIN, Y_MAX),
-                xlabel=r'$x$', ylabel=r'$p_t(x)$')
-
-    ax.fill_between(x, 0, p, color=DENSITY_FILL, alpha=0.5)
-    ax.plot(x, p, color=DENSITY_SLATE, linewidth=2.2)
-
-    # Drift field: constant rightward drift for simplicity
-    f_val = 1.0  # drift velocity
-
-    # Draw flux arrows at sampled positions
-    arrow_xs = np.linspace(1.0, 8.0, 12)
-    arrow_y = -0.04  # just below x-axis
-    max_flux = np.max(p) * f_val
-
-    for ax_pos in arrow_xs:
-        p_local = np.interp(ax_pos, x, p)
-        flux = f_val * p_local
-        if flux < 0.02 * max_flux:
-            continue
-        lw = 1.0 + 3.5 * (flux / max_flux)
-        ms = 10 + 8 * (flux / max_flux)
-        arrow_len = 0.3 + 0.35 * (flux / max_flux)
-        _arrow(ax, (ax_pos - arrow_len / 2, arrow_y),
-               (ax_pos + arrow_len / 2, arrow_y),
-               lw=lw, ms=ms, color=WARM_ARROW, zorder=4)
-
-    ax.text(4.5, -0.10, r'flux $J = f \cdot p$', ha='center', va='top',
-            fontsize=SUBLABEL_FS, color=WARM_ANNOT, fontweight='bold',
-            bbox=dict(boxstyle='round,pad=0.3', fc=ANNOTATION_BG,
-                      alpha=ANNOTATION_BG_ALPHA, ec=WARM_BORDER, lw=0.6))
-
-    # Drift field label
-    ax.annotate(r'$f(x,t) \;\rightarrow$', xy=(7.0, 0.15),
-                fontsize=LABEL_FS, color=WARM_ANNOT, fontweight='bold',
-                ha='center')
-
-    ax.text(0.0, 0.60, '(a)', fontsize=13, fontweight='bold', color=TEXT_COLOR)
-
-    # ── Panel (b): Slab with incoming/outgoing flux ──
-    ax = ax_b
-    _style_axis(ax, (X_MIN, X_MAX), (Y_MIN, Y_MAX),
-                xlabel=r'$x$', ylabel=r'$p_t(x)$')
-
-    ax.fill_between(x, 0, p, color=DENSITY_FILL, alpha=0.5)
-    ax.plot(x, p, color=DENSITY_SLATE, linewidth=2.2)
-
-    # Place slab on ascending slope of first peak (flux converging → density increases)
-    slab_x = 2.0
-    slab_dx = 1.5
-    p_left = np.interp(slab_x, x, p)
-    p_right = np.interp(slab_x + slab_dx, x, p)
-
-    # Highlighted slab
-    slab_mask = (x >= slab_x) & (x <= slab_x + slab_dx)
-    ax.fill_between(x[slab_mask], 0, p[slab_mask],
-                    color=WARM_HIGHLIGHT, alpha=0.6, zorder=2)
-    ax.axvline(slab_x, color=WARM_BORDER, linewidth=1.5,
-               linestyle='--', ymin=0.02, ymax=0.72, zorder=2)
-    ax.axvline(slab_x + slab_dx, color=WARM_BORDER, linewidth=1.5,
-               linestyle='--', ymin=0.02, ymax=0.78, zorder=2)
-
-    # Slab boundary labels — offset from dashed lines with white backgrounds
-    _label_bbox = dict(boxstyle='round,pad=0.15', fc='white', alpha=0.9,
-                       ec='none')
-    ax.text(slab_x - 0.08, -0.04, r'$x$', ha='right', va='top',
-            fontsize=10.5, color=WARM_BORDER, fontweight='bold',
-            bbox=_label_bbox)
-    ax.text(slab_x + slab_dx + 0.08, -0.04, r'$x\!+\!dx$', ha='left',
-            va='top', fontsize=10.5, color=WARM_BORDER, fontweight='bold',
-            bbox=_label_bbox)
-
-    # Incoming flux (left boundary) — thick
-    flux_in = f_val * p_left
-    flux_out = f_val * p_right
-    arrow_scale = 3.0
-
-    in_y = p_left * 0.55
-    in_len = arrow_scale * flux_in / max_flux
-    lw_in = 1.5 + 3.0 * (flux_in / max_flux)
-    _arrow(ax, (slab_x - in_len - 0.1, in_y), (slab_x - 0.05, in_y),
-           lw=lw_in, ms=14, color=WARM_ARROW, zorder=4)
-    ax.text(slab_x - in_len / 2 - 0.15, in_y + 0.06,
-            r'$J(x)$', ha='center', va='bottom', fontsize=11,
-            color=WARM_ANNOT, fontweight='bold',
-            bbox=dict(boxstyle='round,pad=0.15', fc='white', alpha=0.9,
-                      ec='none'))
-
-    # Outgoing flux (right boundary) — thicker (density is higher at x+dx)
-    out_y = p_right * 0.55
-    out_len = arrow_scale * flux_out / max_flux
-    lw_out = 1.5 + 3.0 * (flux_out / max_flux)
-    _arrow(ax, (slab_x + slab_dx + 0.05, out_y),
-           (slab_x + slab_dx + out_len + 0.1, out_y),
-           lw=lw_out, ms=14, color=WARM_ARROW, zorder=4)
-    # J(x+dx) label — use annotate with leader line to avoid overlap
-    ax.annotate(r'$J(x\!+\!dx)$',
-                xy=(slab_x + slab_dx + out_len / 2 + 0.1, out_y),
-                xytext=(slab_x + slab_dx + out_len + 0.9, out_y + 0.18),
-                fontsize=11, color=WARM_ANNOT, fontweight='bold',
-                ha='center', va='bottom',
-                arrowprops=dict(arrowstyle='->', color=WARM_ANNOT, lw=1.0),
-                bbox=dict(boxstyle='round,pad=0.15', fc='white', alpha=0.9,
-                          ec='none'))
-
-    # Annotation: on ascending slope, J_in < J_out means flux diverges,
-    # but since density is increasing rightward, more flux exits → net depletion
-    # Actually: on ascending slope with constant f, J increases with p,
-    # so J(x+dx) > J(x) → flux diverges → dp/dt < 0... unless we pick the other side.
-    # Let's put the annotation explaining the general equation.
-    ax.text(6.8, 0.48,
-            r'$\frac{\partial p}{\partial t} = -\frac{J(x{+}dx) - J(x)}{dx}$',
-            ha='center', va='top', fontsize=SUBLABEL_FS, color=WARM_ANNOT,
-            fontweight='bold',
-            bbox=dict(boxstyle='round,pad=0.3', fc=ANNOTATION_BG,
-                      alpha=ANNOTATION_BG_ALPHA, ec=WARM_BORDER, lw=0.6))
-
-    ax.text(0.0, 0.60, '(b)', fontsize=13, fontweight='bold', color=TEXT_COLOR)
-
-    plt.savefig(output_path, dpi=200, bbox_inches='tight', facecolor='white')
-    plt.close()
-    print(f"Saved drift advection figure to {output_path}")
-
-
-# ──────────────────────────────────────────────
-# Figure 2: Gaussian Smoothing
-# ──────────────────────────────────────────────
-def generate_gaussian_smoothing_figure(output_path):
-    """
-    Two-bump density before and after convolution.
-
-    The layout is intentionally schematic: the main point is that local
-    averaging lowers sharp peaks and fills nearby valleys.
-    """
-    MU1, SIGMA1, AMP1 = 2.5, 0.55, 0.50
-    MU2, SIGMA2, AMP2 = 5.5, 1.2, 0.28
-    SMOOTH_SIGMA_PX = 25
-
-    X_MIN, X_MAX = -0.5, 9.0
-    Y_MIN, Y_MAX = -0.08, 0.72
-
-    x = np.linspace(X_MIN, X_MAX, 800)
-    p_before = _gauss(x, MU1, SIGMA1, AMP1) + _gauss(x, MU2, SIGMA2, AMP2)
-    p_before /= np.trapezoid(p_before, x)
-    p_after = gaussian_filter1d(p_before, sigma=SMOOTH_SIGMA_PX)
-    p_after /= np.trapezoid(p_after, x)
-    diff = p_after - p_before
-
-    fig, ax = plt.subplots(figsize=(5.4, 3.6), layout='constrained')
-    _style_axis(ax, (X_MIN, X_MAX), (Y_MIN, Y_MAX),
-                xlabel=r'$x$', ylabel=r'$p_t(x)$')
-
-    # Gain / loss shading
-    ax.fill_between(x, p_before, np.where(diff > 0, p_after, p_before),
-                    where=(diff > 0), color=GAIN_COLOR, alpha=0.52, zorder=2)
-    ax.fill_between(x, np.where(diff < 0, p_after, p_before), p_before,
-                    where=(diff < 0), color=LOSS_COLOR, alpha=0.52, zorder=2)
-
-    # Curves
-    ax.plot(x, p_before, color=DENSITY_SLATE, linewidth=2.6, zorder=8, label='Original density')
-    ax.plot(x, p_after, color=DENSITY_AFTER, linewidth=2.4,
-            linestyle='--', zorder=9, label='Gaussian-smoothed')
-    ax.legend(loc='upper right', frameon=False, fontsize=10)
-
-    ax.text(2.2, 0.49, 'sharp peak\nloses mass',
-            ha='center', va='center', fontsize=10.2,
-            color=bfs.RED, fontweight='semibold',
-            bbox=dict(boxstyle='round,pad=0.25', fc='white',
-                      alpha=0.92, ec=bfs.RED_LIGHT, lw=0.8),
-            zorder=30)
-    ax.text(4.05, 0.05, 'nearby valley\ngains mass',
-            ha='center', va='center', fontsize=10.2,
-            color=bfs.GREEN, fontweight='semibold',
-            bbox=dict(boxstyle='round,pad=0.25', fc='white',
-                      alpha=0.92, ec=bfs.GREEN_LIGHT, lw=0.8),
-            zorder=30)
-
-    ax.set_yticks([0.0, 0.25, 0.5])
-    for issue in bfs.audit_figure(fig):
-        print(f'Smoothing layout: {issue}')
-    bfs.save_svg_png(fig, output_path, dpi=260, transparent=False)
-
-
-# ──────────────────────────────────────────────
-# Figure 3: Diffusion — Taylor expansion intuition
-# ──────────────────────────────────────────────
-def generate_diffusion_schematic_figure(output_path):
-    """
-    Two-panel figure matching the Taylor expansion derivation:
-    (a) Linear term cancels: on a slope, +ε and -ε kicks give opposite
-        density changes that average to zero.
-    (b) Quadratic term survives: at a peak, both neighbors are lower,
-        so the average of neighbors < p(x) → density decreases.
-    """
-    MU, SIGMA, AMP = 3.5, 1.3, 0.42
-    EPS = 1.0  # kick size ε for visualization
-
-    x = np.linspace(0.0, 7.5, 600)
-    p = _gauss(x, MU, SIGMA, AMP)
-
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(12, 4.8),
-                                      gridspec_kw={'wspace': 0.30})
-
-    X_MIN, X_MAX = 0.0, 7.5
-    Y_MIN, Y_MAX = -0.06, 0.56
-
-    # ── Panel (a): Linear term cancels (point on slope) ──
-    ax = ax_a
-    _style_axis(ax, (X_MIN, X_MAX), (Y_MIN, Y_MAX),
-                xlabel=r'$x$', ylabel=r'$p_t(x)$')
-
-    ax.fill_between(x, 0, p, color=DENSITY_FILL, alpha=0.4)
-    ax.plot(x, p, color=DENSITY_SLATE, linewidth=2.2)
-
-    # Pick a point on the ascending slope
-    x0 = 2.3
-    p0 = _gauss(x0, MU, SIGMA, AMP)
-    p_left = _gauss(x0 - EPS, MU, SIGMA, AMP)
-    p_right = _gauss(x0 + EPS, MU, SIGMA, AMP)
-
-    # Mark x, x-ε, x+ε
-    for xi, label, ha in [(x0, r'$x$', 'center'),
-                          (x0 - EPS, r'$x - \epsilon$', 'center'),
-                          (x0 + EPS, r'$x + \epsilon$', 'center')]:
-        pi = _gauss(xi, MU, SIGMA, AMP)
-        ax.plot(xi, pi, 'o', color=COOL_ARROW, markersize=7, zorder=5)
-        ax.axvline(xi, color=COOL_BORDER, linewidth=0.8,
-                   linestyle=':', alpha=0.5, zorder=1)
-        ax.text(xi, -0.03, label, ha=ha, va='top', fontsize=9.5,
-                color=COOL_ANNOT, fontweight='bold')
-
-    # Show ±ε arrows from x
-    arrow_y = p0 + 0.04
-    _arrow(ax, (x0, arrow_y), (x0 - EPS, arrow_y),
-           lw=2.0, ms=13, color=COOL_ARROW)
-    _arrow(ax, (x0, arrow_y), (x0 + EPS, arrow_y),
-           lw=2.0, ms=13, color=COOL_ARROW)
-    ax.text(x0 - EPS / 2, arrow_y + 0.02, r'$-\epsilon$',
-            ha='center', va='bottom', fontsize=10, color=COOL_ANNOT)
-    ax.text(x0 + EPS / 2, arrow_y + 0.02, r'$+\epsilon$',
-            ha='center', va='bottom', fontsize=10, color=COOL_ANNOT)
-
-    # Show density differences: one positive, one negative
-    # Δ_left = p(x-ε) - p(x), Δ_right = p(x+ε) - p(x)
-    for xi, pi, sign_label, color in [
-        (x0 - EPS, p_left, r'$-\epsilon \, p_t^{\prime}$', bfs.GREEN),
-        (x0 + EPS, p_right, r'$+\epsilon \, p_t^{\prime}$', bfs.RED),
-    ]:
-        # Vertical bar from p0 to pi
-        ax.plot([xi, xi], [p0, pi], linewidth=2.5, color=color,
-                alpha=0.6, zorder=4)
-        # Small horizontal ticks
-        ax.plot([xi - 0.08, xi + 0.08], [p0, p0], linewidth=1.5,
-                color=color, alpha=0.6, zorder=4)
-
-    # Annotation
-    ax.text(3.8, 0.50, 'slope contributions\ncancel out',
-            ha='center', va='top', fontsize=9.5,
-            color=COOL_ANNOT, fontstyle='italic', linespacing=1.3,
-            bbox=dict(boxstyle='round,pad=0.3', fc=ANNOTATION_BG,
-                      alpha=ANNOTATION_BG_ALPHA, ec=COOL_BORDER, lw=0.6))
-
-    ax.text(0.2, 0.53, '(a)', fontsize=13, fontweight='bold',
-            color=TEXT_COLOR)
-
-    # ── Panel (b): Quadratic term survives (point at peak) ──
-    ax = ax_b
-    _style_axis(ax, (X_MIN, X_MAX), (Y_MIN, Y_MAX),
-                xlabel=r'$x$', ylabel=r'$p_t(x)$')
-
-    ax.fill_between(x, 0, p, color=DENSITY_FILL, alpha=0.4)
-    ax.plot(x, p, color=DENSITY_SLATE, linewidth=2.2)
-
-    # Pick the peak
-    x0 = MU
-    p0 = AMP
-    p_left = _gauss(x0 - EPS, MU, SIGMA, AMP)
-    p_right = _gauss(x0 + EPS, MU, SIGMA, AMP)
-    p_avg = (p_left + p_right) / 2
-
-    # Mark x, x-ε, x+ε
-    for xi, label, ha in [(x0, r'$x$', 'center'),
-                          (x0 - EPS, r'$x - \epsilon$', 'center'),
-                          (x0 + EPS, r'$x + \epsilon$', 'center')]:
-        pi = _gauss(xi, MU, SIGMA, AMP)
-        ax.plot(xi, pi, 'o', color=COOL_ARROW, markersize=7, zorder=5)
-        ax.axvline(xi, color=COOL_BORDER, linewidth=0.8,
-                   linestyle=':', alpha=0.5, zorder=1)
-        ax.text(xi, -0.03, label, ha=ha, va='top', fontsize=9.5,
-                color=COOL_ANNOT, fontweight='bold')
-
-    # Show ±ε arrows from x
-    arrow_y = p0 + 0.04
-    _arrow(ax, (x0, arrow_y), (x0 - EPS, arrow_y),
-           lw=2.0, ms=13, color=COOL_ARROW)
-    _arrow(ax, (x0, arrow_y), (x0 + EPS, arrow_y),
-           lw=2.0, ms=13, color=COOL_ARROW)
-    ax.text(x0 - EPS / 2, arrow_y + 0.02, r'$-\epsilon$',
-            ha='center', va='bottom', fontsize=10, color=COOL_ANNOT)
-    ax.text(x0 + EPS / 2, arrow_y + 0.02, r'$+\epsilon$',
-            ha='center', va='bottom', fontsize=10, color=COOL_ANNOT)
-
-    # Dashed horizontal line at average of neighbors
-    ax.plot([x0 - EPS - 0.3, x0 + EPS + 0.3], [p_avg, p_avg],
-            linewidth=1.5, linestyle='--', color=bfs.RED, alpha=0.7,
-            zorder=4)
-    ax.text(x0 + EPS + 0.4, p_avg,
-            r'avg of neighbors',
-            ha='left', va='center', fontsize=9, color=bfs.RED,
-            fontstyle='italic')
-
-    # Show gap between p(x) and average
-    ax.annotate('', xy=(x0 + 0.15, p_avg), xytext=(x0 + 0.15, p0),
-                arrowprops=dict(arrowstyle='<->', color=bfs.RED,
-                                lw=1.5))
-    ax.text(x0 + 0.30, (p0 + p_avg) / 2,
-            r"$\frac{\epsilon^2}{2}\,p_t'' < 0$",
-            ha='left', va='center', fontsize=10, color=bfs.RED,
-            fontweight='bold',
-            bbox=dict(boxstyle='round,pad=0.2', fc='white',
-                      alpha=0.85, ec=bfs.RED_LIGHT, lw=0.5))
-
-    # Annotation
-    ax.text(5.8, 0.50, 'both neighbors lower\n' + r'$\rightarrow$ density decreases',
-            ha='center', va='top', fontsize=9.5,
-            color=COOL_ANNOT, fontstyle='italic', linespacing=1.3,
-            bbox=dict(boxstyle='round,pad=0.3', fc=ANNOTATION_BG,
-                      alpha=ANNOTATION_BG_ALPHA, ec=COOL_BORDER, lw=0.6))
-
-    ax.text(0.2, 0.53, '(b)', fontsize=13, fontweight='bold',
-            color=TEXT_COLOR)
-
-    plt.savefig(output_path, dpi=200, bbox_inches='tight', facecolor='white')
-    plt.close()
-    print(f"Saved diffusion schematic figure to {output_path}")
-
-
-# ──────────────────────────────────────────────
-if __name__ == '__main__':
-    import os
-
-    output_dir = 'assets/img/blog'
-    os.makedirs(output_dir, exist_ok=True)
-
-    for ext in ('svg', 'png'):
-        generate_drift_advection_figure(
-            os.path.join(output_dir, f'fp_drift_advection.{ext}'))
-        generate_gaussian_smoothing_figure(
-            os.path.join(output_dir, f'fp_gaussian_smoothing.{ext}'))
-        generate_diffusion_schematic_figure(
-            os.path.join(output_dir, f'fp_diffusion_schematic.{ext}'))
-
-    print("Done!")
+plt.rcParams.update({
+    "text.usetex": True, "font.family": "sans-serif",
+    "text.latex.preamble": r"\usepackage[T1]{fontenc}\usepackage[sfdefault]{roboto}"
+                           r"\usepackage{amsmath}\usepackage[varvw]{newtxmath}",
+    "font.size": 12, "axes.labelsize": 12, "axes.titlesize": 11.5,
+    "xtick.labelsize": 11, "ytick.labelsize": 11, "legend.fontsize": 10,
+    "savefig.bbox": None,
+})
+ARROW = dict(arrowstyle="-|>,head_width=0.22,head_length=0.42", shrinkA=0, shrinkB=0)
+
+
+def save(fig, name):
+    fig.savefig(OUT / f"{name}.svg")
+    fig.savefig(OUT / f"{name}.png", dpi=220)
+    plt.close(fig)
+
+
+def arrow(ax, start, end, color, lw=2.0, **kw):
+    ax.annotate("", xy=end, xytext=start,
+                arrowprops=dict(ARROW, color=color, lw=lw, **kw), zorder=5)
+
+
+def bare(ax):
+    bfs.clean_axes(ax)
+    ax.spines["left"].set_visible(False)
+    ax.set_yticks([])
+
+
+def scene():
+    """LaTeX labels over the Blender render."""
+    info = json.loads(ANCHORS.read_text())
+    w, h = info["res"]
+    fig = plt.figure(figsize=(7, 7 * h / w))
+    ax = fig.add_axes([0, 0, 1, 1])
+    # Feather the edges so the soft shadow does not end in a visible line.
+    image = np.asarray(Image.open(SCENE).convert("RGBA")) / 255.0
+    ramp = [np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / (0.045 * w), 0, 1) for n in (h, w)]
+    image[..., 3] *= np.outer(*ramp)
+    ax.imshow(image, extent=(0, 1, 0, 1), aspect="auto", interpolation="none")
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.axis("off")
+    for s in info["slices"]:
+        x, y = s["front"]
+        last = s is info["slices"][-1]
+        ax.text(x + (-0.01 if last else 0.012), y - (0.04 if last else 0.008),
+                rf"$t={s['t']:g}$", ha="center" if last else "left", va="top",
+                color=bfs.TEXT, fontsize=15)
+    px, py = info["peak0"]
+    ax.text(px + 0.025, py + 0.03, r"density $p_t(x)$", color=bfs.PURPLE_STRONG,
+            fontsize=16, ha="left", va="bottom")
+    (x0, y0), (x1, y1) = info["axis_x"]
+    a, b = np.array([x0, y0]), np.array([x1, y1])
+    p, q = a + 0.36 * (b - a), a + 0.64 * (b - a)
+    arrow(ax, p, q, bfs.MUTED, lw=1.1)
+    ax.text(*(0.5 * (p + q) + [-0.012, -0.02]), r"$x$", fontsize=16, color=bfs.TEXT,
+            ha="right", va="top")
+    ax.annotate(r"sample paths $x(t)$", xy=(0.535, 0.688), xytext=(0.36, 0.88), fontsize=16,
+                color=bfs.TEXT, ha="left", va="center",
+                arrowprops=dict(arrowstyle="-", color=bfs.MUTED, lw=0.9, shrinkA=4, shrinkB=1))
+    fig.savefig(OUT / "fp_paths_and_density.png", dpi=w / 7)
+    plt.close(fig)
+
+
+def flux():
+    t = 0.3
+    x = np.linspace(-3, 3, 600)
+    p = model.density(x, t)
+    drift_flux = lambda z: model.drift(z, t) * model.density(z, t)
+    diff_flux = lambda z: -0.5 * model.G**2 * model.score(z, t) * model.density(z, t)
+    total = lambda z: drift_flux(z) + diff_flux(z)
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), layout="constrained")
+
+    ax = axes[0]
+    a, b = -0.85, -0.25
+    ax.fill_between(x, p, color=bfs.PURPLE_LIGHT, lw=0)
+    s = (x >= a) & (x <= b)
+    ax.fill_between(x[s], p[s], color=bfs.PURPLE, alpha=0.28, lw=0)
+    ax.plot(x, p, color=bfs.PURPLE)
+    for z in (a, b):
+        ax.plot([z, z], [0, 0.40], color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
+    k = 1.9
+    ya = 0.445
+    arrow(ax, (a - k * total(a), ya), (a, ya), bfs.TEXT, 2.4)
+    arrow(ax, (b, ya), (b + k * total(b), ya), bfs.TEXT, 2.4)
+    ax.text(a - k * total(a) / 2, ya + 0.022, r"$J(x)$", ha="center", va="bottom")
+    ax.text(b + 0.05, ya + 0.022, r"$J(x{+}\Delta x)$", ha="left", va="bottom")
+    ax.set_xticks([a, b], [r"$x$", r"$x{+}\Delta x$"])
+    ax.tick_params(axis="x", length=0)
+    ax.get_xticklabels()[0].set_ha("right"); ax.get_xticklabels()[1].set_ha("left")
+    ax.set_title("(a) Inflow minus outflow", loc="left")
+
+    ax = axes[1]
+    ax.fill_between(x, p, color=bfs.PURPLE_LIGHT, lw=0)
+    ax.plot(x, p, color=bfs.PURPLE)
+    grid = np.array([-2.4, -1.7, -0.9, -0.35, 0.35, 0.9, 1.7, 2.4])
+    for row, fn, color, label in ((-0.10, drift_flux, bfs.AMBER, r"drift flux $f\,p_t$"),
+                                  (-0.27, diff_flux, bfs.TEAL,
+                                   r"diffusion flux $-\frac{g^2}{2}\,\partial_x p_t$")):
+        for z in grid:
+            d = 1.35 * fn(z)
+            if abs(d) > 0.03:
+                ax.annotate("", xy=(z + d / 2, row), xytext=(z - d / 2, row),
+                            arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.22",
+                                            color=color, lw=1.9, shrinkA=0, shrinkB=0))
+        ax.text(0, row - 0.036, label, color=color, ha="center", va="top")
+    ax.axhline(0, color=bfs.SPINE, lw=0.8)
+    ax.set_xticks([]); ax.spines["bottom"].set_visible(False)
+    ax.set_title("(b) What the flux is made of", loc="left")
+    axes[0].set_ylim(0, 0.56); axes[1].set_ylim(-0.38, 0.56)
+    for ax in axes:
+        ax.set_xlim(-3, 3)
+        ax.spines["left"].set_visible(False); ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False); ax.set_yticks([])
+        ax.margins(0)
+    save(fig, "fp_probability_flux")
+
+
+def curvature():
+    p = lambda z: np.exp(-z**2 / 2)
+    dp = lambda z: -z * p(z)
+    x = np.linspace(-3, 3, 500)
+    h = 0.8
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), layout="constrained")
+    for ax, c in zip(axes, (-1.0, 0.0)):
+        bare(ax)
+        ax.fill_between(x, p(x), color=bfs.PURPLE_LIGHT, lw=0)
+        ax.plot(x, p(x), color=bfs.PURPLE)
+        ax.set(xlim=(-3, 3), ylim=(0, 1.36))
+        ax.set_xticks([c - h, c, c + h], [r"$x{-}\sigma$", r"$x$", r"$x{+}\sigma$"])
+        ax.margins(0)
+
+    ax, c = axes[0], -1.0
+    line = lambda z: p(c) + dp(c) * (z - c)
+    z = np.array([c - 1.0, c + 1.0])
+    ax.plot(z, line(z), color=bfs.TEXT, lw=1.4)
+    ax.plot([c - h, c + h], [p(c)] * 2, color=bfs.MUTED, lw=1, ls=(0, (3, 3)))
+    arrow(ax, (c - h, p(c)), (c - h, line(c - h)), bfs.RED)
+    arrow(ax, (c + h, p(c)), (c + h, line(c + h)), bfs.GREEN)
+    ax.text(c - h - 0.1, (p(c) + line(c - h)) / 2, r"$-\sigma p'$", color=bfs.RED, ha="right", va="center")
+    ax.text(c + h + 0.1, p(c) + 0.10, r"$+\sigma p'$", color=bfs.GREEN, ha="left", va="center")
+    ax.plot(c, p(c), "o", color=bfs.TEXT, ms=5, zorder=6)
+    ax.set_title("(a) Slope cancels", loc="left")
+
+    ax, c = axes[1], 0.0
+    avg = p(h)
+    ax.plot([-h, h], [avg, avg], color=bfs.TEAL, lw=1.4)
+    ax.plot([-h, h], [avg, avg], "o", color=bfs.TEAL, ms=5, zorder=6)
+    ax.plot(0, 1, "o", color=bfs.TEXT, ms=5, zorder=6)
+    arrow(ax, (0, 1), (0, avg), bfs.RED)
+    ax.annotate(r"$\approx\frac{\sigma^2}{2}\,p''<0$", xy=(0.06, 0.87), xytext=(0.95, 1.12),
+                color=bfs.RED, ha="left", va="center",
+                arrowprops=dict(arrowstyle="-", color=bfs.RED, lw=0.8, shrinkA=2, shrinkB=2))
+    ax.text(0, 0.42, "neighbor average", color=bfs.TEAL, ha="center", va="top", fontsize=10)
+    ax.set_title("(b) Curvature survives", loc="left")
+    save(fig, "fp_curvature")
+
+
+def check():
+    rng = np.random.default_rng(0)
+    n, steps = 100_000, 300
+    times = np.linspace(0, model.T_END, steps + 1)
+    xs = model.simulate_sde(model.sample_initial(n, rng), times, rng)
+    x = np.linspace(-3.6, 3.6, 500)
+    bins = np.linspace(-3.6, 3.6, 49)
+    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.35), layout="constrained", sharey=True)
+    for i, (ax, t) in enumerate(zip(axes, (0.0, 0.3, 1.5))):
+        k = int(round(t / model.T_END * steps))
+        count, _ = np.histogram(xs[k], bins=bins)
+        hist = count / (n * np.diff(bins))
+        ax.bar(bins[:-1], hist, width=np.diff(bins), align="edge", color=bfs.TEAL, alpha=0.38,
+               lw=0, label="simulated particles")
+        ax.plot(x, model.density(x, t), color=bfs.PURPLE, lw=2, label="exact density")
+        bfs.style_axis(ax, r"$x$", r"$p_t(x)$" if i == 0 else "")
+        ax.set_title(rf"$t={t:g}$")
+        ax.set(xlim=(-3.6, 3.6), ylim=(0, 0.72), xticks=[-2, 0, 2], yticks=[0, 0.3, 0.6])
+        mids = 0.5 * (bins[1:] + bins[:-1])
+        exact = np.mean([model.density(mids + d, t) for d in np.linspace(-.075, .075, 21)], axis=0)
+        print(f"t={t}: max |histogram - exact| = {np.abs(hist - exact).max():.4f}; "
+              f"mean {xs[k].mean():+.4f}, var {xs[k].var():.4f} "
+              f"(exact {model.moments(t)[1] + 1.7**2 * np.exp(-2 * t):.4f})")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside upper center", ncols=2, frameon=False)
+    save(fig, "fp_simulation_check")
+
+
+def sde_vs_ode():
+    rng = np.random.default_rng(12)
+    times = np.linspace(0, model.T_END, 301)
+    quant = np.array([-0.45, -0.2, 0.0, 0.2, 0.45])
+    x0 = np.r_[-1.7 + quant, 1.7 + quant]
+    runs = (model.simulate_sde(x0, times, rng), model.simulate_ode(x0, times))
+    tt, xx = np.meshgrid(np.linspace(0, model.T_END, 300), np.linspace(-3, 3, 300))
+    cmap = LinearSegmentedColormap.from_list("p", ["#FFFFFF", bfs.PURPLE_LIGHT, "#B79EF6", bfs.PURPLE])
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), layout="constrained", sharey=True)
+    for i, (ax, xs, name) in enumerate(zip(axes, runs, ("(a) SDE", "(b) Probability-flow ODE"))):
+        ax.imshow(model.density(xx, tt), extent=(0, model.T_END, -3, 3), origin="lower",
+                  aspect="auto", cmap=cmap, vmin=0, vmax=0.68, interpolation="bilinear")
+        ax.plot(times, xs, color=bfs.TEXT, lw=0.9 if i == 0 else 1.2)
+        bfs.style_axis(ax, r"$t$", r"$x$" if i == 0 else "")
+        ax.margins(0)
+        ax.set(xlim=(0, model.T_END), ylim=(-3, 3), xticks=[0, 0.5, 1], yticks=[-2, 0, 2])
+        ax.set_title(name, loc="left")
+    save(fig, "fp_sde_vs_ode")
+
+    # The ODE must reproduce the same marginal as the SDE.
+    xT = model.simulate_ode(model.sample_initial(50_000, rng), times)[-1]
+    _, var = model.moments(model.T_END)
+    print(f"ODE at T: var {xT.var():.4f} (exact {var + 1.7**2 * np.exp(-2 * model.T_END):.4f})")
+
+
+def render():
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(["blender", "-b", "--factory-startup", "-P",
+                        str(ROOT / "scripts/render_fokker_planck_scene.py"), "--", d], check=True)
+        Image.open(Path(d) / "scene.png").save(SCENE, quality=92, method=6)
+        ANCHORS.write_bytes((Path(d) / "anchors.json").read_bytes())
+
+
+if __name__ == "__main__":
+    if "--render" in sys.argv:
+        render()
+    if SCENE.exists():
+        scene()
+    flux()
+    curvature()
+    check()
+    sde_vs_ode()
