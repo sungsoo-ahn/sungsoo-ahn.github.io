@@ -59,9 +59,15 @@ Each path is random, but the density $$p_t(\mathbf{x})$$ of $$\mathbf{x}(t)$$ is
 
 We assume that $$g$$ depends only on time, as in standard diffusion models. If it also depends on $$\mathbf{x}$$, then $$g^2$$ moves inside the Laplacian: the second term becomes $$\frac{1}{2}\Delta\bigl[g^2(\mathbf{x},t)\,p_t(\mathbf{x})\bigr]$$.
 
-## Probability Is Conserved
+## Building Intuition for the Fokker-Planck Equation
 
-Particles move, but they are never created or destroyed. The probability inside a small region can therefore change only through what crosses its boundary. Let $$\mathbf{J}_t(\mathbf{x})$$ be the probability flux, the net probability crossing a unit area per unit time. In one dimension, the density in a thin slab changes by inflow minus outflow:
+The equation can look intimidating at first: a divergence, a Laplacian, and a factor of $$\frac{1}{2}$$ that seems to come from nowhere. The idea behind it is much simpler. Picture a large crowd of particles, each one drifting and jittering on its own. If we want to know how crowded a place will be a moment from now, we only need to count who walks in and who walks out.
+
+The whole equation follows from this count. We will build it up one question at a time: how does flow change the density, how much flow do the drift and the noise each create, and why does the noise end up as a second derivative? One dimension and a few pictures are enough for most of it. The careful derivation comes in the next section.
+
+### Probability is conserved
+
+Particles move, but they are never created or destroyed. The probability inside a small region can therefore change only through what crosses its boundary. Let $$\mathbf{J}_t(\mathbf{x})$$ be the probability flux, the net probability crossing a unit area per unit time. In one dimension, the density in a short interval changes by inflow minus outflow:
 
 $$\frac{\partial p_t}{\partial t} \approx \frac{J_t(x) - J_t(x+\Delta x)}{\Delta x} \;\longrightarrow\; -\frac{\partial J_t}{\partial x}$$
 
