@@ -2,7 +2,7 @@
 layout: post
 title: "Molecular Dynamics, Enhanced Sampling, and Collective Variables"
 date: 2026-05-21
-last_updated: 2026-09-06
+last_updated: 2026-12-26
 description: "A practical bridge from molecular dynamics to enhanced sampling, metadynamics, collective variables, and recent ML approaches for rare molecular events."
 post_type: tutorial
 editorial_status: human-reviewed
@@ -20,7 +20,7 @@ related_posts: false
 ---
 
 <p style="color: #666; font-size: 0.9em; margin-bottom: 1.5em;">
-<em>Note: This post continues the statistical mechanics thread from <a href="/blog/2026/ensembles-thermostats-barostats/">Ensembles, Thermostats, and Barostats</a> and <a href="/blog/2026/path-measures-generative-models/">From Jarzynski's Equality to Diffusion Models</a>. The motivation comes partly from two recent projects from our group: <a href="https://openreview.net/forum?id=WQV9kB1qSU">TPS-DPS</a>, which learns path-sampling bias forces without collective variables, and <a href="https://arxiv.org/abs/2507.07390">BioEmu-CV</a>, which learns collective variables for enhanced sampling from a biomolecular foundation model.</em>
+<em>Note: This post continues the statistical mechanics thread from <a href="/blog/2026/ensembles-thermostats-barostats/">From Atoms to Temperature</a> and <a href="/blog/2026/path-measures-generative-models/">From Jarzynski's Equality to Diffusion Models</a>. The motivation comes partly from two recent projects from our group: <a href="https://openreview.net/forum?id=WQV9kB1qSU">TPS-DPS</a>, which learns path-sampling bias forces without collective variables, and <a href="https://arxiv.org/abs/2507.07390">BioEmu-CV</a>, which learns collective variables for enhanced sampling from a biomolecular foundation model.</em>
 </p>
 
 ## Introduction

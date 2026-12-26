@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Ensembles, Thermostats, and Barostats"
+title: "From Atoms to Temperature: Ensembles for ML Researchers"
 date: 2026-03-14
 last_updated: 2026-12-26
 description: "How temperature, pressure, entropy, and free energy arise from atoms, and what this means for generative models trained on molecular simulations."
