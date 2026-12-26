@@ -134,6 +134,60 @@ def flux_slab():
     save(fig, "fp_flux_slab")
 
 
+def crossing():
+    """Count particles crossing a point: all of a thin strip, or half of two wide strips."""
+    columns = {-2.5: 10, -1.5: 8, -0.5: 6, 0.5: 4, 1.5: 2}      # particles per column
+    dy = 0.62
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.0), layout="constrained")
+    for ax, kind in zip(axes, ("drift", "diffusion")):
+        x = np.array([-3.0, 2.5])
+        height = dy * (5.7 - 2.0 * x)                           # just above the column tops
+        ax.fill_between(x, height, color=bfs.PURPLE_LIGHT, lw=0)
+        ax.plot(x, height, color=bfs.PURPLE)
+        strips = [(-1, 0, bfs.AMBER)] if kind == "drift" else [(-2, 0, bfs.TEAL), (0, 2, bfs.RED)]
+        for lo, hi, color in strips:
+            z = np.array([lo, hi])
+            ax.fill_between(z, dy * (5.7 - 2.0 * z), color=color, alpha=0.16, lw=0)
+        count = {1: 0, -1: 0}
+        for c, n in columns.items():
+            for row in range(n):
+                y = dy * (row + 0.5)
+                if kind == "drift":
+                    step, crosses = 1, c == -0.5
+                else:
+                    step = 1 if (row + (c in (-0.5, 1.5))) % 2 == 0 else -1
+                    crosses = abs(c) < 2 and step * c < 0
+                color = (bfs.AMBER if kind == "drift" else bfs.TEAL if step > 0 else bfs.RED) if crosses else bfs.NEUTRAL
+                count[step] += crosses
+                ax.plot(c - 0.17 * step, y, "o", ms=4.2, color=color, zorder=6)
+                ax.annotate("", xy=(c + 0.36 * step, y), xytext=(c - 0.17 * step, y), zorder=5,
+                            arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.22", color=color,
+                                            lw=1.4, shrinkA=0, shrinkB=0))
+        print(kind, "crossings right/left:", count[1], count[-1])
+        ax.plot([0, 0], [0, 6.6], color=bfs.TEXT, lw=1.3)
+        ax.text(0, -0.70, r"$x$", ha="center", va="top")
+        spans = [(-1, 0, r"$f\Delta t$")] if kind == "drift" else [(-2, 0, r"$\sigma$"), (0, 2, r"$\sigma$")]
+        for lo, hi, label in spans:
+            ax.annotate("", xy=(lo, -0.42), xytext=(hi, -0.42), annotation_clip=False,
+                        arrowprops=dict(arrowstyle="<->,head_width=0.12,head_length=0.2", color=bfs.MUTED,
+                                        lw=0.9, shrinkA=0, shrinkB=0))
+            ax.text((lo + hi) / 2 - (0.12 if kind == "drift" else 0), -0.62, label, ha="center", va="top")
+        if kind == "drift":
+            ax.text(0.25, 5.9, rf"${count[1]}$ cross $\rightarrow$", color=bfs.AMBER, va="center")
+        else:
+            ax.text(0.25, 5.9, rf"${count[1]}$ cross $\rightarrow$", color=bfs.TEAL, va="center")
+            ax.text(0.25, 4.9, rf"${count[-1]}$ cross $\leftarrow$", color=bfs.RED, va="center")
+        bare(ax)
+        ax.margins(0)
+        ax.set(xlim=(-3, 2.5), ylim=(-1.35, 7.3))
+        ax.set_xticks([])
+        ax.spines["bottom"].set_visible(False)
+        ax.plot([-3, 2.5], [0, 0], color=bfs.SPINE, lw=0.8)
+    axes[0].set_title("(a) Drift: everyone moves", loc="left")
+    axes[1].set_title("(b) Noise: half go each way", loc="left")
+    save(fig, "fp_crossing")
+
+
 def flux():
     """Drift flux + diffusion flux = total flux, for the planar example."""
     t, lim, y0 = 0.2, 2.75, 0.4
@@ -300,6 +354,7 @@ if __name__ == "__main__":
     if SCENE.exists():
         scene()
     flux_slab()
+    crossing()
     flux()
     curvature()
     check()

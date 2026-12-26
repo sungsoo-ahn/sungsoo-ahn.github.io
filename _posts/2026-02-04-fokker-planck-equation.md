@@ -67,11 +67,41 @@ $$\frac{\partial p_t}{\partial t} \approx \frac{J_t(x) - J_t(x+\Delta x)}{\Delta
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_flux_slab.svg" alt="A two-peaked density with an interval marked by dashed lines. A long arrow enters from the left, a short arrow leaves on the right, and the density inside the interval is slightly higher a moment later." class="img-fluid rounded" zoomable=true caption="Probability is conserved across an interval. More flows in at \(x\) than flows out at \(x+\Delta x\), so probability accumulates and the density inside rises. The blue curve is the exact density a short time later. Arrow lengths are proportional to the flux." %}
 
-In $$D$$ dimensions, this becomes the **continuity equation** $$\partial_t p_t = -\nabla \cdot \mathbf{J}_t$$. The Fokker-Planck equation has exactly this form, because the Laplacian is the divergence of a gradient:
+In $$D$$ dimensions, this becomes the **continuity equation** $$\partial_t p_t = -\nabla \cdot \mathbf{J}_t$$. It holds for any motion that conserves probability. What makes the Fokker-Planck equation specific is the flux itself, so we need to know how much probability the drift and the noise each carry.
+
+### Where the flux comes from
+
+Stand at a point $$x$$ on the line and count the particles that cross it during a short time $$\Delta t$$. Movement to the right counts as positive.
+
+**Drift: everyone moves together.** The drift shifts every nearby particle by $$f\,\Delta t$$. If $$f > 0$$, the particles that cross $$x$$ are exactly those within a distance $$f\,\Delta t$$ to its left. That strip holds probability $$p_t(x)\,f\,\Delta t$$. Dividing by $$\Delta t$$ gives the drift flux:
+
+$$J_{\text{drift}} = f\,p_t$$
+
+More particles cross when they move faster or when they are packed more densely.
+
+**Noise: half go each way.** Simplify the noise to a kick of fixed size $$\sigma = g\sqrt{\Delta t}$$, to the left or right with equal chance. Now particles cross in both directions. Those within $$\sigma$$ to the left of $$x$$ cross if they are kicked right, which half of them are. Those within $$\sigma$$ to the right cross if they are kicked left, again half of them. The strips have the same width, but their average densities are about $$p_t(x - \frac{\sigma}{2})$$ and $$p_t(x + \frac{\sigma}{2})$$. The net crossing is the difference:
+
+$$\frac{\sigma}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr) - \frac{\sigma}{2}\,p_t\Bigl(x + \frac{\sigma}{2}\Bigr) \approx -\frac{\sigma^2}{2}\,\frac{\partial p_t}{\partial x}$$
+
+Substituting $$\sigma^2 = g^2\,\Delta t$$ and dividing by $$\Delta t$$ gives the diffusion flux:
+
+$$J_{\text{diffusion}} = -\frac{g^2}{2}\,\frac{\partial p_t}{\partial x}$$
+
+{% include figure.liquid loading="eager" path="assets/img/blog/fp_crossing.svg" alt="Two panels of particles under a density that decreases to the right, with a vertical line at x. Left: all particles move right and the six in a thin strip cross the line. Right: particles move left or right in equal numbers; seven cross to the right and three cross to the left." class="img-fluid rounded" zoomable=true caption="Counting the particles that cross \(x\). Colored particles cross; gray ones do not. Arrows show direction only. (a) Drift moves every particle by \(f\Delta t\), so the whole strip of that width crosses. (b) Noise moves each particle by \(\sigma\), left or right. Half of each strip crosses, but the left strip holds more particles, so seven cross to the right and three to the left. The net flow is to the right, toward lower density." %}
+
+No particle knows where the density is low. Each one is as likely to move left as right, and probability still flows downhill, only because more particles start on the crowded side. Where the density is flat, the two crossings cancel and the diffusion flux is zero, even though every particle keeps moving.
+
+The factor $$\frac{1}{2}$$ appears because only half of each strip moves toward $$x$$. The factor $$g^2$$ appears because the kick size enters twice: larger kicks reach particles from farther away, and they also compare densities that are farther apart. Each of these contributes $$g\sqrt{\Delta t}$$, so their product is proportional to $$\Delta t$$, the same order as the drift.
+
+The same count works along each coordinate. Adding the two fluxes and inserting them into the continuity equation gives
 
 $$\frac{\partial p_t}{\partial t} = -\nabla \cdot \mathbf{J}_t, \qquad \mathbf{J}_t = \underbrace{\mathbf{f}\,p_t}_{\text{drift flux}} \; \underbrace{-\,\frac{g^2}{2}\,\nabla p_t}_{\text{diffusion flux}}$$
 
-The drift flux is density times velocity. The diffusion flux points from high to low density. No individual particle prefers that direction, since the noise is symmetric. More particles leave a crowded region than enter it simply because more particles are there.
+This is the Fokker-Planck equation, because the divergence of the gradient $$\nabla p_t$$ is the Laplacian $$\Delta p_t$$.
+
+### The two fluxes together
+
+In the plane, we can see how the two fluxes combine:
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_probability_flux.svg" alt="Three square panels showing a planar density with three clusters. Drift arrows point toward the center, diffusion arrows point outward from each cluster, and their sum moves probability from the clusters into the space between them." class="img-fluid rounded" zoomable=true caption="The two fluxes and their sum in the plane, for \(\mathbf{f} = -\mathbf{x}\) and \(g = \sqrt{2}\), shortly after starting from three Gaussian clusters. Purple shading and contours show the density. Drift carries probability toward the origin, and diffusion carries it down the slope, away from each peak. On the outer side of a cluster they oppose each other; on the inner side they add up. In the last panel, the density falls (red) where the total flux diverges and rises (blue) where it converges. Arrow lengths share one scale. The red and blue scales are set separately so that both are visible." %}
 
@@ -79,7 +109,7 @@ The two fluxes can balance. If $$g$$ is constant and $$\mathbf{f} = -\nabla U$$ 
 
 ## Deriving the Equation
 
-The flux picture tells us what the equation means. We still have to show that random kicks produce the diffusion term with coefficient $$g^2/2$$. The derivation below follows the discretization argument of <span id="cite-lai2025"></span>[Lai et al., 2025](#ref-lai2025). It is heuristic: we assume that $$\mathbf{f}$$ and $$p_t$$ are smooth and that expansions can be integrated term by term.
+Counting crossings gave the right equation, but it used a fixed kick size and treated drift and noise separately. We now repeat the argument with the actual Gaussian kicks in $$D$$ dimensions, and track the density itself instead of the flux. The derivation follows the discretization argument of <span id="cite-lai2025"></span>[Lai et al., 2025](#ref-lai2025). It is heuristic: we assume that $$\mathbf{f}$$ and $$p_t$$ are smooth and that expansions can be integrated term by term.
 
 Split one Euler-Maruyama step into a drift move followed by a noise move:
 
