@@ -32,6 +32,75 @@ def render(folder):
         subprocess.run(["blender", "-b", "--factory-startup", "-P", script, "--", folder, kind], check=True)
 
 
+def bead_frame(folder, kind, f):
+    """One render on white, with feathered borders so the soft shadow does not end in a line."""
+    im = Image.open(Path(folder) / f"{kind}_{f:03d}.png")
+    a = np.asarray(im).astype(float)
+    ramp = [np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 36, 0, 1) for n in a.shape[:2]]
+    a[..., 3] *= np.outer(*ramp)
+    return Image.alpha_composite(Image.new("RGBA", im.size, "white"), Image.fromarray(a.astype("uint8")))
+
+
+def film_work(kind, frames=31, sub=20, beads=36):
+    """Work read off each film, for the same beads as in render_bead_movie.py (same seeds).
+
+    Both films are read in forward time, so film B shows minus the work of the reverse run.
+    """
+    rng = np.random.default_rng({"forward": 3, "reverse": 5}[kind])
+    paths, run = model.simulate(beads, model.FAST, (frames - 1) * sub, rng, reverse=kind == "reverse", dim=2)
+    x, c = paths[:, :, 0], model.center(np.linspace(0, model.FAST, len(paths)), model.FAST)[:, None]
+    # U changes from c_k to c_{k+1} while the bead sits still; a reverse run shifts from the later state.
+    held = x[1:] if kind == "reverse" else x[:-1]
+    steps = 0.5 * (held - c[1:]) ** 2 - 0.5 * (held - c[:-1]) ** 2
+    total = np.vstack([np.zeros(beads), np.cumsum(steps, 0)])
+    assert np.allclose(total[-1], -run if kind == "reverse" else run)
+    return total, x
+
+
+def work_movie(folder):
+    """Films A and B above a running meter of wasted work (dF = 0 for this bowl)."""
+    films = (("forward", "Film A: beads lag behind", F), ("reverse", "Film B: beads run ahead", R))
+    data = {kind: film_work(kind)[0] for kind, _, _ in films}
+    count, lim = 31, 9.5
+    sub = (len(data["forward"]) - 1) // (count - 1)
+    t = np.linspace(0, 1, len(data["forward"]))
+    print("mean wasted work read off the films:", {k: round(v[-1].mean(), 2) for k, v in data.items()},
+          "exact:", round(model.dissipation(model.FAST), 2))
+    frames = []
+    for f in range(count):
+        fig = plt.figure(figsize=(7.2, 5.1), dpi=200, facecolor="white")
+        k = f * sub
+        for i, (kind, title, color) in enumerate(films):
+            ax = fig.add_axes([0.5 * i + 0.01, 0.50, 0.48, 0.44])
+            ax.imshow(bead_frame(folder, kind, f), interpolation="lanczos")
+            ax.axis("off")
+            fig.text(0.5 * i + 0.25, 0.985, title, ha="center", va="top", color=color, fontsize=14)
+            ax = fig.add_axes([0.105 + 0.475 * i, 0.105, 0.395, 0.37])
+            ax.axhspan(0, lim, color=F, alpha=0.08, lw=0)
+            ax.axhspan(-lim, 0, color=R, alpha=0.08, lw=0)
+            ax.axhline(0, color=bfs.TEXT, lw=1, ls=(0, (4, 3)))
+            w, mean = data[kind], data[kind].mean(1)
+            ax.plot(t[:k + 1], w[:k + 1], color=color, lw=0.7, alpha=0.35)
+            ax.plot(t[:k + 1], mean[:k + 1], color="white", lw=5)
+            ax.plot(t[:k + 1], mean[:k + 1], color=color, lw=3)
+            ax.plot(t[k], mean[k], "o", color=color, ms=8, mec="white", mew=1.2, zorder=6, clip_on=False)
+            ax.text(0.03, lim * 0.95, "looks forward", color=F, fontsize=12, va="top")
+            ax.text(0.03, -lim * 0.95, "looks backward", color=R, fontsize=12, va="bottom")
+            if f == count - 1:
+                ax.text(0.97, -np.sign(mean[-1]) * lim * 0.5, rf"average: ${mean[-1]:+.1f}$", color=color,
+                        fontsize=14, ha="right", va="center")
+            ax.set(xlim=(0, 1), ylim=(-lim, lim), xticks=[0, 1], yticks=[-5, 0, 5], xlabel="time in the film")
+            ax.set_xticklabels(["start", "end"])
+            bfs.clean_axes(ax)
+            if i:
+                ax.set_yticklabels([])
+            else:
+                ax.set_ylabel(r"wasted work $W-\Delta F$")
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("pm_wasted_work", frames, [900] + [100] * (count - 2) + [2800], count - 1)
+
+
 def bead_movie(name, folder, kinds, titles, colors, still):
     frames = []
     count = len(list(Path(folder).glob(f"{kinds[0]}_*.png")))
@@ -39,13 +108,7 @@ def bead_movie(name, folder, kinds, titles, colors, still):
         fig = plt.figure(figsize=(7.2, 2.75), dpi=200, facecolor="white")
         for i, (kind, title, color) in enumerate(zip(kinds, titles, colors)):
             ax = fig.add_axes([0.5 * i, 0.09, 0.5, 0.79])
-            im = Image.open(Path(folder) / f"{kind}_{f:03d}.png")
-            white = Image.new("RGBA", im.size, "white")
-            # Feather the borders so the soft shadow does not end in a line.
-            a = np.asarray(im).astype(float)
-            ramp = [np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 36, 0, 1) for n in a.shape[:2]]
-            a[..., 3] *= np.outer(*ramp)
-            ax.imshow(Image.alpha_composite(white, Image.fromarray(a.astype("uint8"))), interpolation="lanczos")
+            ax.imshow(bead_frame(folder, kind, f), interpolation="lanczos")
             ax.axis("off")
             fig.text(0.5 * i + 0.25, 0.965, title, ha="center", va="top", color=color, fontsize=14)
         bar = fig.add_axes([0.32, 0.045, 0.36, 0.03])
@@ -60,6 +123,7 @@ def bead_movie(name, folder, kinds, titles, colors, still):
 
 
 def movies(folder):
+    work_movie(folder)
     bead_movie("pm_which_way", folder, ("forward", "reverse"), ("Film A", "Film B"),
                (bfs.TEXT, bfs.TEXT), 20)
     bead_movie("pm_escorted", folder, ("forward", "control"),

@@ -56,21 +56,31 @@ The reversed film starts from equilibrium in the final bowl, runs the bowl back 
 
 Speed is what gives the direction away. If the bowl moves slowly, the beads stay close to equilibrium at every moment, and equilibrium has no arrow of time. If it moves fast, the beads are always catching up.
 
-There is a physical name for the cost of making them catch up. Each time the bowl moves under a bead that is not at the bottom, the energy of the bead changes. The sum of these changes is the **work** $$W$$. A trailing bead sits on the back wall, so moving the bowl away lifts it, and the work is positive. In the next section we will see that work is exactly the evidence we are looking for:
+### Wasted work
+
+Making the beads catch up has a cost, and the cost can be measured. Each time the bowl moves, it changes the energy of the bead sitting in it. The sum of these changes over a run is the **work** $$W$$. A trailing bead sits on the back wall, so moving the bowl lifts it, and the work is positive.
+
+Not all work is wasted. If the bowl also ended up higher by $$h$$, every run would cost an extra $$h$$, even if we moved it very gently. We call the unavoidable part $$\Delta F$$. The rest, $$W - \Delta F$$, is **wasted work**: we pay it only because we move too fast for the beads to keep up. Our bowl changes position but not height or shape, so $$\Delta F = 0$$ and all of its work is wasted.
+
+We can now attach a meter to each film and add up the wasted work as the film plays:
+
+{% include animation.liquid path="assets/img/blog/pm_wasted_work.webp" still="assets/img/blog/pm_wasted_work-still.webp" alt="Films A and B with a running plot of wasted work below each. In film A the beads trail behind the bowl and the average wasted work climbs to about plus 3.3. In film B the beads run ahead and it sinks to about minus 3.7." caption="Wasted work read off each film as it plays. Thin lines are the 36 beads shown above, and the thick line is their average. In film A, the bowl keeps lifting beads that trail behind, so the meter climbs. In film B, the beads run ahead and the bowl moves in under them, so the meter sinks. A few beads mislead us: their lines end on the wrong side of zero." %}
+
+Film B seems to give energy back: its wasted work is negative. A single bead can do this by luck, but it is rare for a real run, and that is why the film looks wrong. The real run behind film B did waste work. Playing it backward flips the sign.
+
+So the final reading of the meter tells us which way the film is playing. In the next section we will see that this is exact. The reading, in units of $$1/\beta$$, *is* the evidence we asked for in the introduction:
 
 $$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R} = \beta\,(W - \Delta F)$$
 
-Here $$\Delta F$$ is a constant that does not depend on the path. It is zero for our bowl, because the bowl changes position but not shape. If the bowl also rose by a height $$h$$, every run would cost an extra $$h$$, and $$\Delta F$$ would equal $$h$$. This extra work would say nothing about direction, which is why it is subtracted.
-
-The ratio also gives a judge for the game. If each film is equally likely to be the forward one, Bayes' rule says
+A large positive value means the film is almost surely playing forward, a large negative value means backward, and zero means we cannot tell. If each film is equally likely to be the forward one, Bayes' rule turns the reading into a probability:
 
 $$\Pr(\text{forward} \mid \text{path}) = \frac{1}{1 + e^{-\beta(W-\Delta F)}}$$
 
-This is logistic regression with work as the only feature. For our bead the average work can be computed exactly for $$\beta = 1$$:
+This is logistic regression with wasted work as the only feature. For our bead the average work can be computed exactly for $$\beta = 1$$:
 
 $$\langle W \rangle = \frac{L^2}{T^2}\bigl(T - 1 + e^{-T}\bigr)$$
 
-The fast bowl ($$T=1$$) costs $$3.31$$ on average, and a path with that much work is forward with probability $$0.96$$. The slow bowl ($$T=20$$) costs only $$0.43$$, and the judge is close to guessing.
+The fast bowl ($$T=1$$) costs $$3.31$$ on average, and a path with that much work is forward with probability $$0.96$$. The slow bowl ($$T=20$$) costs only $$0.43$$, and we are close to guessing.
 
 ## The Path Ratio
 
@@ -127,7 +137,7 @@ $$W = \sum_{k=0}^{K-1}\bigl[U_{k+1}(\mathbf{x}_k) - U_k(\mathbf{x}_k)\bigr], \qq
 
 The logarithm of a normalizer also has a name, the **free energy** $$F_k = -\beta^{-1}\ln Z_k$$. A difference $$\Delta F = F_K - F_0$$ tells us, for example, how strongly a drug binds or which crystal form is stable. With these two definitions, the path ratio becomes $$\ln(\mathcal{P}_F/\mathcal{P}_R) = \beta(W-\Delta F)$$, as promised.
 
-The quantity $$W - \Delta F$$ is the **dissipated work**, the part spent beyond what the change of state requires. The path ratio says that dissipation and evidence for the direction of time are the same thing.
+In physics, the wasted work $$W - \Delta F$$ is called the **dissipated work**. The path ratio says that dissipation and evidence for the direction of time are the same thing.
 
 ## Three Consequences
 
@@ -165,7 +175,7 @@ The ratio depends on the path only through $$W$$. We can therefore group all pat
 > $$\frac{P_F(W)}{P_R(-W)} = e^{\beta(W-\Delta F)}$$
 {: .block-lemma }
 
-The two distributions cross exactly at $$W = \Delta F$$, where the judge has no preference.
+The two distributions cross exactly at $$W = \Delta F$$, where the film gives no hint about its direction.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/pm_work_distributions.svg" alt="Two panels of bell-shaped work distributions, forward in teal and reversed in amber. For the fast bowl they are wide and far apart. For the slow bowl they are narrow and mostly overlap. In both panels they cross at the free-energy difference." class="img-fluid rounded" zoomable=true caption="Work distributions for the bead. Histograms are simulations and curves are the exact Gaussians. The two always cross at \(\Delta F\). Moving slowly brings them together." %}
 
