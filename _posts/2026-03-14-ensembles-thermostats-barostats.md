@@ -2,8 +2,8 @@
 layout: post
 title: "Ensembles, Thermostats, and Barostats"
 date: 2026-03-14
-last_updated: 2026-09-06
-description: "Statistical mechanics: from Newton's equations to ensembles, thermostats, barostats, Monte Carlo, and connections to generative modeling."
+last_updated: 2026-12-26
+description: "How temperature, pressure, entropy, and free energy arise from atoms, and what this means for generative models trained on molecular simulations."
 post_type: tutorial
 selected: true
 authors: ["Sungsoo Ahn"]
@@ -20,312 +20,276 @@ related_posts: false
 ---
 
 <p style="color: #666; font-size: 0.9em; margin-bottom: 1.5em;">
-<em>Note: This post introduces statistical mechanics and molecular simulation for ML researchers who encounter terms like NVT, NPT, and GCMC in scientific papers but find textbooks starting from Carnot cycles unhelpful. I build bottom-up from Newton's equations using probability language that ML people already know, and close with connections to generative modeling. This complements my earlier posts on <a href="/blog/2026/fokker-planck-equation/">the Fokker-Planck equation</a> and <a href="/blog/2026/electrocatalysis-ml/">electrocatalysis</a>. Corrections are welcome.</em>
+<em>Note: I wrote this post for ML researchers who meet terms like NVT and NPT in papers on molecular simulation. It assumes probability and calculus, and no thermodynamics. It complements my posts on <a href="/blog/2026/fokker-planck-equation/">the Fokker-Planck equation</a> and <a href="/blog/2026/path-measures-generative-models/">Jarzynski's equality</a>. Corrections are welcome.</em>
 </p>
 
 ## Introduction
 
-If you work on molecular generative models, you have seen acronyms such as NVT, NPT, and GCMC in simulation papers. These refer to ensembles, probability distributions over molecular configurations, and to the algorithms that sample from them. Understanding them is essential for knowing what your model's training data represents and which physical quantities your model can, or cannot, predict.
+A pressure gauge on a box of gas shows one steady number. Nothing inside the box is steady. Atoms fly around, and each one that hits the wall gives it a small kick. The gauge reading is what these kicks add up to.
 
-Statistical mechanics textbooks often start from thermodynamics: Carnot cycles, heat engines, and the second law. For ML researchers, that is the long way around. We already think in terms of probability distributions, sampling, and expectations. Start with the distribution: what are we sampling from, and why?
+{% include animation.liquid path="assets/img/blog/ens_pressure.webp" still="assets/img/blog/ens_pressure-still.webp" alt="Left: a glass box of small moving atoms with a teal wall on the right. Top right: separate spikes, one for each atom that hits the wall. Bottom right: the average push per area, which jumps at first and then settles near a dashed line." caption="One box, two descriptions. Atoms are colored by kinetic energy, from purple (slow) to amber (fast). Top: the kick from each atom that hits the teal wall. Bottom: the average push per unit area so far. With 150 atoms it still wobbles around the predicted value \(Nk_BT/V\). With \(10^{23}\) atoms, no gauge could see the wobble." %}
 
-We start from atoms and forces, define macroscopic quantities as expectations, treat ensembles as modeling choices about distributions, and then describe the algorithms (thermostats, barostats, Monte Carlo) that sample from these distributions. Standard textbook treatments include <span id="cite-frenkel2001"></span>[Frenkel & Smit, 2001](#ref-frenkel2001) and <span id="cite-tuckerman2010"></span>[Tuckerman, 2010](#ref-tuckerman2010).
+The kicks are the **microscopic** description: positions, velocities, forces. The gauge reading is the **macroscopic** one: pressure, temperature, free energy. Statistical mechanics is the dictionary between the two. This post builds the dictionary entry by entry. Each macroscopic quantity gets its laboratory definition, its atomic definition, and the reason they agree.
 
-## Part I: From Atoms to Macroscopic Quantities
+If you train models on molecular simulations, you use this dictionary whether you know it or not. Your data points are microscopic. The labels NVT or NPT in the dataset description are macroscopic, and they tell you which probability distribution the data came from. We will see where these distributions come from, how simulations sample them, and what a generative model learns from the samples. Good textbooks for more depth are <span id="cite-frenkel2001"></span>[Frenkel and Smit (2001)](#ref-frenkel2001) and <span id="cite-tuckerman2010"></span>[Tuckerman (2010)](#ref-tuckerman2010).
 
-### The Microscopic Picture
+## Building Intuition: One Box, Two Descriptions
 
-A molecular system contains $$N$$ atoms, each with a position $$\mathbf{r}_i \in \mathbb{R}^3$$ and velocity $$\mathbf{v}_i \in \mathbb{R}^3$$. The complete state lives in phase space: a $$6N$$-dimensional vector $$(\mathbf{r}^N, \mathbf{v}^N)$$.
+A **microstate** is everything about the atoms at one instant: the positions $$\mathbf{r}$$ and velocities $$\mathbf{v}$$ of all $$N$$ atoms. We write $$\mathbf{x} = (\mathbf{r},\mathbf{v})$$. Its energy is kinetic plus potential:
 
-The atoms interact through a potential energy function $$U(\mathbf{r}^N)$$ — the total energy stored in bonds, angles, electrostatics, and van der Waals interactions. Forces are the negative gradient:
+$$H(\mathbf{x}) = \sum_{i=1}^{N}\frac{1}{2}m_i\lVert\mathbf{v}_i\rVert^2 + U(\mathbf{r})$$
 
-$$\mathbf{F}_i = -\nabla_{\mathbf{r}_i} U(\mathbf{r}^N)$$
+A **macrostate** is what we can control or measure from outside: a few numbers such as the energy $$E$$, the volume $$V$$, and the atom count $$N$$. One macrostate is compatible with an enormous number of microstates.
 
-Newton's second law gives the equations of motion:
+There are two ways to get from atoms to a macroscopic number, and it helps to keep them apart:
 
-$$m_i \frac{d\mathbf{v}_i}{dt} = \mathbf{F}_i, \qquad \frac{d\mathbf{r}_i}{dt} = \mathbf{v}_i$$
+- **Average over microstates.** Pressure and energy work like this. Every microstate has a value, and we observe the mean.
+- **Count microstates.** Entropy, temperature, and free energy work like this. They describe how many microstates there are or how probability is spread over them. A single snapshot of the atoms does not have an entropy.
 
-These are deterministic ODEs. Given initial conditions, the trajectory is fully determined. The total energy is the Hamiltonian:
+### Pressure as an average
 
-$$H(\mathbf{r}^N, \mathbf{v}^N) = \underbrace{\sum_{i=1}^N \frac{1}{2}m_i |\mathbf{v}_i|^2}_{\text{kinetic energy}} + \underbrace{U(\mathbf{r}^N)}_{\text{potential energy}}$$
+Let us work out the gauge reading. An atom with velocity $$v_x$$ bounces between two walls a distance $$\ell$$ apart. Each hit on the right wall transfers momentum $$2m\lvert v_x\rvert$$, and hits are separated by a time $$2\ell/\lvert v_x\rvert$$. The average force is their ratio, $$mv_x^2/\ell$$. Summing over atoms and dividing by the wall area gives
 
-Newton's equations conserve $$H$$ exactly — energy flows between kinetic and potential forms but the total is constant. In practice, we integrate numerically using a symplectic integrator (typically velocity Verlet), which can keep energy errors bounded and oscillatory over long runs when the timestep and force evaluation are suitable. This is not a guarantee for arbitrary timesteps or simulation lengths. Energy conservation defines the simplest ensemble (NVE).
+$$P = \frac{1}{V}\sum_{i=1}^{N} m\,v_{i,x}^2$$
 
-### Macroscopic Quantities as Averages
+The left side is what the gauge shows. The right side needs only velocities. This is for atoms that ignore each other; forces between atoms add a term, called the virial.
 
-Macroscopic quantities such as temperature, pressure, and free energy are not properties of a single microstate. They are observables of an ensemble: averages over the probability distribution of microstates that a system visits at equilibrium. We write $$\langle A \rangle$$ for this average, concretely estimated as a time average along a long simulation trajectory. The ensemble determines which variables are fixed, which variables fluctuate, and how easily each observable can be estimated from samples.
+A gas thermometer turns this into a temperature. The law $$PV = Nk_BT$$ defines $$T$$ from pressure and volume, where $$k_B$$ is Boltzmann's constant, which converts temperature to energy units. Comparing the two expressions, the average of $$mv_x^2$$ must be $$k_BT$$. Each direction of motion then carries kinetic energy $$\frac{1}{2}k_BT$$ on average, so **temperature measures how vigorously the atoms move**.
 
-**Temperature** is defined through the equipartition theorem:[^equipartition]
+This is a useful reading, but it is not yet a definition. Why should two objects in contact end up with the same average kinetic energy per atom, even when one is a gas and the other a crystal? To answer, we need to count.
 
-$$\frac{3}{2}Nk_{B}T = \left\langle \sum_{i=1}^N \frac{1}{2} m_i |\mathbf{v}_i|^2 \right\rangle$$
+## Entropy: Counting Microstates
 
-The right-hand side is the average total kinetic energy. Each quadratic degree of freedom contributes $$\frac{1}{2}k_{B}T$$ on average. Temperature is a property of the velocity distribution, not of any single configuration.
+Let $$\Omega(E,V,N)$$ be the number of microstates with the given energy, volume, and atom count.[^count] The entropy is its logarithm:
 
-**Pressure** comes from the virial equation:[^virial]
-
-$$PV = Nk_{B}T + \frac{1}{3}\left\langle \sum_{i=1}^N \mathbf{r}_i \cdot \mathbf{F}_i \right\rangle$$
-
-The first term is the ideal gas contribution (momentum transfer to walls); the second term accounts for intermolecular forces.
-
-**Internal energy** is the average of the Hamiltonian: $$\langle H \rangle$$.
-
-**Entropy** measures how spread out the distribution over microstates is:
-
-$$S = -k_{B} \langle \ln p \rangle$$
-
-This is the continuous analogue of Shannon entropy, scaled by Boltzmann's constant $$k_{B}$$, with a specified phase-space reference measure. A system with many accessible microstates (gas) has high entropy; one confined to a few states (crystal) has low entropy. The intuition is the same as in ML: entropy measures uncertainty about which microstate the system is in.
-
-**Free energy** answers a different question: of the system's total energy $$\langle H \rangle$$, how much is available to do useful work? The answer is the Helmholtz free energy:
-
-$$F = \langle H \rangle - TS$$
-
-For the Boltzmann distribution, this equals $$F = -k_{B}T \ln Z$$, where $$Z = \int e^{-\beta H(\mathbf{r}^N, \mathbf{v}^N)} \, d\mathbf{r}^N d\mathbf{v}^N$$ is the partition function and $$\beta = 1/k_{B}T$$.
-
-More precisely, the decrease in Helmholtz free energy bounds the work extractable in a reversible isothermal process at fixed volume. This is a statement about a change between states under specified constraints, not an absolute division of the internal energy into usable and unusable portions.
-
-At equilibrium, a system at constant $$T$$ and $$V$$ minimizes $$F$$, balancing two competing drives: lowering energy (favoring ordered, low-$$\langle H \rangle$$ states) and increasing entropy (favoring disordered, high-$$S$$ states).
-
-Both quantities are hard to compute. Entropy requires knowing the distribution $$p$$, not samples alone. Free energy requires the partition function $$Z$$, an integral over the entire phase space that is intractable for any nontrivial system.
-
-The phase-space integrals here suppress constant factors at fixed $$N$$. Absolute classical entropies and free energies require a dimensionless reference measure, conventionally $$d\mathbf{r}^N d\mathbf{p}^N/(N!h^{3N})$$ for identical particles, with momenta $$\mathbf{p}_i=m_i\mathbf{v}_i$$. When $$N$$ varies, the counting factors cannot be dropped. The next question is which ensemble supplies these averages.
-
----
-
-## Part II: Ensembles — Choosing What to Control
-
-### Why Ensembles?
-
-We simulate molecular systems to study microscopic behavior: how atoms move, what configurations they visit, and how structures form. But we cannot model the entire universe. We must draw a boundary around the system and choose which quantities to simulate explicitly at the atomic level, and which macroscopic quantities to impose as boundary conditions.
-
-For example, we might simulate 1,000 water molecules explicitly while assuming they sit at a fixed temperature of 300 K imposed from outside. Temperature is not tracked atom by atom; it is a condition we enforce, abstracting away the surrounding environment (the rest of the liquid, the container walls, the room) that would maintain it in reality.
-
-{% include figure.liquid loading="eager" path="assets/img/blog/ens_system_boundary.svg" alt="A molecular system is separated from its environment, whose effects become temperature, pressure, or chemical-potential boundaries." class="img-fluid rounded z-depth-1" zoomable=true caption="The modeling choice behind every simulation. Left: the physical reality — a small region of atoms embedded in a vast environment. Right: we simulate the atoms explicitly and replace the environment with macroscopic boundary conditions (\(T\), \(P\), \(\mu\)). An ensemble is a specific choice of which conditions to impose." %}
-
-This conditioning is valid because the environment is enormous compared to the system. When our 1,000 water molecules exchange energy with $$10^{23}$$ surrounding molecules, the environment's temperature barely changes — it acts as an effectively infinite reservoir. This separation of scales lets us replace a detailed atomistic environment with a single number ($$T = 300$$ K). The same logic applies to pressure (the atmosphere is much larger than our simulation box) and chemical potential (the gas reservoir is vast compared to a surface).
-
-But which macroscopic quantities can serve as boundary conditions? A system can exchange three things with its surroundings — energy, volume, and matter. For each, there is a quantity that equalizes at equilibrium, and that quantity is the natural boundary condition:
-
-<div class="table-responsive" markdown="1">
-
-| Exchange | What equalizes | Formal definition | Intuition |
-|----------|---------------|-------------------|-----------|
-| Energy | Temperature $$T$$ | $$(\partial E / \partial S)_{N,V}$$ | Energy cost per unit of entropy gained |
-| Volume | Pressure $$P$$ | $$-(\partial F / \partial V)_{T,N}$$ | Free energy cost of expansion |
-| Particles | Chemical potential $$\mu$$ | $$(\partial F / \partial N)_{T,V}$$ | Free energy cost of adding one particle |
-
-</div>
-
-An ensemble is a choice of which of these to fix. It specifies a probability distribution over microstates, defined by which macroscopic quantities are held fixed (boundary conditions) and which are allowed to fluctuate. Different choices answer different questions:
-
-- Want to study an isolated molecule in vacuum? → NVE (fix energy)
-- Want to model a protein at body temperature? → NVT (fix temperature)
-- Want to match experimental lab conditions? → NPT (fix temperature and pressure)
-- Want to model gas adsorption on a surface? → $$\mu$$VT (fix temperature and chemical potential)
-
-### The Four Ensembles
-
-{% include figure.liquid loading="eager" path="assets/img/blog/ens_four_ensembles.svg" alt="Four simulation boxes contrast the fixed quantities and reservoir exchanges in NVE, NVT, NPT, and grand-canonical ensembles." class="img-fluid rounded z-depth-1" zoomable=true caption="The four standard ensembles. (a) NVE: an isolated system with fixed energy — thick insulating walls. (b) NVT: the system exchanges heat \(Q\) with a thermal bath at temperature \(T\). (c) NPT: heat exchange plus a movable piston maintaining external pressure. (d) \(\mu\)VT: heat and particle exchange with a reservoir at chemical potential \(\mu\) — the boundary is permeable." %}
-
-Each ensemble is defined by its probability distribution over microstates. The naming convention tells you which macroscopic quantities are fixed — the letters are the boundary conditions.
-
-**NVE (Microcanonical).** Fixed particle number $$N$$, volume $$V$$, total energy $$E$$. The distribution is uniform over all microstates on the constant-energy surface:
-
-$$p(\mathbf{r}^N, \mathbf{v}^N) \propto \delta\!\left(H(\mathbf{r}^N, \mathbf{v}^N) - E\right)$$
-
-This is the simplest ensemble: all states with the correct energy are equally likely. It describes a completely isolated system, with no energy entering or leaving. Hamiltonian dynamics preserves the microcanonical measure, but energy conservation alone does not ensure that one trajectory samples it. Time averages also require ergodicity and sufficient exploration, while numerical integration introduces further error. However, NVE rarely matches experimental conditions, since real systems are not perfectly insulated; energy flows between the system and its surroundings.
-
-**NVT (Canonical).** Fixed $$N$$, $$V$$, temperature $$T$$. Now the system can exchange energy with a large environment. But why is temperature — rather than, say, average energy — the right quantity to fix as a boundary condition?
-
-Consider two systems that can exchange energy, with fixed total $$E_1 + E_2 = E_\text{total}$$. The second law says the combined system maximizes total entropy $$S_1(E_1) + S_2(E_2)$$. The maximum occurs when:
-
-$$\frac{\partial S_1}{\partial E_1} = \frac{\partial S_2}{\partial E_2}$$
-
-This derivative $$\partial S / \partial E$$ is the entropy gained per unit of energy absorbed. Energy flows from the system where each joule buys less entropy to where it buys more, until the rate equalizes on both sides. The quantity that equalizes is $$1/T$$ — and this is precisely what temperature *is*:
-
-$$T = \left(\frac{\partial E}{\partial S}\right)_{N,V}$$
-
-Temperature is the natural boundary condition for energy exchange because it is what equalizes at thermal equilibrium. When we fix $$T$$, we are saying: the environment has this temperature, and the system will equilibrate to match it.
-
-The distribution becomes the Boltzmann distribution:
-
-> **Boltzmann distribution.** The probability of microstate $$(\mathbf{r}^N, \mathbf{v}^N)$$ is
+> **Boltzmann's entropy.**
 >
-> $$p(\mathbf{r}^N, \mathbf{v}^N) = \frac{1}{Z} e^{-\beta H(\mathbf{r}^N, \mathbf{v}^N)}, \qquad Z = \int e^{-\beta H(\mathbf{r}^N, \mathbf{v}^N)}\,d\mathbf{r}^N d\mathbf{v}^N$$
->
-> where $$\beta = 1/k_{B}T$$. Low-energy states are exponentially favored. The partition function $$Z$$ normalizes the distribution but is intractable to compute.
+> $$S = k_B\ln\Omega(E,V,N)$$
 {: .block-definition }
 
-This is the workhorse ensemble. Temperature is the natural control variable: it is what we set in an experiment, and it determines which states are thermally accessible. Energy fluctuates around its mean; the fluctuations scale as $$\sqrt{N}$$.[^fluctuations]
+The basic assumption of statistical mechanics is that an isolated box in equilibrium is equally likely to be in any of its $$\Omega$$ microstates. All the results below follow from this assumption.
 
-The parameter $$\beta = 1/k_{B}T$$ controls how sharply the distribution concentrates on low-energy states. At low temperature (large $$\beta$$), the exponential $$e^{-\beta H(\mathbf{r}, \mathbf{v})}$$ decays steeply — only the lowest-energy states have significant probability. At high temperature (small $$\beta$$), many states become accessible. Operationally, $$\beta$$ encodes how much energy the environment is willing to supply through thermal fluctuations: a hot environment freely donates energy, a cold one confines the system near its energy minimum.
+### Temperature is a slope
 
-*A common source of confusion is circularity.* In the macroscopic-quantities section, temperature was *defined* through the equipartition theorem as a property of the velocity distribution, computed from average kinetic energy. But in NVT, temperature is *fixed* as a boundary condition. How can $$T$$ be both measured from the system's behavior and imposed from outside?
+Put two boxes in contact so that they can exchange energy, while the total stays fixed. If the first has energy $$E_1$$, the number of joint microstates is $$\Omega_1(E_1)\,\Omega_2(E-E_1)$$. Since all of them are equally likely, we will almost surely find the split of energy with the largest product. Setting the derivative of its logarithm to zero gives
 
-The resolution is that $$T$$ has two roles. The $$T$$ in the Boltzmann distribution is the environment temperature, a property of the enormous reservoir surrounding the system, not of the system itself. We impose it as a boundary condition. The system then evolves, exchanging energy with that environment.
+$$\frac{\partial\ln\Omega_1}{\partial E_1} = \frac{\partial\ln\Omega_2}{\partial E_2}$$
 
-The equipartition result $$\langle \text{kinetic energy} \rangle = \frac{3}{2}Nk_{B}T$$ is a *consequence*: if the system is in thermal equilibrium with an environment at temperature $$T$$, then its average kinetic energy will be $$\frac{3}{2}Nk_{B}T$$. The two uses are consistent but logically different. One is an input; the other is a measurable prediction. The thermostat (the thermostat section) is the algorithm that enforces this coupling in a simulation.
+So there is a quantity that becomes equal when energy can flow. In the laboratory, the quantity with this property is temperature. We therefore define it by this slope:
 
-**NPT (Isothermal-Isobaric).** Fixed $$N$$, pressure $$P$$, temperature $$T$$. The name says exactly what it does: "isothermal" means constant temperature (Greek *iso* = equal, *thermos* = heat), and "isobaric" means constant pressure (*baros* = weight/pressure). Now the volume $$V$$ also fluctuates — the system can expand or compress against the environment.
+$$\beta = \frac{1}{k_BT} = \frac{\partial\ln\Omega}{\partial E}$$
 
-By the same equilibrium logic as temperature: when two systems can exchange volume, the boundary shifts until the free energy cost of expansion equalizes — that is, until both have the same $$P = -(\partial F / \partial V)_{T,N}$$. Pressure is what equalizes at mechanical equilibrium, so it is the natural boundary condition for volume exchange.
+In words, $$\beta$$ says how many more options a system gains per unit of energy. A cold system gains many, a hot one few. Energy flows from hot to cold because the cold side gains more options than the hot side loses.
 
-The distribution is:
+The same argument works for anything two systems can exchange:
 
-$$p(\mathbf{r}^N, \mathbf{v}^N, V) \propto e^{-\beta(H(\mathbf{r}^N, \mathbf{v}^N) + PV)}$$
+| They exchange | What becomes equal | Slope of $$\ln\Omega$$ |
+|---|---|---|
+| energy | temperature $$T$$ | $$\partial\ln\Omega/\partial E = \beta$$ |
+| volume | pressure $$P$$ | $$\partial\ln\Omega/\partial V = \beta P$$ |
+| atoms | chemical potential $$\mu$$ | $$\partial\ln\Omega/\partial N = -\beta\mu$$ |
 
-This matches standard laboratory conditions — most experiments are done at atmospheric pressure and controlled temperature. The $$PV$$ term is the work required to maintain a volume $$V$$ against the external pressure $$P$$. The distribution balances two drives: the system wants to minimize its energy $$H$$, but expanding the volume costs $$PV$$ of work against the atmosphere. The equilibrium volume is where these competing pressures balance.
+The chemical potential is the least familiar of the three. It plays the role for atoms that temperature plays for energy: atoms flow from high $$\mu$$ to low $$\mu$$.
 
-**$$\mu$$VT (Grand Canonical).** Fixed chemical potential $$\mu$$, volume $$V$$, temperature $$T$$. Both energy and particle number $$N$$ fluctuate — the system can exchange particles with the environment. The distribution is:
+### Does counting agree with the gauge?
 
-After integrating out momenta, the configurational density for identical, single-site particles is
+We now have two definitions of pressure, kicks on a wall and a slope of $$\ln\Omega$$. They must give the same number. For atoms that ignore each other we can check. Each atom can be anywhere in the volume, which gives a factor $$V^N$$. The $$3N$$ velocity components must satisfy $$\sum\frac{1}{2}mv^2 = E$$, a sphere of radius proportional to $$\sqrt{E}$$ in $$3N$$ dimensions, which gives a factor of about $$E^{3N/2}$$ when $$N$$ is large:
 
-$$p(N,\mathbf{r}^N) \propto \frac{1}{N!\Lambda^{3N}}e^{-\beta(U_N(\mathbf{r}^N)-\mu N)}, \qquad \Lambda=\frac{h}{\sqrt{2\pi m k_B T}}.$$
+$$\ln\Omega = N\ln V + \frac{3N}{2}\ln E + \text{const}$$
 
-The factorial accounts for indistinguishability, and the thermal wavelength comes from the momentum integral. Both matter when comparing different particle numbers.
+The two slopes are
 
-When two systems can exchange particles, particles migrate until the free energy cost of adding one particle equalizes — that is, until both have the same $$\mu = (\partial F / \partial N)_{T,V}$$. Chemical potential is what equalizes at chemical equilibrium, so it is the natural boundary condition for particle exchange. (Note: $$T$$ uses internal energy $$E$$ and entropy $$S$$ in its derivative, while $$P$$ and $$\mu$$ use free energy $$F$$. This is because $$F = E - TS$$ already contains $$T$$, so using $$F$$ to define $$T$$ would be circular.)
+$$\beta = \frac{3N}{2E}, \qquad \beta P = \frac{N}{V}$$
 
-As with temperature, $$\mu$$ here is a property of the *environment*, not of the system itself — it is imposed as a boundary condition. Since $$N$$ is an integer, the derivative $$\partial F / \partial N$$ requires some interpretation: for large $$N$$, the discrete difference $$F(N+1) - F(N)$$ is well approximated by the derivative. Operationally, $$\mu$$ answers: "how much does the free energy change when I add one more particle?"
+The first says $$E = \frac{3}{2}Nk_BT$$: each of the $$3N$$ directions of motion carries $$\frac{1}{2}k_BT$$. The second is $$PV = Nk_BT$$. Both match what we found from the kicks. Counting never mentioned a wall, a collision, or a force, and it still predicts the gauge.
 
-When the environment's $$\mu$$ is high, it readily donates particles; when $$\mu$$ is low, extracting particles is costly. For an ideal gas, $$\mu = k_{B}T \ln(P/P_0)$$ where $$P_0$$ is a reference pressure — so fixing $$\mu$$ is equivalent to specifying the external gas pressure, a concrete experimentally controllable quantity.
+## The Boltzmann Distribution
 
-Raising $$\mu$$ increases the relative weight of states with larger $$N$$. Equilibrium loading balances this change against interaction energies and the particle-counting factors; it is not determined by $$-\mu N$$ alone.
+Real systems are rarely isolated. A protein sits in water, and the water sits in a room. We want to simulate the small part and summarize the rest by a few numbers.
 
-The $$\mu$$VT ensemble is for open systems. NVE and NVT fix the number of particles, which is fine for a closed system such as a protein in a water box. But gas molecules adsorb onto and desorb from a catalyst surface; ions flow through a membrane channel; solvent molecules enter and leave a porous material. In these systems, $$N$$ is not directly controlled. It is an outcome determined by balance between the system and its environment. The $$\mu$$VT ensemble models this by fixing chemical potential, set by gas pressure or solution concentration, and letting $$N$$ fluctuate to its equilibrium value.[^gcmc]
+### Sharing energy at random
 
-<div class="table-responsive" markdown="1">
+Here is the smallest version of the problem. Take 196 columns and give each one 4 units of energy. Then repeat one move: a random column gives one unit to another random column. The rule favors nobody. What happens?
 
-| Ensemble | Fixed | Fluctuates | Distribution | Typical use |
-|----------|-------|------------|--------------|-------------|
-| NVE | $$N, V, E$$ | — | Uniform on energy surface | Isolated systems, basic MD |
-| NVT | $$N, V, T$$ | $$E$$ | $$\propto e^{-\beta H(\mathbf{r}, \mathbf{v})}$$ | Most simulations |
-| NPT | $$N, P, T$$ | $$V, E$$ | $$\propto e^{-\beta(H(\mathbf{r}, \mathbf{v}) + PV)}$$ | Lab conditions |
-| $$\mu$$VT | $$\mu, V, T$$ | $$N, E$$ | $$\propto e^{-\beta(U_N-\mu N)}/(N!\Lambda^{3N})$$ (positions only) | Adsorption, open systems |
+{% include animation.liquid path="assets/img/blog/ens_energy_swaps.webp" still="assets/img/blog/ens_energy_swaps-still.webp" alt="Left: a field of 3D columns that starts flat and becomes very uneven, with many short columns and a few tall ones. Right: a histogram that starts as a single bar at four and spreads into a decaying exponential that follows a dashed curve." caption="Random swaps of energy between 196 columns. Everyone starts with the same share. The histogram becomes a decaying exponential, because that is what most arrangements of the energy look like. The dashed curve is the exact answer from counting, and the bars scatter around it because there are only 196 columns." %}
 
-</div>
+Equality does not last. Most columns become poor and a few become rich. The reason is counting. Follow one column and treat the others as its surroundings. When our column holds much energy, little is left for the others, and they have fewer ways to share it. High energy in one place is unlikely because it takes options away from everything else.
 
----
+### From surroundings to an exponential
 
-## Part III: Making It Work — Thermostats, Barostats, and Monte Carlo
+Now replace the column by our molecular system and the other columns by its surroundings. The total energy $$E_{\text{tot}}$$ is fixed. If our system is in one particular microstate $$\mathbf{x}$$, the surroundings have energy $$E_{\text{tot}}-H(\mathbf{x})$$. All joint microstates are equally likely, so the probability of $$\mathbf{x}$$ is proportional to the number of options left for the surroundings:
 
-An ensemble defines a probability distribution, but how do we draw samples from it? The ergodic hypothesis provides one bridge: for a system in equilibrium, time averages along a single long trajectory equal ensemble averages over the distribution. If we construct dynamics whose long-time statistics match the target ensemble, running the simulation long enough gives the samples we need.
+$$p(\mathbf{x}) \propto \Omega_{\text{env}}\bigl(E_{\text{tot}}-H(\mathbf{x})\bigr)$$
 
-In NVE (plain Newton's equations), the trajectory corresponds to *physical time*: each step advances the system by a real time increment, typically 1–2 femtoseconds. This means we can compute non-equilibrium properties, quantities that depend on how the system evolves in time rather than only which states it visits at equilibrium: diffusion coefficients from particle spreading, reaction rates from transition frequencies, and viscosities from time-correlation functions.
+The surroundings are huge, so $$H(\mathbf{x})$$ is a tiny change for them and a first-order expansion of the logarithm is enough:
 
-However, all thermostatted methods modify the physical dynamics to some degree — the added friction (Nosé-Hoover) or noise (Langevin) perturbs the true trajectory. When dynamical properties matter, a common practice is to use a thermostat only during equilibration, then switch to NVE for the production run where the trajectory is physically meaningful. Monte Carlo abandons dynamics entirely.
+$$\ln\Omega_{\text{env}}(E_{\text{tot}}-H) \approx \ln\Omega_{\text{env}}(E_{\text{tot}}) - \beta H$$
 
-### Thermostats (Controlling Temperature)
+The slope is the $$\beta$$ of the surroundings. Everything we need to know about the room, the water, and the walls has been reduced to one number. Exponentiating gives the most important formula in the subject:
 
-The word "thermostat" comes from Greek *thermos* (heat) + *statos* (standing/fixed): literally, "keeping heat fixed." Like the thermostat in a house, a simulation thermostat maintains a target temperature by adding or removing kinetic energy from the atoms.
-
-Plain MD conserves energy (NVE). To sample the NVT ensemble, we need a thermostat — a modification to the equations of motion that mimics coupling to a heat bath (i.e., a large environment at temperature $$T$$).
-
-**Velocity rescaling** is the simplest approach: at each step, multiply all velocities by $$\lambda = \sqrt{T_\text{target}/T_\text{current}}$$. This forces the instantaneous temperature to equal $$T_\text{target}$$ exactly. The problem is that it kills fluctuations. In the true canonical ensemble, the instantaneous kinetic temperature fluctuates from step to step. Forcing it to be exactly $$T_\text{target}$$ at every instant produces the wrong distribution, with energy fluctuations that are too small.
-
-**Nosé-Hoover** introduces a fictional friction variable $$\xi$$ that couples to the particle velocities:
-
-$$m_i \frac{d\mathbf{v}_i}{dt} = \mathbf{F}_i - \xi m_i \mathbf{v}_i$$
-
-$$\frac{d\xi}{dt} = \frac{1}{Q}\left(\sum_{i=1}^N m_i |\mathbf{v}_i|^2 - 3Nk_{B}T\right)$$
-
-where $$Q$$ is a fictitious "mass" controlling how quickly $$\xi$$ responds. The feedback mechanism is simple: when kinetic energy exceeds the target, $$\xi$$ increases and damps the velocities; when kinetic energy is too low, $$\xi$$ becomes negative and accelerates them. Nosé's extended-system construction has a canonical physical marginal; obtaining canonical time averages additionally requires ergodicity and controlled integration error (<span id="cite-nose1984"></span>[Nosé, 1984](#ref-nose1984)).[^nosehoover]
-
-**Langevin dynamics** takes a different approach — add friction and random noise:
-
-$$m_i \frac{d\mathbf{v}_i}{dt} = \mathbf{F}_i - \gamma m_i \mathbf{v}_i + \sigma \boldsymbol{\eta}_i(t)$$
-
-where $$\gamma$$ is the friction coefficient, $$\boldsymbol{\eta}_i(t)$$ is white noise, and $$\sigma = \sqrt{2\gamma k_{B}T m_i}$$ satisfies the fluctuation-dissipation relation: the balance between energy removed by friction and energy injected by noise.
-
-This is an SDE. The friction term dissipates energy; the noise term injects it; the balance produces the Boltzmann distribution as the stationary distribution. If you have read my post on the [Fokker-Planck equation](/blog/2026/fokker-planck-equation/), this is the same structure: an SDE whose density dynamics are governed by a Fokker-Planck PDE, and the stationary solution is $$p(\mathbf{r}, \mathbf{v}) \propto e^{-\beta H(\mathbf{r}, \mathbf{v})}$$.
-
-Langevin friction and noise alter time correlations and rates relative to isolated Hamiltonian dynamics. They can also model a physical bath when calibrated for that purpose, so dynamical interpretation depends on the model and coupling strength. Nosé-Hoover is deterministic, with no random noise, but can get stuck in non-ergodic oscillations for small systems.
-
-### Barostats (Controlling Pressure)
-
-Similarly, "barostat" comes from *baros* (weight/pressure) + *statos*: "keeping pressure fixed." A barostat maintains target pressure by adjusting the simulation box volume, just as a piston maintains pressure by moving in response to force imbalance.
-
-The NPT ensemble requires controlling pressure in addition to temperature.
-
-**Berendsen barostat** rescales the box dimensions toward the target pressure:
-
-$$\frac{dV}{dt} = \frac{\kappa_T V}{\tau_P}(P_\text{current} - P_\text{target})$$
-
-where $$\tau_P$$ is a coupling time and $$\kappa_T$$ is an isothermal compressibility, with units of inverse pressure. Without $$\kappa_T$$ the equation is dimensionally inconsistent. Berendsen coupling suppresses volume fluctuations and does not sample the NPT ensemble; the GROMACS manual discusses this limitation and ensemble-correct alternatives (<span id="cite-gromacs2026"></span>[GROMACS, 2026](#ref-gromacs2026)).
-
-**Parrinello-Rahman** treats the box dimensions as dynamical variables with their own equations of motion, analogous to how Nosé-Hoover treats the friction $$\xi$$. A schematic stress-driven cell equation is:
-
-$$W\ddot{\mathbf{h}} = (P_\text{current} - P_\text{target})V\,\mathbf{h}^{-T}$$
-
-where $$\mathbf{h}$$ is the cell matrix (columns are box vectors), $$W$$ is a fictitious mass, and $$P_\text{current}$$ includes the virial contribution from interatomic forces. With the appropriate thermostat, phase-space measure corrections, and integrator, this extended-cell approach is used to sample NPT fluctuations (<span id="cite-parrinello1981"></span>[Parrinello & Rahman, 1981](#ref-parrinello1981)).[^parrinellorahman]
-
-Controlling a mean value and sampling its distribution are different requirements. Extended-variable and stochastic couplings are designed around an invariant ensemble, but their mixing speed and numerical accuracy still need to be checked; there is no universal ordering of convergence rates.
-
-### Monte Carlo — The Alternative
-
-Everything above modifies Newton's equations to sample the target ensemble. Monte Carlo (MC) takes a different approach: skip dynamics entirely and sample the distribution directly.
-
-> **Metropolis-Hastings.** To sample from $$p(\mathbf{r}) \propto e^{-\beta U(\mathbf{r})}$$:
+> **Boltzmann distribution.** A system that exchanges energy with large surroundings at temperature $$T$$ has
 >
-> 1. Propose a symmetric random move: $$\mathbf{r}' = \mathbf{r} + \delta\mathbf{r}$$
-> 2. Compute $$\Delta U = U(\mathbf{r}') - U(\mathbf{r})$$
-> 3. Accept with probability $$\min\!\left(1, \; e^{-\beta \Delta U}\right)$$
+> $$p(\mathbf{x}) = \frac{1}{Z}e^{-\beta H(\mathbf{x})}, \qquad Z = \int e^{-\beta H(\mathbf{x})}d\mathbf{x}$$
+{: .block-lemma }
+
+This also shows what temperature means in a simulation. It is not a property that we compute from the atoms. It is a property of the surroundings that we impose, and the kinetic energy of the atoms follows from it.
+
+### Four kinds of walls
+
+If the walls also let volume or atoms through, the surroundings lose those as well. The same expansion picks up one term for each quantity, with the slopes from the table above:
+
+$$p(\mathbf{x},V,N) \propto e^{-\beta\,(H(\mathbf{x})\,+\,PV\,-\,\mu N)}$$
+
+The standard **ensembles** differ only in which exchanges the walls allow. Their names list what is held fixed:
+
+| Ensemble | Walls let through | Weight of a microstate |
+|---|---|---|
+| NVE | nothing | equal, if $$H=E$$ |
+| NVT | energy | $$e^{-\beta H}$$ |
+| NPT | energy, volume | $$e^{-\beta(H+PV)}$$ |
+| $$\mu$$VT | energy, atoms | $$e^{-\beta(H-\mu N)}$$ |
+
+{% include animation.liquid path="assets/img/blog/ens_four_boxes.webp" still="assets/img/blog/ens_four_boxes-still.webp" alt="Four animated boxes of atoms. The sealed box has a flat energy line. The box on a warm floor has a jittering energy line. The third box has a teal lid that moves up and down, with a jittering volume line. The fourth has open sides through which atoms enter and leave, with a stepped atom count." caption="Simulations of the four ensembles with atoms that repel each other. Below each box is the quantity its walls let through. A sealed box keeps its energy. A warm floor lets the energy vary. A movable lid lets the volume vary. Open sides let the number of atoms vary. The dashed line is the average over the clip." %}
+
+Each microscopic exchange thus trades a fixed quantity for a fluctuating one. When $$E$$ stops being fixed, $$T$$ takes over its role as the control knob.
+
+What keeps the lid from falling to the floor in the NPT box? The factor $$e^{-\beta PV}$$ favors small volumes, and for a gas without forces, energy does not depend on volume at all. The answer is again counting. A larger box has more room, so there are more microstates, by a factor $$V^N$$. The volume settles where the two effects balance:
+
+$$p(V) \propto V^N e^{-\beta PV} \quad\Rightarrow\quad \langle V\rangle \approx \frac{Nk_BT}{P}$$
+
+The push of a gas against its lid is entropy at work. At the level of atoms, the same push is the kicks from the first figure.
+
+## The Partition Function Is the Dictionary
+
+The normalizer $$Z$$ looks like a nuisance. It turns out to contain every macroscopic quantity we have met. Machine learning has a name for this structure: the ensembles are **exponential families**. The energy $$H$$ is a sufficient statistic, $$\beta$$ is its natural parameter up to a sign, and $$\ln Z$$ is the log-partition function, whose derivatives give the moments.
+
+### First derivatives give macroscopic values
+
+Differentiating $$\ln Z$$ gives the average energy, $$-\partial\ln Z/\partial\beta = \langle H\rangle$$. The entropy of a distribution is $$S = -k_B\langle\ln p\rangle$$, which reduces to $$k_B\ln\Omega$$ when all $$\Omega$$ microstates are equally likely. Inserting $$\ln p = -\beta H-\ln Z$$ gives
+
+$$-k_BT\ln Z = \langle H\rangle - TS$$
+
+This combination is the **Helmholtz free energy** $$F$$. In the laboratory, a drop in $$F$$ is the most work we can extract from a system at fixed temperature. In the language of atoms, $$F$$ is the logarithm of a normalizer. That is why free-energy calculations are hard: energies are averages, which samples can estimate, but $$\ln Z$$ is not an average of any function we can evaluate on a snapshot. Only differences are accessible, and the post on [Jarzynski's equality](/blog/2026/path-measures-generative-models/) is about estimating them.
+
+### Second derivatives give responses
+
+The second derivative of $$\ln Z$$ with respect to $$\beta$$ is the variance of the energy. It is also, up to constants, the change of the average energy with temperature, which is the **heat capacity**:
+
+> **Fluctuation and response.**
 >
-> Moves that lower the energy are always accepted. Moves that raise it are accepted with probability $$e^{-\beta \Delta U}$$ — exponentially unlikely for large energy increases, but allowed for small fluctuations.
-{: .block-definition }
+> $$C_V = \frac{\partial\langle H\rangle}{\partial T} = \frac{\mathrm{Var}(H)}{k_BT^2}$$
+{: .block-lemma }
 
-MC is conceptually clean: define a target distribution and construct a Markov chain whose stationary distribution matches it. No fictional friction variables, fluctuation-dissipation relations, or symplectic integrators are needed. For the symmetric proposals above, the acceptance criterion gives detailed balance and hence invariance. Convergence additionally requires that the chain can explore the relevant state space and is not trapped in a periodic cycle.[^detailedbalance]
+The left side is a laboratory experiment: add heat and watch the thermometer. The right side needs no heating. We leave the box alone at one temperature and watch its energy jitter. A system whose energy wanders a lot is one that can absorb a lot of heat. The same holds for the lid: the jitter of the volume tells us how compressible the box is, $$-\partial\langle V\rangle/\partial P = \beta\,\mathrm{Var}(V)$$.
 
-**GCMC (Grand Canonical Monte Carlo)** extends this to the $$\mu$$VT ensemble by adding particle insertion and deletion moves:
+{% include figure.liquid loading="eager" path="assets/img/blog/ens_fluctuations.svg" alt="Left: energy distributions for 10, 100, and 1000 atoms, each narrower than the last. Right: heat capacity against temperature. A line from heating the box passes through points computed from energy fluctuations." class="img-fluid rounded" zoomable=true caption="(a) Exact energy distribution of a gas without forces at fixed temperature. The relative spread shrinks as \(1/\sqrt{N}\). Curves are scaled to the same height. (b) Heat capacity of the 40-atom NVT box, computed in two ways. The line is the slope of the average energy as we raise the temperature. The points use only the energy fluctuations at a single temperature, with standard errors from six runs." %}
 
-- **Insert:** Place a new particle at a random position. Accept with probability $$\min\!\left(1, \; \frac{V}{\Lambda^3(N+1)} e^{-\beta(\Delta U - \mu)}\right)$$, where $$\Lambda = h/\sqrt{2\pi m k_B T}$$ is the thermal de Broglie wavelength.
-- **Delete:** Remove a uniformly chosen particle. Accept with probability $$\min\!\left(1,\;\frac{\Lambda^3N}{V}e^{-\beta(\Delta U+\mu)}\right)$$, where $$\Delta U$$ is the energy after deletion minus the energy before it. These formulas assume equal probabilities of proposing insertion and deletion; an unequal choice requires the proposal-ratio correction.
+Panel (a) explains why gauges look steady and why the choice of ensemble often does not matter for large systems. With $$10^{23}$$ atoms, energy at fixed temperature varies by about one part in $$10^{12}$$, so fixing $$T$$ and fixing $$E$$ describe the same thing. With the hundreds or thousands of atoms in a simulation, the fluctuations are visible, and they carry information.
 
-This is how adsorption isotherms are computed: how many gas molecules adsorb onto a surface at a given chemical potential, or equivalently gas pressure. GCMC is the standard method for the $$\mu$$VT ensemble because changing $$N$$ in dynamics-based approaches is difficult.[^gcmcapps]
+### Work and heat
 
-Ordinary equilibrium MC does not assign physical time to its displacement, insertion, or deletion moves. It estimates equilibrium distributions, not kinetic rates. Rates require a justified time-dependent model, such as MD or a separately calibrated kinetic Monte Carlo process.
+One more pair of words has a clear microscopic meaning. The average energy $$\langle H\rangle = \int p\,H\,d\mathbf{x}$$ can change in two ways:
 
----
+$$d\langle H\rangle = \underbrace{\int p\,dH\,d\mathbf{x}}_{\text{work}} + \underbrace{\int H\,dp\,d\mathbf{x}}_{\text{heat}}$$
 
-## Closing
+**Work** changes the energy of the microstates while the atoms stay where they are. **Heat** moves probability between microstates of fixed energy. For the Boltzmann distribution, the second term equals $$T\,dS$$. This is the definition of entropy that nineteenth-century physicists used, long before anyone counted microstates.[^clausius]
 
-Molecular simulation separates into two layers:
+### The dictionary
 
-1. **Statistical mechanics** provides the probability distributions (ensembles) that connect microscopic states to macroscopic observables — the Boltzmann distribution, the NPT distribution, the grand canonical distribution. The choice of ensemble is a modeling decision about what to simulate explicitly and what to impose as a boundary condition.
-2. **Simulation algorithms** are the tools that sample from these distributions — thermostats and barostats modify the equations of motion; Monte Carlo bypasses dynamics entirely and samples directly.
+| Quantity | In the laboratory | In terms of atoms |
+|---|---|---|
+| Energy $$E$$ | heat and work put in | $$\langle H\rangle$$ |
+| Pressure $$P$$ | push on a wall per area | average of kicks; $$k_BT\,\partial\ln\Omega/\partial V$$ |
+| Temperature $$T$$ | equal after contact | $$1/k_BT = \partial\ln\Omega/\partial E$$ |
+| Entropy $$S$$ | rises by heat added divided by $$T$$ | $$-k_B\langle\ln p\rangle$$ |
+| Free energy $$F$$ | most work at fixed $$T$$ | $$-k_BT\ln Z$$ |
+| Heat capacity $$C_V$$ | heat needed per degree | $$\mathrm{Var}(H)/k_BT^2$$ |
 
-A third layer — thermodynamics — tells you *what* happens at equilibrium (which phase is stable, whether a reaction is spontaneous) without reference to microscopic details. We did not cover it here, but the quantities it works with (free energy, entropy, chemical potential) are the same ones that appeared throughout this post.
+## Sampling an Ensemble
 
-### Connections to Generative Modeling
+An ensemble is a distribution, and a simulation has to sample it. The macroscopic average is then estimated by an average over the samples, usually along one long trajectory. This works only if the trajectory visits microstates with the right frequencies.
 
-The connection to generative modeling starts with the distribution. The canonical ensemble $$p(\mathbf{x}) \propto e^{-\beta U(\mathbf{x})}$$ is an energy-based model: $$U$$ is the energy function, $$\beta$$ controls sharpness, and the partition function $$Z$$ is the same normalization problem that appears in EBMs. Langevin dynamics and Metropolis-Hastings are samplers for this unnormalized density.
+Newton's equations conserve energy, so plain molecular dynamics can only sample NVE. To reach NVT, we have to imitate the surroundings. An algorithm that does so is called a **thermostat**. The two best-known ones are different in spirit:
 
-Temperature schedules are annealing schedules. Free-energy estimation is log-normalizer estimation. HMC borrows its proposal mechanism from molecular dynamics. The split is simple: ensembles define the distribution; thermostats, barostats, and Monte Carlo sample it.
+- **Langevin dynamics** adds friction and random kicks, as if invisible solvent atoms were hitting ours:
 
----
+  $$m\,d\mathbf{v} = \mathbf{F}\,dt - \gamma m\mathbf{v}\,dt + \sqrt{2\gamma mk_BT}\,d\mathbf{w}$$
+
+  Friction removes energy and noise returns it. The [Fokker-Planck equation](/blog/2026/fokker-planck-equation/) shows that $$e^{-\beta H}$$ is the stationary distribution.
+- **Nosé-Hoover** (<span id="cite-nose1984"></span>[Nosé, 1984](#ref-nose1984); <span id="cite-hoover1985"></span>[Hoover, 1985](#ref-hoover1985)) uses no noise. It adds one variable that acts as adjustable friction. The friction rises when the atoms are too fast and becomes negative when they are too slow.
+
+The smallest possible test is one particle in a bowl, $$U = \frac{1}{2}x^2$$ with $$m = k_BT = 1$$. The target is a round Gaussian in position and velocity:
+
+{% include animation.liquid path="assets/img/blog/ens_thermostats.webp" still="assets/img/blog/ens_thermostats-still.webp" alt="Three panels of velocity against position over a round shaded target. Left: the particle follows a single circle. Middle: it fills a thin closed band. Right: it fills the whole shaded disk." caption="One particle in a bowl, with velocity against position. Shading shows the Boltzmann distribution. Plain dynamics (NVE) stays on a ring of constant energy. Nosé-Hoover, from this starting point, stays in a thin band. Langevin dynamics covers the distribution." %}
+
+The middle panel deserves attention. A thermometer that reads the average kinetic energy is perfectly satisfied with Nosé-Hoover here: in this run $$\langle v^2\rangle = 1.00$$, exactly as it should be. Yet the particle never visits the center or the outer region, and $$\langle x^2\rangle$$ is $$0.78$$ instead of $$1$$. **A correct macroscopic reading does not prove a correct microscopic distribution.** Larger, more chaotic systems usually do not get stuck like this, and Nosé-Hoover is widely used for them, but the lesson remains. The average is one number, and the ensemble is a whole distribution.
+
+A **barostat** does for volume what a thermostat does for energy: it makes the box size a moving variable, like the lid in our NPT box. **Monte Carlo** drops the dynamics and proposes random changes instead. The Metropolis rule accepts a change in energy $$\Delta U$$ with probability $$\min(1,e^{-\beta\Delta U})$$ (<span id="cite-metropolis1953"></span>[Metropolis et al., 1953](#ref-metropolis1953)). Since a move can be anything, including inserting or deleting an atom, this is the usual way to sample $$\mu$$VT. The post on [gas adsorption](/blog/2026/adsorption-gcmc-classical-dft/) uses it. An appendix lists common methods and what each one samples.
+
+## What a Generative Model Learns
+
+We can now read a dataset description such as "NVT, 300 K" with new eyes. It says that the data points are draws from $$e^{-\beta H}$$ at one particular $$\beta$$, provided that the simulation ran long enough to forget its start and to visit all relevant states.
+
+**The model learns positions.** The energy $$H$$ is a sum of kinetic and potential terms, so the Boltzmann distribution splits into two independent factors. Velocities are Gaussian. Positions follow
+
+$$p(\mathbf{r}) = \frac{1}{Z_r}e^{-\beta U(\mathbf{r})}$$
+
+This is an energy-based model whose energy function is given by nature. A generative model trained on equilibrium configurations approximates this density.
+
+**Its score is a force.** Taking the gradient of the logarithm removes the normalizer:
+
+$$\nabla\ln p(\mathbf{r}) = -\beta\nabla U(\mathbf{r}) = \beta\,\mathbf{F}(\mathbf{r})$$
+
+At zero noise, the score function of an ideal diffusion model is the physical force on the atoms divided by $$k_BT$$. The microscopic force and the statistical score are the same field in different units.
+
+**It has a temperature.** The parameters $$T$$, $$P$$, and $$\mu$$ are part of the target distribution, not metadata. A model trained at 300 K does not describe 400 K. If the energy function is known, its samples can be reweighted by $$e^{-(\beta'-\beta)U}$$, which works while the two distributions overlap.
+
+**What it can predict depends on the kind of quantity:**
+
+| Quantity | What is needed |
+|---|---|
+| Averages (energy, structure) | samples |
+| Responses (heat capacity) | samples with correct fluctuations |
+| Free-energy differences | relative probabilities of states, or densities |
+| Rates, diffusion constants | dynamics; equilibrium samples are not enough |
+
+The second row is stricter than it looks. A model can match the average energy and still be too narrow or too broad. The thermostat example showed the same failure, and comparing the energy distribution with a reference simulation is a simple test for it.
+
+A model that also provides its own density $$q(\mathbf{r})$$ can go further. Weighting each sample by $$e^{-\beta U(\mathbf{r})}/q(\mathbf{r})$$ corrects its errors, and the average weight estimates $$Z_r$$ and therefore the free energy. This is the idea of Boltzmann generators (<span id="cite-noe2019"></span>[Noé et al., 2019](#ref-noe2019)). It closes the loop of this post: a model of microstates returns a macroscopic number.
+
+## Conclusion
+
+Macroscopic quantities come from atoms in two ways. Some are averages, like the kicks that make up pressure. Others are counts, like entropy, and temperature is the slope of a count. Because the surroundings of a system lose options when the system takes energy, microstates are weighted by $$e^{-\beta H}$$, and different walls give different ensembles. The normalizer of this distribution holds the dictionary: its logarithm is the free energy, its first derivatives are the averages, and its second derivatives tell us how the system responds. When we sample an ensemble, with a thermostat or with a neural network, matching the average is only the first test. The distribution is what counts.
+
+## Appendix: What Common Methods Sample
+
+| Method | Controls | Samples |
+|---|---|---|
+| Plain dynamics | nothing | NVE |
+| Velocity rescaling to a fixed $$T$$ | kinetic energy | not NVT: kinetic energy cannot fluctuate |
+| Stochastic velocity rescaling | kinetic energy | NVT |
+| Nosé-Hoover | kinetic energy | NVT, if the motion is chaotic enough |
+| Langevin | each velocity | NVT |
+| Berendsen barostat | volume | not NPT: volume fluctuations too small |
+| Parrinello-Rahman | box shape and size | NPT, with a suitable thermostat |
+| Monte Carlo | any move | the chosen ensemble |
+
+All entries assume that the time step is small enough and the run long enough. Stochastic velocity rescaling is due to <span id="cite-bussi2007"></span>[Bussi et al. (2007)](#ref-bussi2007) and the flexible box to <span id="cite-parrinello1981"></span>[Parrinello and Rahman (1981)](#ref-parrinello1981). The GROMACS manual discusses the limits of the Berendsen method (<span id="cite-gromacs2026"></span>[GROMACS, 2026](#ref-gromacs2026)).
+
+Thermostats also change the motion itself. Friction slows diffusion, for example. When rates or transport matter, a common practice is to equilibrate with a thermostat and then measure in NVE, or to use very weak coupling.
 
 ## References
-
-- <span id="ref-gromacs2026"></span>GROMACS. (2026). Molecular dynamics: pressure coupling. [Reference manual](https://manual.gromacs.org/current/reference-manual/algorithms/molecular-dynamics.html#pressure-coupling). <a href="#cite-gromacs2026" class="reversefootnote" role="doc-backlink">↩</a>
 
 - <span id="ref-frenkel2001"></span>Frenkel, D. & Smit, B. (2001). *Understanding Molecular Simulation: From Algorithms to Applications*. Academic Press. <a href="#cite-frenkel2001" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-tuckerman2010"></span>Tuckerman, M. E. (2010). *Statistical Mechanics: Theory and Molecular Simulation*. Oxford University Press. <a href="#cite-tuckerman2010" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-nose1984"></span>Nosé, S. (1984). A unified formulation of the constant temperature molecular dynamics methods. [J. Chem. Phys. 81, 511](https://doi.org/10.1063/1.447334). <a href="#cite-nose1984" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-hoover1985"></span>Hoover, W. G. (1985). Canonical dynamics: Equilibrium phase-space distributions. [Phys. Rev. A 31, 1695](https://doi.org/10.1103/PhysRevA.31.1695). <a href="#cite-hoover1985" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-metropolis1953"></span>Metropolis, N., Rosenbluth, A. W., Rosenbluth, M. N., Teller, A. H. & Teller, E. (1953). Equation of state calculations by fast computing machines. [J. Chem. Phys. 21, 1087](https://doi.org/10.1063/1.1699114). <a href="#cite-metropolis1953" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-noe2019"></span>Noé, F., Olsson, S., Köhler, J. & Wu, H. (2019). Boltzmann generators: Sampling equilibrium states of many-body systems with deep learning. [Science 365, eaaw1147](https://doi.org/10.1126/science.aaw1147). <a href="#cite-noe2019" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-bussi2007"></span>Bussi, G., Donadio, D. & Parrinello, M. (2007). Canonical sampling through velocity rescaling. [J. Chem. Phys. 126, 014101](https://doi.org/10.1063/1.2408420). <a href="#cite-bussi2007" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-parrinello1981"></span>Parrinello, M. & Rahman, A. (1981). Polymorphic transitions in single crystals: A new molecular dynamics method. [J. Appl. Phys. 52, 7182](https://doi.org/10.1063/1.328693). <a href="#cite-parrinello1981" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-gromacs2026"></span>GROMACS. (2026). Molecular dynamics: pressure coupling. [Reference manual](https://manual.gromacs.org/current/reference-manual/algorithms/molecular-dynamics.html#pressure-coupling). <a href="#cite-gromacs2026" class="reversefootnote" role="doc-backlink">↩</a>
 
----
+[^count]: Positions and velocities are continuous, so "number" means phase-space volume in a thin energy shell, measured in units of $$h^{3N}$$ and divided by $$N!$$ for identical atoms. These constants shift $$\ln\Omega$$ and do not affect slopes in $$E$$ or $$V$$. They do matter when $$N$$ changes, so the weight for $$\mu$$VT must be read with the measure $$d\mathbf{r}\,d\mathbf{p}/(N!\,h^{3N})$$, where $$\mathbf{p}=m\mathbf{v}$$.
 
-[^equipartition]: Strictly, each quadratic degree of freedom contributes $$\frac{1}{2}k_{B}T$$. For $$N$$ atoms in 3D, there are $$3N$$ translational degrees of freedom, giving $$\langle \text{kinetic energy} \rangle = \frac{3}{2}Nk_{B}T$$. Constraints (e.g., rigid bonds) reduce the count.
-
-[^virial]: The virial equation follows from the virial theorem of classical mechanics. The sum $$\sum_i \mathbf{r}_i \cdot \mathbf{F}_i$$ is the virial — it measures how much the interatomic forces contribute to pressure beyond the ideal gas term.
-
-[^fluctuations]: In the canonical ensemble, the relative energy fluctuation is $$\sigma_E / \langle E \rangle \sim 1/\sqrt{N}$$. For $$N \sim 10^{23}$$ (a mole of atoms), fluctuations are negligible and NVE and NVT give identical results. For small systems — which is most of what we simulate — NVE and NVT can differ.
-
-[^nosehoover]: Nosé (1984) introduced the extended Lagrangian; Hoover (1985) reformulated it as coupled first-order equations. The combined "Nosé-Hoover thermostat" is standard in all major MD codes (GROMACS, LAMMPS, OpenMM).
-
-[^parrinellorahman]: Parrinello and Rahman (1981) originally introduced the method for studying structural phase transitions in crystals, where both box shape and box size change.
-
-[^gcmc]: Grand canonical Monte Carlo is particularly important for studying gas storage in porous materials (zeolites, metal-organic frameworks) and ion channel selectivity in biology.
-
-[^detailedbalance]: Detailed balance means that the probability of being in state $$A$$ and transitioning to $$B$$ equals the probability of being in $$B$$ and transitioning to $$A$$: $$p(A)\,T(A \to B) = p(B)\,T(B \to A)$$. The Metropolis criterion is designed to satisfy this for $$p \propto e^{-\beta U}$$.
-
-[^gcmcapps]: GCMC handles changes in particle number directly through acceptance ratios. Hybrid and other open-system methods also exist; the practical choice depends on insertion efficiency and the observables needed.
+[^clausius]: Since $$\int dp\,d\mathbf{x}=0$$, differentiating $$S=-k_B\int p\ln p\,d\mathbf{x}$$ gives $$dS=-k_B\int \ln p\,dp\,d\mathbf{x}$$. Inserting $$\ln p=-\beta H-\ln Z$$ gives $$dS = k_B\beta\int H\,dp\,d\mathbf{x}$$, which is the heat divided by $$T$$.
