@@ -29,3 +29,7 @@
 - slug: materials-science
   title: Materials Science
   description: Crystals, catalysts, adsorption, materials discovery, and generative models for atomic structures.
+
+- slug: automated-discovery
+  title: Automated Discovery
+  description: Using AI to propose, judge, and improve new designs, from games to research.
