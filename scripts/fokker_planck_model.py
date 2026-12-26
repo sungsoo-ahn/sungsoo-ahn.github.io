@@ -66,3 +66,29 @@ def simulate_ode(x0, times):
         k2 = ode_velocity(x + dt * k1, t + dt)
         xs.append(x + 0.5 * dt * (k1 + k2))
     return np.array(xs)
+
+
+# The same SDE in the plane, started from three equally weighted Gaussians.
+CENTERS_2D = 2.0 * np.array([[np.cos(a), np.sin(a)] for a in np.pi * np.array([1 / 2, 7 / 6, 11 / 6])])
+
+
+def density_and_gradient_2d(x, y, t):
+    decay, var = moments(t)
+    p = gx = gy = 0.0
+    for cx, cy in CENTERS_2D * decay:
+        q = np.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * var)) / (3 * 2 * np.pi * var)
+        p, gx, gy = p + q, gx - (x - cx) / var * q, gy - (y - cy) / var * q
+    return p, gx, gy
+
+
+def rate_2d(x, y, t):
+    """Exact dp/dt: differentiate each Gaussian through its mean and variance."""
+    decay, var = moments(t)
+    dvar = 2.0 - 2.0 * var
+    rate = 0.0
+    for cx, cy in CENTERS_2D * decay:
+        rx, ry = x - cx, y - cy
+        r2 = rx**2 + ry**2
+        q = np.exp(-r2 / (2 * var)) / (3 * 2 * np.pi * var)
+        rate = rate + q * (-dvar / var + r2 * dvar / (2 * var**2) - (rx * cx + ry * cy) / var)
+    return rate

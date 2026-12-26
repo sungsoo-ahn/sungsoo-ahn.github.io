@@ -20,7 +20,7 @@ import tempfile
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 
 import blog_figure_style as bfs
 import fokker_planck_model as model
@@ -96,56 +96,61 @@ def scene():
 
 
 def flux():
-    t = 0.3
-    x = np.linspace(-3, 3, 600)
-    p = model.density(x, t)
-    drift_flux = lambda z: model.drift(z, t) * model.density(z, t)
-    diff_flux = lambda z: -0.5 * model.G**2 * model.score(z, t) * model.density(z, t)
-    total = lambda z: drift_flux(z) + diff_flux(z)
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), layout="constrained")
+    """Drift flux + diffusion flux = total flux, for the planar example."""
+    t, lim, y0 = 0.2, 2.75, 0.4
+    fine = np.linspace(-lim, lim, 401)
+    X, Y = np.meshgrid(fine, fine + y0)
+    p, gx, gy = model.density_and_gradient_2d(X, Y, t)
+    rate = model.rate_2d(X, Y, t)
 
-    ax = axes[0]
-    a, b = -0.85, -0.25
-    ax.fill_between(x, p, color=bfs.PURPLE_LIGHT, lw=0)
-    s = (x >= a) & (x <= b)
-    ax.fill_between(x[s], p[s], color=bfs.PURPLE, alpha=0.28, lw=0)
-    ax.plot(x, p, color=bfs.PURPLE)
-    for z in (a, b):
-        ax.plot([z, z], [0, 0.40], color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
-    k = 1.9
-    ya = 0.445
-    arrow(ax, (a - k * total(a), ya), (a, ya), bfs.TEXT, 2.4)
-    arrow(ax, (b, ya), (b + k * total(b), ya), bfs.TEXT, 2.4)
-    ax.text(a - k * total(a) / 2, ya + 0.022, r"$J(x)$", ha="center", va="bottom")
-    ax.text(b + 0.05, ya + 0.022, r"$J(x{+}\Delta x)$", ha="left", va="bottom")
-    ax.set_xticks([a, b], [r"$x$", r"$x{+}\Delta x$"])
-    ax.tick_params(axis="x", length=0)
-    ax.get_xticklabels()[0].set_ha("right"); ax.get_xticklabels()[1].set_ha("left")
-    ax.set_title("(a) Inflow minus outflow", loc="left")
+    def fluxes(x, y):
+        q, qx, qy = model.density_and_gradient_2d(x, y, t)
+        k = 0.5 * model.G**2
+        drift, diffusion = np.array([-x * q, -y * q]), np.array([-k * qx, -k * qy])
+        return drift, diffusion, drift + diffusion
 
-    ax = axes[1]
-    ax.fill_between(x, p, color=bfs.PURPLE_LIGHT, lw=0)
-    ax.plot(x, p, color=bfs.PURPLE)
-    grid = np.array([-2.4, -1.7, -0.9, -0.35, 0.35, 0.9, 1.7, 2.4])
-    for row, fn, color, label in ((-0.10, drift_flux, bfs.AMBER, r"drift flux $f\,p_t$"),
-                                  (-0.27, diff_flux, bfs.TEAL,
-                                   r"diffusion flux $-\frac{g^2}{2}\,\partial_x p_t$")):
-        for z in grid:
-            d = 1.35 * fn(z)
-            if abs(d) > 0.03:
-                ax.annotate("", xy=(z + d / 2, row), xytext=(z - d / 2, row),
-                            arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.22",
-                                            color=color, lw=1.9, shrinkA=0, shrinkB=0))
-        ax.text(0, row - 0.036, label, color=color, ha="center", va="top")
-    ax.axhline(0, color=bfs.SPINE, lw=0.8)
-    ax.set_xticks([]); ax.spines["bottom"].set_visible(False)
-    ax.set_title("(b) What the flux is made of", loc="left")
-    axes[0].set_ylim(0, 0.56); axes[1].set_ylim(-0.38, 0.56)
-    for ax in axes:
-        ax.set_xlim(-3, 3)
-        ax.spines["left"].set_visible(False); ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False); ax.set_yticks([])
-        ax.margins(0)
+    # The plotted total flux must satisfy dp/dt = -div J.
+    J = fluxes(X, Y)[2]
+    d = fine[1] - fine[0]
+    div = np.gradient(J[0], d, axis=1) + np.gradient(J[1], d, axis=0)
+    print(f"max |dp/dt + div J| = {np.abs(rate + div)[2:-2, 2:-2].max():.1e}; max |dp/dt| = {np.abs(rate).max():.3f}")
+
+    fig = plt.figure(figsize=(WIDTH, 2.42))
+    size, gap = 0.290, 0.062                         # fractions of the width
+    height = size * WIDTH / 2.42
+    purple = LinearSegmentedColormap.from_list("p", ["#FFFFFF", "#DDD0FC", "#A98BF3"])
+    change = LinearSegmentedColormap.from_list("c", ["#D9738A", "#FFFFFF", "#7F8CE6"])
+    grid = np.linspace(-2.4, 2.4, 11)
+    gxs, gys = np.meshgrid(grid, grid + y0)
+    panels = zip(fluxes(gxs, gys), (bfs.AMBER, bfs.TEAL, bfs.TEXT),
+                 ("Drift flux", "Diffusion flux", "Total flux"),
+                 (r"$\mathbf{f}\,p_t$", r"$-\frac{g^2}{2}\nabla p_t$", r"$\mathbf{J}_t$"))
+    for i, (F, color, title, formula) in enumerate(panels):
+        ax = fig.add_axes([0.003 + i * (size + gap), 0.155, size, height])
+        if i < 2:
+            ax.imshow(p, extent=(-lim, lim, y0 - lim, y0 + lim), origin="lower", cmap=purple, interpolation="bilinear")
+        else:
+            # Each sign has its own scale: the gain is spread out and would look faint.
+            ax.imshow(rate, extent=(-lim, lim, y0 - lim, y0 + lim), origin="lower", cmap=change,
+                      norm=TwoSlopeNorm(0, rate.min(), rate.max()), interpolation="bilinear")
+        ax.contour(X, Y, p, levels=p.max() * np.array([0.2, 0.5, 0.8]), colors=bfs.PURPLE_STRONG,
+                   linewidths=0.6, alpha=0.45)
+        keep = np.hypot(*F) > 0.022
+        ax.quiver(gxs[keep], gys[keep], F[0][keep], F[1][keep], color=color, pivot="mid",
+                  angles="xy", scale_units="xy", scale=0.27, width=0.0105,
+                  headwidth=3.8, headlength=4.0, headaxislength=3.6, minlength=0.4, zorder=4)
+        ax.set(xlim=(-lim, lim), ylim=(y0 - lim, y0 + lim), xticks=[], yticks=[])
+        for sp in ax.spines.values():
+            sp.set(visible=True, color=bfs.SPINE, linewidth=0.8)
+        ax.set_title(title, color=color, pad=6)
+        mid = i * (size + gap) + size / 2
+        if i < 2:
+            fig.text(mid, 0.075, formula, ha="center", va="center", color=color, fontsize=13)
+            fig.text(mid + (size + gap) / 2, 0.155 + height / 2, "$+$" if i == 0 else "$=$",
+                     ha="center", va="center", fontsize=17, color=bfs.TEXT)
+        else:
+            fig.text(mid + 0.045, 0.075, "density falls", ha="right", va="center", color=bfs.RED, fontsize=10.5)
+            fig.text(mid + 0.065, 0.075, "rises", ha="left", va="center", color=bfs.BLUE, fontsize=10.5)
     save(fig, "fp_probability_flux")
 
 
