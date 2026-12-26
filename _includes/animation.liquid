@@ -1,0 +1,12 @@
+{%- comment -%}
+  Animated WebP with a still fallback for readers who prefer reduced motion.
+  `path` is the animation and `still` is the image shown instead of it.
+  Usage: {% raw %}{% include animation.liquid path="assets/img/blog/x.webp" still="assets/img/blog/x-still.webp" alt="..." caption="..." %}{% endraw %}
+{%- endcomment -%}
+<figure>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="{{ include.still | relative_url }}" type="image/webp">
+    <img src="{{ include.path | relative_url }}" class="img-fluid rounded" width="100%" height="auto" alt="{{ include.alt | escape }}" loading="eager" data-zoomable>
+  </picture>
+  {% if include.caption %}<figcaption class="caption">{{ include.caption }}</figcaption>{% endif %}
+</figure>

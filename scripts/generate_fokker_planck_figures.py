@@ -2,6 +2,11 @@
 
     uv run python scripts/generate_fokker_planck_figures.py            # vector figures
     uv run python scripts/generate_fokker_planck_figures.py --render   # also re-render the 3D scene
+    uv run python scripts/generate_fokker_planck_figures.py --movies DIR   # compose the 3D animations
+
+DIR holds the frames written by
+    blender -b --factory-startup -P scripts/render_fokker_planck_scene.py -- DIR --movie
+    blender -b --factory-startup -P scripts/render_density_surface.py -- DIR
 
 Needs a LaTeX installation (usetex) and, for --render, Blender on PATH. Text is
 typeset by LaTeX and exported as outlines, so the math does not depend on the
@@ -17,6 +22,8 @@ import subprocess
 import sys
 import tempfile
 
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
@@ -60,20 +67,47 @@ def bare(ax):
     ax.set_yticks([])
 
 
-def scene():
-    """LaTeX labels over the Blender render."""
+def animate(name, frames, durations, still):
+    """Write frames (PIL images) as a looping animated WebP plus a still (index or image)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        cmd = ["img2webp", "-loop", "0"]
+        for i, (im, d) in enumerate(zip(frames, durations)):
+            path = Path(tmp) / f"{i:04d}.png"
+            im.convert("RGB").save(path)
+            cmd += ["-lossy", "-q", "72", "-m", "4", "-d", str(d), str(path)]
+        subprocess.run([*cmd, "-o", str(OUT / f"{name}.webp")], check=True, capture_output=True)
+    still = frames[still] if isinstance(still, int) else still
+    still.convert("RGB").save(OUT / f"{name}-still.webp", quality=88)
+    print(f"{name}: {len(frames)} frames, {(OUT / f'{name}.webp').stat().st_size / 1e6:.2f} MB")
+
+
+def canvas(fig):
+    fig.canvas.draw()
+    return Image.fromarray(np.asarray(fig.canvas.buffer_rgba()).copy())
+
+
+def feathered(path, margin=0.045):
+    """Read a render and fade its borders so the soft shadow does not end in a line."""
+    image = np.asarray(Image.open(path).convert("RGBA")) / 255.0
+    h, w = image.shape[:2]
+    ramp = [np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / (margin * w), 0, 1) for n in (h, w)]
+    image[..., 3] *= np.outer(*ramp)
+    return image
+
+
+def scene(path=SCENE, now=None):
+    """LaTeX labels over a Blender render; `now` is the time of a movie frame."""
     info = json.loads(ANCHORS.read_text())
     w, h = info["res"]
-    fig = plt.figure(figsize=(7, 7 * h / w))
+    fig = plt.figure(figsize=(7, 7 * h / w), dpi=1440 / 7, facecolor="white")
     ax = fig.add_axes([0, 0, 1, 1])
-    # Feather the edges so the soft shadow does not end in a visible line.
-    image = np.asarray(Image.open(SCENE).convert("RGBA")) / 255.0
-    ramp = [np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / (0.045 * w), 0, 1) for n in (h, w)]
-    image[..., 3] *= np.outer(*ramp)
+    image = feathered(path)
     ax.imshow(image, extent=(0, 1, 0, 1), aspect="auto", interpolation="none")
     ax.set(xlim=(0, 1), ylim=(0, 1))
     ax.axis("off")
     for s in info["slices"]:
+        if now is not None and s["t"] > now + 1e-9:
+            continue
         x, y = s["front"]
         last = s is info["slices"][-1]
         ax.text(x + (-0.01 if last else 0.012), y - (0.04 if last else 0.008),
@@ -88,11 +122,37 @@ def scene():
     arrow(ax, p, q, bfs.MUTED, lw=1.1)
     ax.text(*(0.5 * (p + q) + [-0.012, -0.02]), r"$x$", fontsize=16, color=bfs.TEXT,
             ha="right", va="top")
-    ax.annotate(r"sample paths $x(t)$", xy=(0.535, 0.688), xytext=(0.36, 0.88), fontsize=16,
-                color=bfs.TEXT, ha="left", va="center",
-                arrowprops=dict(arrowstyle="-", color=bfs.MUTED, lw=0.9, shrinkA=4, shrinkB=1))
-    fig.savefig(OUT / "fp_paths_and_density.png", dpi=w / 7)
+    if now is None or now > 0.55:
+        ax.annotate(r"sample paths $x(t)$", xy=(0.535, 0.688), xytext=(0.36, 0.88), fontsize=16,
+                    color=bfs.TEXT, ha="left", va="center",
+                    arrowprops=dict(arrowstyle="-", color=bfs.MUTED, lw=0.9, shrinkA=4, shrinkB=1))
+    image = canvas(fig)
     plt.close(fig)
+    return image
+
+
+def paths_movie(folder):
+    files = sorted(Path(folder).glob("movie_*.png"))
+    frames = [scene(f, model.T_END * i / (len(files) - 1)) for i, f in enumerate(files)]
+    animate("fp_paths_movie", frames, [900] + [80] * (len(files) - 2) + [2200], scene())
+
+
+def surface_movie(folder):
+    """Planar density as a surface, colored by its exact rate of change."""
+    files = sorted(Path(folder).glob("surface_*.png"))
+    times = [model.T_END * (int(f.stem[-3:]) / 40) ** 1.7 for f in files]    # as in render_density_surface.py
+    frames = []
+    for f, t in zip(files, times):
+        fig = plt.figure(figsize=(6, 3.4), dpi=200, facecolor="white")
+        ax = fig.add_axes([0, 0, 1, 3.2 / 3.4])
+        ax.imshow(feathered(f, 0.02), extent=(0, 1, 0, 1), aspect="auto", interpolation="none")
+        ax.axis("off")
+        fig.text(0.04, 0.93, rf"$t={t:.2f}$", color=bfs.TEXT, fontsize=14, va="center")
+        fig.text(0.79, 0.93, "density falls", color=bfs.RED, fontsize=13, va="center", ha="right")
+        fig.text(0.96, 0.93, "rises", color=bfs.BLUE, fontsize=13, va="center", ha="right")
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("fp_density_surface", frames, [900] + [90] * (len(files) - 2) + [1800], 8)
 
 
 def flux_slab():
@@ -325,16 +385,29 @@ def sde_vs_ode():
     runs = (model.simulate_sde(x0, times, rng), model.simulate_ode(x0, times))
     tt, xx = np.meshgrid(np.linspace(0, model.T_END, 300), np.linspace(-3, 3, 300))
     cmap = LinearSegmentedColormap.from_list("p", ["#FFFFFF", bfs.PURPLE_LIGHT, "#B79EF6", bfs.PURPLE])
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), layout="constrained", sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), dpi=230, layout="constrained", sharey=True,
+                             facecolor="white")
+    moving = []
     for i, (ax, xs, name) in enumerate(zip(axes, runs, ("(a) SDE", "(b) Probability-flow ODE"))):
         ax.imshow(model.density(xx, tt), extent=(0, model.T_END, -3, 3), origin="lower",
                   aspect="auto", cmap=cmap, vmin=0, vmax=0.68, interpolation="bilinear")
-        ax.plot(times, xs, color=bfs.TEXT, lw=0.9 if i == 0 else 1.2)
+        lines = ax.plot(times, xs, color=bfs.TEXT, lw=0.9 if i == 0 else 1.2)
+        heads = [ax.plot([], [], "o", color=bfs.AMBER if x < 0 else bfs.TEAL, ms=5, mec="white", mew=0.6,
+                         zorder=6, clip_on=False)[0] for x in x0]
+        moving.append((xs, lines, heads))
         bfs.style_axis(ax, r"$t$", r"$x$" if i == 0 else "")
         ax.margins(0)
         ax.set(xlim=(0, model.T_END), ylim=(-3, 3), xticks=[0, 0.5, 1], yticks=[-2, 0, 2])
         ax.set_title(name, loc="left")
-    save(fig, "fp_sde_vs_ode")
+    frames, count = [], 51
+    for k in np.linspace(0, len(times) - 1, count).astype(int):
+        for xs, lines, heads in moving:
+            for j, (line, head) in enumerate(zip(lines, heads)):
+                line.set_data(times[:k + 1], xs[:k + 1, j])
+                head.set_data([times[k]], [xs[k, j]])
+        frames.append(canvas(fig))
+    plt.close(fig)
+    animate("fp_sde_vs_ode", frames, [700] + [70] * (count - 2) + [2200], count - 1)
 
     # The ODE must reproduce the same marginal as the SDE.
     xT = model.simulate_ode(model.sample_initial(50_000, rng), times)[-1]
@@ -353,8 +426,11 @@ def render():
 if __name__ == "__main__":
     if "--render" in sys.argv:
         render()
-    if SCENE.exists():
-        scene()
+    if "--movies" in sys.argv:
+        folder = sys.argv[sys.argv.index("--movies") + 1]
+        paths_movie(folder)
+        surface_movie(folder)
+        sys.exit()
     flux_slab()
     crossing()
     flux()

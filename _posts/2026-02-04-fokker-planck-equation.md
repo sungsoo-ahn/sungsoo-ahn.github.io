@@ -48,7 +48,7 @@ The drift moves the particle by an amount proportional to $$\Delta t$$, while th
 
 Each path is random, but the density $$p_t(\mathbf{x})$$ of $$\mathbf{x}(t)$$ is not. It evolves deterministically:
 
-{% include figure.liquid loading="eager" path="assets/img/blog/fp_paths_and_density.png" alt="Three-dimensional view of rough sample paths on a floor, with density curves standing above them at four times. Two separate peaks at time zero merge into one bell curve." class="img-fluid rounded" zoomable=true caption="Paths and density for the same SDE. Each thread on the floor is one random path, colored by the mode it starts in. The curves are the exact density \(p_t(x)\) at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
+{% include animation.liquid path="assets/img/blog/fp_paths_movie.webp" still="assets/img/blog/fp_paths_movie-still.webp" alt="Three-dimensional view in which a density curve sweeps forward in time while rough sample paths grow on the floor behind it. Two separate peaks at time zero merge into one bell curve." caption="Paths and density for the same SDE. Each thread on the floor is one random path, colored by the mode it starts in. The moving curve is the exact density \(p_t(x)\), which leaves a copy behind at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
 
 > **Fokker-Planck equation.** The density of $$\mathbf{x}(t)$$ satisfies
 >
@@ -125,6 +125,10 @@ This gives a second way to read the diffusion term. Noise moves the density at e
 In the plane, we can see how the two fluxes combine:
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_probability_flux.svg" alt="Three square panels showing a planar density with three clusters. Drift arrows point toward the center, diffusion arrows point outward from each cluster, and their sum moves probability from the clusters into the space between them." class="img-fluid rounded" zoomable=true caption="The two fluxes and their sum in the plane, for \(\mathbf{f} = -\mathbf{x}\) and \(g = \sqrt{2}\), shortly after starting from three Gaussian clusters. Purple shading and contours show the density. Drift carries probability toward the origin, and diffusion carries it down the slope, away from each peak. On the outer side of a cluster they oppose each other; on the inner side they add up. In the last panel, the density falls (red) where the total flux diverges and rises (blue) where it converges. Arrow lengths share one scale. The red and blue scales are set separately so that both are visible." %}
+
+Letting time run shows where this leads. Below is the same planar density drawn as a surface, with the exact rate of change as its color:
+
+{% include animation.liquid path="assets/img/blog/fp_density_surface.webp" still="assets/img/blog/fp_density_surface-still.webp" alt="A surface with three sharp peaks. The peaks are colored rose and sink while the blue region around and between them rises, until the surface becomes a single smooth hill." caption="The planar density from the previous figure over time. Height is \(p_t(\mathbf{x})\), and dark lines join points of equal height. Color shows the exact \(\partial_t p_t\): rose where the density falls, blue where it rises, and lavender where it barely changes. The peaks drain into the space between them. As the density approaches equilibrium, the two fluxes cancel and the color fades." %}
 
 The two fluxes can balance. If $$g$$ is constant and $$\mathbf{f} = -\nabla U$$ for a potential $$U$$, then $$\mathbf{J} = \mathbf{0}$$ for $$p \propto \exp(-2U/g^2)$$, whenever this can be normalized. This is the Boltzmann distribution, discussed further in the post on [ensembles and thermostats](/blog/2026/ensembles-thermostats-barostats/).
 
@@ -235,7 +239,7 @@ The only unknown is the score $$\nabla \log p_t$$. This is the quantity that a s
 
 Equal marginals do not mean equal paths. ODE trajectories are smooth and cannot cross, while SDE paths are rough and cross freely. In our example, no ODE trajectory passes from one side of zero to the other, although many SDE paths do.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/fp_sde_vs_ode.svg" alt="Two panels over the same shaded density. Left: jagged SDE paths that cross each other. Right: smooth probability-flow ODE paths that do not cross." class="img-fluid rounded" zoomable=true caption="Ten trajectories from the same starting points, drawn over the same density \(p_t(x)\) (shading). (a) SDE paths are rough and switch sides. (b) Probability-flow ODE trajectories are smooth and never cross. Both processes have the same density at every time." %}
+{% include animation.liquid path="assets/img/blog/fp_sde_vs_ode.webp" still="assets/img/blog/fp_sde_vs_ode-still.webp" alt="Two panels over the same shaded density, with ten particles moving forward in time. Left: jagged SDE paths that cross each other. Right: smooth probability-flow ODE paths that do not cross." caption="Ten trajectories from the same starting points, drawn over the same density \(p_t(x)\) (shading). Dots are colored by the mode they start in. (a) SDE paths are rough and switch sides. (b) Probability-flow ODE trajectories are smooth and never cross. Both processes have the same density at every time." %}
 
 ### The reverse-time SDE
 

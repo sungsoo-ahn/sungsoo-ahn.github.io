@@ -1,8 +1,10 @@
 """Blender scene: sample paths on the floor, exact density slices above them.
 
-    blender -b --factory-startup -P scripts/render_fokker_planck_scene.py -- OUT_DIR [--preview]
+    blender -b --factory-startup -P scripts/render_fokker_planck_scene.py -- OUT_DIR [--preview | --movie]
 
 Writes scene.png (transparent) and anchors.json (projected label positions).
+With --movie, writes movie_###.png instead: a density curtain sweeps through time and
+the paths grow behind it.
 generate_fokker_planck_figures.py calls this, then typesets the labels in LaTeX.
 """
 
@@ -20,8 +22,10 @@ import fokker_planck_model as model
 
 OUT = Path(sys.argv[sys.argv.index("--") + 1])
 PREVIEW = "--preview" in sys.argv
-RES = (1000, 500) if PREVIEW else (2000, 1000)
-SAMPLES = 12 if PREVIEW else 128
+MOVIE = "--movie" in sys.argv
+FRAMES = 41
+RES = (1000, 500) if PREVIEW else (1440, 720) if MOVIE else (2000, 1000)
+SAMPLES = 12 if PREVIEW else 40 if MOVIE else 128
 SLICES = (0.0, 0.3, 0.8, 1.5)
 X_MAX = 3.1
 TX, HZ = 7.2, 4.4          # scene units per unit time / density
@@ -56,6 +60,7 @@ def tube(points, radius, mat):
     cu.materials.append(mat)
     ob = bpy.data.objects.new("tube", cu)
     bpy.context.collection.objects.link(ob)
+    return ob
 
 
 def curtain(xs, hs, X, mat):
@@ -66,6 +71,14 @@ def curtain(xs, hs, X, mat):
     me.materials.append(mat)
     ob = bpy.data.objects.new("slice", me)
     bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def slice_at(t):
+    h = HZ * model.density(xs, t)
+    return [curtain(xs, h, TX * t, fill),
+            tube(np.c_[np.full_like(xs, TX * t), xs, h + 0.012], 0.024, edge),
+            tube(np.array([(TX * t, -X_MAX, 0.012), (TX * t, X_MAX, 0.012)]), 0.010, edge)]
 
 
 bpy.ops.object.select_all(action="SELECT")
@@ -75,11 +88,7 @@ bpy.ops.object.delete()
 fill = material("fill", "#7A53EC", alpha=0.34, rough=0.6, emit=0.12)
 edge = material("edge", "#5B3A8C", rough=0.35)
 xs = np.linspace(-X_MAX, X_MAX, 360)
-for t in SLICES:
-    h = HZ * model.density(xs, t)
-    curtain(xs, h, TX * t, fill)
-    tube(np.c_[np.full_like(xs, TX * t), xs, h + 0.012], 0.024, edge)
-    tube(np.array([(TX * t, -X_MAX, 0.012), (TX * t, X_MAX, 0.012)]), 0.010, edge)
+slices = {t: slice_at(t) for t in SLICES}
 
 # -- sample paths, colored by the mode they start in
 rng = np.random.default_rng(4)
@@ -87,10 +96,11 @@ times = np.linspace(0, model.T_END, 241)
 x0 = np.r_[-1.7 + 0.3 * rng.standard_normal(12), 1.7 + 0.3 * rng.standard_normal(12)]
 paths = model.simulate_sde(x0, times, rng)
 mats = [material("pathA", "#16877F", emit=0.15), material("pathB", "#D08A1E", emit=0.15)]
+threads = []
 for i, p in enumerate(paths.T):
     p = np.clip(p, -X_MAX, X_MAX)
     z = np.full_like(times, 0.03 + 0.004 * i)
-    tube(np.c_[TX * times, p, z], 0.015, mats[int(i >= 12)])
+    threads.append(tube(np.c_[TX * times, p, z], 0.015, mats[int(i >= 12)]))
 
 # -- floor catches shadows only, so the page background shows through
 bpy.ops.mesh.primitive_plane_add(size=60, location=(4, 0, 0))
@@ -158,4 +168,19 @@ anchors = {
     "path": proj((TX * 0.4, float(np.interp(0.4, times, paths[:, 2])), 0)),
 }
 (OUT / "anchors.json").write_text(json.dumps(anchors, indent=1))
-bpy.ops.render.render(write_still=True)
+if not MOVIE:
+    bpy.ops.render.render(write_still=True)
+else:
+    sc.render.use_persistent_data = True
+    for f in range(FRAMES):
+        t = model.T_END * f / (FRAMES - 1)
+        for s, obs in slices.items():
+            for ob in obs:
+                ob.hide_render = s > t - 1e-6
+        for ob in threads:
+            ob.data.bevel_factor_end = max(t / model.T_END, 1e-4)
+        sweep = slice_at(t)
+        sc.render.filepath = str(OUT / f"movie_{f:03d}.png")
+        bpy.ops.render.render(write_still=True)
+        for ob in sweep:
+            bpy.data.objects.remove(ob)
