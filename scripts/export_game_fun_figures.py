@@ -20,8 +20,6 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "assets/img/blog/game_fun
 FIGURES = {
     "LLMs agree with people": "research_vs_games",
     "Opus 5.6 leads": "model_accuracy",
-    "Accuracy climbs": "fun_gap",
-    "Opus finds the fun": "looks",
     "Accuracy by year": "by_year",
     "Models judge fun": "fun_vs_popularity",
 }
