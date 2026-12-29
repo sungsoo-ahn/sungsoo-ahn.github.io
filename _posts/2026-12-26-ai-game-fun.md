@@ -5,7 +5,7 @@ date: 2026-12-26
 last_updated: 2026-12-29
 description: "I asked LLMs to predict how much players like a game from its page. The best ones pick the better-liked of two Steam games about 77% of the time."
 post_type: research
-editorial_status: ai-generated
+editorial_status: human-reviewed
 authors: ["Sungsoo Ahn"]
 categories: [automated-discovery]
 tags: [llm-evaluation, llm-judges, games, benchmarks]
