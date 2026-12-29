@@ -13,7 +13,6 @@ date: YYYY-MM-DD
 last_updated: YYYY-MM-DD
 description: "[One-sentence description]"
 post_type: tutorial
-editorial_status: ai-generated
 authors: ["Sungsoo Ahn"]
 categories: [category-slug]
 tags: [topic]
@@ -37,8 +36,7 @@ Optional fields:
   the article belongs to an intentional series.
 - `order` is legacy; the blog index sorts by publication date.
 
-Do not add every optional field to a new post. Editorial status records review
-provenance; neither publication date nor a humanizing edit changes it.
+Do not add every optional field to a new post.
 
 Immediately after frontmatter, use the existing author-note shape, with brief
 factual context relevant to that article:

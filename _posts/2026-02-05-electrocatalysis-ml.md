@@ -2,10 +2,9 @@
 layout: post
 title: "Heterogeneous Electrocatalysis"
 date: 2026-02-05
-last_updated: 2026-09-06
+last_updated: 2026-12-29
 description: "Heterogeneous electrocatalysis: the energy storage problem, why oxides matter, the solid-liquid interface, and why real catalyst design is hard."
 post_type: tutorial
-editorial_status: human-reviewed
 authors: ["Sungsoo Ahn"]
 order: 1
 series: ml-for-science

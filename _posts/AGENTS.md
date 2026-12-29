@@ -10,11 +10,7 @@ is authoritative. Figure work uses
 - Keep the filename date and publication `date` aligned. Every post edit,
   including a small correction, updates `last_updated` to today's date.
 - Use `authors` even for one author. Preserve author identities and attribution.
-- Set `editorial_status` explicitly unless the post is in the independently
-  curated Selected collection. New AI-written posts use `ai-generated`.
-  Humanizing prose does not establish human review.
-- Change `ai-generated` to `human-reviewed` only after an explicit human
-  editorial review. Set `selected: true` only when human curation requests it.
+- Set `selected: true` only when human curation requests it.
 - The index sorts by date. Preserve intentional series metadata; do not add
   reading-path or roadmap blocks as an automatic finishing step.
 - Begin with a brief reader-facing author note. Include context or source
@@ -35,9 +31,8 @@ remain readable, so this is not access control. Do not use `published: false`,
 which would also remove the preview page from normal builds.
 
 When ready to publish, remove the `incomplete` tag and those three visibility
-overrides, update `last_updated`, and validate. Readiness does not change
-`editorial_status` or imply human review. Avoid `--drafts` for public builds:
-the feed plugin deliberately includes drafts in that mode.
+overrides, update `last_updated`, and validate. Avoid `--drafts` for public
+builds: the feed plugin deliberately includes drafts in that mode.
 
 ## House references
 

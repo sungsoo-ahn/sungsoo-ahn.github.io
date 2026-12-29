@@ -5,7 +5,6 @@ date: 2026-08-30
 last_updated: 2026-12-29
 description: "A discrete-to-continuous derivation of path likelihoods, Girsanov control cost, Doob transforms, and Schrödinger bridges."
 post_type: tutorial
-editorial_status: ai-generated
 authors: ["Sungsoo Ahn"]
 categories: [generative-modeling]
 tags: [incomplete, path-measures, stochastic-processes, girsanov, schrodinger-bridges]

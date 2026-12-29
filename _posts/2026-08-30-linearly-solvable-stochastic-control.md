@@ -5,7 +5,6 @@ date: 2026-08-30
 last_updated: 2026-12-29
 description: "A formal-first derivation of Bellman equations, HJB, Hopf–Cole linearization, desirability, and path-integral control."
 post_type: tutorial
-editorial_status: ai-generated
 authors: ["Sungsoo Ahn"]
 categories: [generative-modeling]
 tags: [incomplete, stochastic-control, hjb, hopf-cole, path-integral-control]

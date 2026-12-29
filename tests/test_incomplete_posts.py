@@ -22,7 +22,6 @@ date: {date}
 last_updated: 2026-09-06
 description: A short test article.
 post_type: tutorial
-editorial_status: ai-generated
 authors: [Sungsoo Ahn]
 categories: [generative-modeling]
 toc: false
@@ -81,8 +80,6 @@ class IncompleteRenderingTests(unittest.TestCase):
         for slug, date in (("public-older", "2026-02-01"), ("public-newer", "2026-03-01"), ("unfinished-example", "2026-08-30")):
             metadata = POST_META.format(title=slug, date=date)
             visibility = DRAFT_META if slug == "unfinished-example" else "tags: [stochastic-control]\nselected: true\n"
-            if slug != "unfinished-example":
-                metadata = metadata.replace("editorial_status: ai-generated\n", "")
             if slug == "public-older":
                 metadata = metadata.replace("related_posts: false", "related_posts: true")
             (cls.source / f"_posts/{date}-{slug}.md").write_text(

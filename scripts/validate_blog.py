@@ -50,8 +50,6 @@ REQUIRED_FRONTMATTER = {
     "related_posts",
 }
 
-EDITORIAL_STATUSES = {"human-reviewed", "ai-generated"}
-
 FIGURE_RE = re.compile(r'{%\s*include\s+figure\.liquid\b(?P<attrs>.*?)%}')
 ATTR_RE = re.compile(r'(?P<key>[\w-]+)="(?P<value>[^"]*)"')
 BLOG_ASSET_RE = re.compile(r"/?(assets/img/blog/[^\s\"')>]+\.(?:png|jpe?g|gif|webp|svg))", re.IGNORECASE)
@@ -185,20 +183,12 @@ def validate_post(path: Path) -> list[Finding]:
     if "series_order" in frontmatter and "series" not in frontmatter:
         findings.append(Finding(path, "series_order requires series"))
 
-    selected = frontmatter.get("selected") == "true"
     if "incomplete" in parse_inline_list(frontmatter.get("tags", "")):
         for key, expected in {"draft": "true", "sitemap": "false", "noindex": "true"}.items():
             if frontmatter.get(key) != expected:
                 findings.append(Finding(path, f"incomplete posts require {key}: {expected}"))
         if frontmatter.get("published") == "false":
             findings.append(Finding(path, "incomplete posts must remain readable; omit published: false"))
-    editorial_status = frontmatter.get("editorial_status")
-    if editorial_status and editorial_status not in EDITORIAL_STATUSES:
-        findings.append(Finding(path, f"unknown editorial_status: {editorial_status}"))
-    if selected and editorial_status:
-        findings.append(Finding(path, "selected posts must not also define editorial_status"))
-    if not selected and not editorial_status:
-        findings.append(Finding(path, "post must be selected or define editorial_status"))
 
     categories = parse_inline_list(frontmatter.get("categories", ""))
     if len(categories) != 1:

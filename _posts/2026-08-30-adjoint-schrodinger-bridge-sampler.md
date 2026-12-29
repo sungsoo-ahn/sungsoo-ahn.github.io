@@ -5,7 +5,6 @@ date: 2026-08-30
 last_updated: 2026-12-29
 description: "How ASBS combines Schrödinger bridges, stochastic control, adjoint matching, and a learned endpoint corrector for energy-based sampling."
 post_type: technical-note
-editorial_status: ai-generated
 authors: ["Sungsoo Ahn"]
 categories: [generative-modeling]
 tags: [incomplete, energy-based-models, schrodinger-bridges, stochastic-control, diffusion-samplers]

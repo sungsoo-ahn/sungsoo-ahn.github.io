@@ -5,7 +5,6 @@ date: 2026-05-21
 last_updated: 2026-12-29
 description: "How much gas fits in a pore? Isotherms, grand canonical Monte Carlo, classical DFT, and what a machine learning model should predict."
 post_type: tutorial
-editorial_status: human-reviewed
 authors: ["Sungsoo Ahn"]
 order: 1
 series: ml-for-science
