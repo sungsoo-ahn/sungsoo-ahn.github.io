@@ -2,7 +2,7 @@
 layout: post
 title: "Path Measures for Comparing, Reweighting, and Constraining Stochastic Processes"
 date: 2026-08-30
-last_updated: 2026-09-06
+last_updated: 2026-12-29
 description: "A discrete-to-continuous derivation of path likelihoods, Girsanov control cost, Doob transforms, and Schrödinger bridges."
 post_type: tutorial
 editorial_status: ai-generated
@@ -858,15 +858,6 @@ The second projection usually changes the terminal marginal again. Alternation c
 Diffusion Schrödinger bridge methods approximate these projections with learned scores or drifts (<span id="cite-debortoli2021"></span>[De Bortoli et al., 2021](#ref-debortoli2021); <span id="cite-vargas2021"></span>[Vargas et al., 2021](#ref-vargas2021)).
 
 For molecular rare events, the reference diffusion supplies plausible local motion. The endpoint laws select the reactant and product ensembles.
-
-## A compact map
-
-| Question | Discrete object | Continuous object |
-|---|---|---|
-| How do two dynamics differ? | Product of transition ratios | Path density and Girsanov formula |
-| What is the cost of changing dynamics? | Sum of conditional transition KL terms | Expected control energy |
-| How does a terminal preference change dynamics? | Backward recursion and transformed kernel | Doob drift correction |
-| How are both endpoint laws enforced? | Matrix scaling | Schrödinger potentials and IPF |
 
 ## Conclusion
 

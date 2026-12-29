@@ -2,7 +2,7 @@
 layout: post
 title: "Escaping Energy Valleys: Enhanced Sampling for ML Researchers"
 date: 2026-05-21
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 description: "How to sample rare molecular events: push with a bias, correct for it, choose the coordinate, and where machine learning enters."
 post_type: tutorial
 editorial_status: human-reviewed
@@ -141,6 +141,8 @@ The plain run in the movie never reaches the state with $$\phi>0$$, not even in 
 
 Metadynamics crosses within the first 0.4 nanoseconds and then goes back and forth hundreds of times. Six independent runs agree that the state with $$\phi>0$$ is $$3.6\,k_BT$$ less stable, with a spread of about 0.1. That corresponds to about 3% of the probability.
 
+The trips themselves are not real, however. The hills speed them up, so the movie does not show how often or how fast the molecule switches on its own. What we can trust is the comparison of the two states after the correction.
+
 ## When the Collective Variable Is Wrong
 
 So far we pushed along $$x$$, the direction that leads from A to B. Suppose that we did not know this and chose the other coordinate, $$y$$. This is not a silly choice. The two valleys have different average values of $$y$$, so $$y$$ does carry information about A and B.
@@ -213,26 +215,7 @@ $$w(\mathbf{x}) = \frac{e^{-\beta U(\mathbf{x})}}{p_\theta(\mathbf{x})}$$
 
 This is the reweighting box again, with a neural network as the proposal instead of a biased simulation. It also inherits the same blind spot. If the model never generates state B, then the weights cannot reveal it.
 
-| Route | What is learned | What corrects it | What can go wrong |
-|:--|:--|:--|:--|
-| Learn the coordinate | the CV $$\xi(\mathbf{x})$$ | the classical reweighting | the CV misses a slow direction |
-| Learn the push | a force on all atoms | ratios of path probabilities | the paths cover only one route |
-| Generate directly | the density $$p_\theta(\mathbf{x})$$ | importance weights | the model misses a state |
-
-## Reading a Paper on Enhanced Sampling
-
-A movie of a protein folding under a bias is not evidence that the protein folds that way. The biased trajectory is a tool. The result is what remains after the correction. When I read a paper in this area, these are the questions I ask:
-
-| Question | What to look for |
-|:--|:--|
-| What is the target? | A free energy difference, a profile, a set of transition paths, or a rate. They need different corrections. |
-| What was actually sampled? | The biased distribution, and whether it covers all the states in the claim. |
-| How is the push corrected? | Weights, work, or path ratios. Without a correction, the result depends on the bias. |
-| Is the CV good enough? | Repeated crossings in both directions, a committor test, or agreement between different CVs. |
-| Are the errors real? | Several independent runs from different starting states, not one long run. |
-| What did it cost? | Simulated time, including the time used to train the CV or the force. |
-
-Note that rates need extra care. The bias changes how fast things happen, so the time axis of a biased simulation has no direct physical meaning.
+The other two routes have blind spots of the same kind. A learned coordinate can miss a slow direction, and a learned force can keep producing one route while the molecule also uses another. A model can give us a better push, but the correction still sees only what was sampled.
 
 ## Summary
 
@@ -240,7 +223,7 @@ Note that rates need extra care. The bias changes how fast things happen, so the
 - Enhanced sampling is importance sampling for molecules: push with a bias $$V$$, then weight by $$e^{\beta V}$$.
 - Umbrella sampling splits the profile into windows and joins the pieces. Metadynamics fills the valleys, and the filling is the answer upside down.
 - A bad CV can give a clean profile while a whole state is missing. The committor is the ideal that a CV should imitate.
-- Machine learning can supply the coordinate, the push, or the samples. In all three cases, ask what corrects the model and what it could have missed.
+- Machine learning can supply the coordinate, the push, or the samples. The correction is the same idea as before, and it still cannot reveal a state that was never visited.
 
 ## Appendix
 

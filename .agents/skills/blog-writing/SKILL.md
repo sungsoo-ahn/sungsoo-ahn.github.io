@@ -21,6 +21,16 @@ of need, show consequential derivation steps, and distinguish evidence,
 assumptions, approximations, and proof. Depth follows the reader's needs rather
 than a word count, figure quota, or fixed section template.
 
+Tutorials are gentle introductions to a field, not surveys or manuals. Do not add
+sections that tell readers how to read papers, choose a method, or work through a
+checklist. State the insight behind such advice where the argument needs it.
+
+Treat a table as a warning sign. A table that catalogs methods, lists key
+concepts, or compares options usually means that the text has turned into a
+survey; write the one or two contrasts that matter as prose. A table can stay
+when the author asks for it, when it restates something the reader has just
+worked out, or when it holds measured numbers in an appendix.
+
 Use the author's supplied samples before generic style advice. Keep uncertainty
 and judgment where the source supports them. Do not invent opinions, anecdotes,
 examples presented as observations, or facts to make the voice more personal.

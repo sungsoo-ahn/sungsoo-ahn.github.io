@@ -2,7 +2,7 @@
 layout: post
 title: "Understanding the Adjoint Schrödinger Bridge Sampler"
 date: 2026-08-30
-last_updated: 2026-09-06
+last_updated: 2026-12-29
 description: "How ASBS combines Schrödinger bridges, stochastic control, adjoint matching, and a learned endpoint corrector for energy-based sampling."
 post_type: technical-note
 editorial_status: ai-generated
@@ -26,15 +26,6 @@ related_posts: false
 I wrote this post because ASBS compresses several difficult ideas into a short algorithmic description. Schrödinger bridges come from stochastic transport, adjoint variables from optimal control, conditional score regression from diffusion modeling, and iterative proportional fitting from information geometry. The method becomes hard to read when those concepts are introduced only at the point where they enter a loss function.
 
 The endpoint corrector carries a source-dependent normalization. An energy gradient identifies favorable terminal states. It does not describe how the source and reference process allocate probability among those states. I found few intuitive explanations that begin with this normalization problem and derive both matching objectives. This post therefore rebuilds ASBS from discrete endpoint algebra before moving to path measures, SDE controls, and neural regressions.
-
-| Key concept | Role in its field | Role in ASBS and diffusion sampling | Discrete counterpart |
-|---|---|---|---|
-| Energy-based target | Defines a distribution up to an unknown partition function | Supplies terminal energy and its gradient without target samples | Unnormalized weights on a finite state space |
-| Schrödinger bridge | Entropic transport closest to reference dynamics | Defines the desired source-to-target diffusion path law | KL projection of a Markov path law with two endpoint constraints |
-| Schrödinger potentials | Normalize both endpoint constraints | Produce the forward control and the missing terminal correction | Row and column scaling factors of an endpoint matrix |
-| Adjoint Matching | Transports terminal sensitivity backward in control theory | Learns a Markov drift from terminal energy and corrector signals | Backward sensitivity recursion followed by conditional averaging |
-| Corrector Matching | Uses conditional-score regression to recover a marginal field | Learns the source-dependent endpoint potential | Posterior averaging under a transition matrix |
-| Half bridges and IPF | Alternate KL projections onto marginal constraints | Alternate the learned control and corrector updates | Alternating endpoint normalization |
 
 ## The information problem in energy-based diffusion sampling
 

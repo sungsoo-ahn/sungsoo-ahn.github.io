@@ -2,7 +2,7 @@
 layout: post
 title: "Filling a Pore: Gas Adsorption for ML Researchers"
 date: 2026-05-21
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 description: "How much gas fits in a pore? Isotherms, grand canonical Monte Carlo, classical DFT, and what a machine learning model should predict."
 post_type: tutorial
 editorial_status: human-reviewed
@@ -179,15 +179,7 @@ Now take both methods to methane in MOF-5. I wrote a small program for each. The
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_isotherm.svg" class="img-fluid" zoomable=true alt="Left: methane isotherms in MOF-5. Without crowding the uptake rises almost in a straight line; classical DFT bends and reaches 131 molecules at 100 bar; Monte Carlo reaches 116. Right: the fraction of accepted insertions falls from 33 percent in an empty cell to 5 percent at 116 molecules." caption="Methane in MOF-5 at 298 K. Left: the isotherm from the shortcut without crowding, from classical DFT with a simple functional, and from Monte Carlo. Right: the fraction of insertions that Monte Carlo accepts, which falls as the cell fills." %}
 
-| Pressure | No crowding | Classical DFT | Monte Carlo | Insertions accepted |
-|---:|---:|---:|---:|---:|
-| 1 bar | 2.7 | 2.8 | 2.7 | 33% |
-| 10 bar | 26.7 | 32.6 | 26.6 | 28% |
-| 35 bar | 88.6 | 96.5 | 74.6 | 13% |
-| 65 bar | 155 | 120 | 101 | 7% |
-| 100 bar | 224 | 131 | 116 | 5% |
-
-All three agree at 1 bar, where the molecules rarely meet. After that they separate.
+All three agree at 1 bar, where the molecules rarely meet. After that they separate. The shortcut keeps climbing almost in a straight line, because its molecules never get in each other's way.
 
 **Monte Carlo becomes slow.** In an empty cell, one insertion in three is accepted. At 100 bar it is one in twenty, because most random positions are already taken. The answer is still right, but each useful sample costs more. For larger molecules or tighter pores, almost every insertion fails, and special moves are needed. The statistical error here is below 0.2 molecules at every pressure, because methane is small and the pores of MOF-5 are wide.
 
@@ -235,14 +227,7 @@ The alternative is to predict the density $$\rho(\mathbf{r})$$ and integrate it.
 
 There is one difference from the densities that most generative models learn. A probability density integrates to one. This one integrates to $$\langle N\rangle$$, which is the very number we want. The model must therefore learn the total as well as the shape, and it must not normalize the total away.
 
-Which labels should it learn from? The two methods complement each other:
-
-| | Monte Carlo | Classical DFT |
-|---|---|---|
-| What it computes | Samples of molecules | The average density |
-| Error | Noise, which shrinks with more moves | Bias of the functional, which does not |
-| Harder when | Pores are crowded or tight | The functional describes the gas poorly |
-| As a label | Trusted, expensive | Cheaper, slightly wrong |
+Which labels should it learn from? The two methods complement each other. Monte Carlo labels are trusted but expensive, and their noise shrinks if we pay for more moves. Classical DFT labels are cheaper but slightly wrong, and more computing does not fix them.
 
 The maps above suggest how to combine them. If the cheap method gets the pattern right and the total wrong, a model can learn the pattern from many cheap labels, and learn the correction from a few expensive ones. This is what our group did in [MADField](/blog/2026/madfield-adsorption/) ([Kim et al., 2026](https://arxiv.org/abs/2606.21284)): it learns density fields from a large set of classical DFT results and a smaller set of GCMC results, and integrates them to rank materials for methane storage.
 
@@ -255,7 +240,7 @@ Both kinds of label share a limit. They answer the question for the energy funct
 - GCMC inserts, deletes and moves molecules. It is correct for the chosen energies, but insertions fail more often as the pore fills.
 - Classical DFT solves for the average density in a loop. It has no sampling noise, but its functional is approximate, and more computing does not remove that bias.
 - Uptake is the integral of the density. Two materials can share an isotherm and hold the gas in different places.
-- Check whether a number is absolute or excess before comparing it.
+- A simulation counts all the gas in the pore. An experiment usually reports only the excess over the same open space without attraction, so the two numbers differ.
 
 ## Appendix
 
@@ -303,6 +288,16 @@ The inner integral is the chance that the space just before $$x$$ is taken. It s
 - **Functional.** White Bear hard-sphere theory (<span id="cite-roth2002"></span>[Roth et al., 2002](#ref-roth2002); <span id="cite-roth2010"></span>[Roth, 2010](#ref-roth2010)) in an antisymmetrized form that stays stable in tight spots (<span id="cite-rosenfeld1997"></span>[Rosenfeld et al., 1997](#ref-rosenfeld1997)), plus the average Lennard-Jones attraction, on a grid of 96³ points.
 - **Checks.** The helium void fraction is 0.8038, against 0.8035 in an example of the RASPA package (<span id="cite-dubbeldam2016"></span>[Dubbeldam et al., 2016](#ref-dubbeldam2016); <span id="cite-ran2024"></span>[Ran et al., 2024](#ref-ran2024)) with the same parameters. Pure methane at 35 and 100 bar comes out 4% and 10% less dense than the Peng-Robinson equation gives, mostly because the attraction is cut and shifted. These programs are for illustration. For research, use an established package.
 - **Units.** One molecule per cell of MOF-5 equals 2.16 cm³ of gas at standard conditions per cm³ of crystal.
+
+The numbers behind the isotherm figure, in molecules per cell:
+
+| Pressure | No crowding | Classical DFT | Monte Carlo | Insertions accepted |
+|---:|---:|---:|---:|---:|
+| 1 bar | 2.7 | 2.8 | 2.7 | 33% |
+| 10 bar | 26.7 | 32.6 | 26.6 | 28% |
+| 35 bar | 88.6 | 96.5 | 74.6 | 13% |
+| 65 bar | 155 | 120 | 101 | 7% |
+| 100 bar | 224 | 131 | 116 | 5% |
 
 ### PC-SAFT in one paragraph
 

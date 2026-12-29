@@ -2,7 +2,7 @@
 layout: post
 title: "Quantum Chemistry and DFT"
 date: 2026-02-03
-last_updated: 2026-09-06
+last_updated: 2026-12-29
 description: "Quantum chemistry and density functional theory: from the Schrödinger equation to Kohn-Sham DFT and modern deep learning approaches."
 post_type: tutorial
 selected: true
@@ -234,20 +234,9 @@ Despite this structural similarity in the equations, the two methods minimize *d
 ### Jacob's Ladder of Exchange-Correlation Functionals
 
 The exchange-correlation functional $$E_{\text{xc}}[\rho]$$ must be approximated.
-Perdew organized the zoo of approximations into a hierarchy known as Jacob's
-Ladder (<span id="cite-perdew2001"></span>[Perdew & Schmidt, 2001](#ref-perdew2001)), where each rung uses richer information about the density:
+Perdew organized the approximations into Jacob's Ladder (<span id="cite-perdew2001"></span>[Perdew & Schmidt, 2001](#ref-perdew2001)), where each rung sees more about the electrons than the one below.
 
-<div class="table-responsive" markdown="1">
-
-| Rung | Input | Example |
-|------|-------|---------|
-| LDA | Local density value $$\rho(\mathbf{r})$$ | — |
-| GGA | + density gradient $$\nabla\rho$$ | PBE |
-| meta-GGA | + kinetic energy density $$\tau(\mathbf{r}) = \frac{1}{2}\sum_i \lvert\nabla\phi_i(\mathbf{r})\rvert^2$$ | SCAN |
-| Hybrid | + exact exchange computed from KS orbitals (as in HF) | B3LYP |
-| Double hybrid | + unoccupied KS orbitals | B2PLYP |
-
-</div>
+The lowest rung, the local density approximation (LDA), looks only at the value $$\rho(\mathbf{r})$$ at each point. The generalized gradient approximation (GGA) also sees the slope $$\nabla\rho$$, so it knows how the density changes nearby. PBE is a well-known example. Meta-GGA functionals such as SCAN add the kinetic energy density $$\tau(\mathbf{r}) = \frac{1}{2}\sum_i \lvert\nabla\phi_i(\mathbf{r})\rvert^2$$. Above them, hybrids such as B3LYP mix in exact exchange computed from the KS orbitals, as in Hartree-Fock. Double hybrids such as B2PLYP also use the unoccupied orbitals.
 
 Higher rungs use richer information and generally cost more, but they do not guarantee greater accuracy for a given system. The functional choice is often the most consequential decision in a DFT calculation, analogous to choosing an inductive bias. No single functional works best for all systems, which is one motivation for learning functionals from data.
 

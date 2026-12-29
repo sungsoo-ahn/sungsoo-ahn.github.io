@@ -2,7 +2,7 @@
 layout: post
 title: "Why Some Stochastic Optimal Control Problems Become Linear"
 date: 2026-08-30
-last_updated: 2026-09-06
+last_updated: 2026-12-29
 description: "A formal-first derivation of Bellman equations, HJB, Hopf–Cole linearization, desirability, and path-integral control."
 post_type: tutorial
 editorial_status: ai-generated
@@ -28,15 +28,6 @@ I wrote this post because several ideas that are often taught separately describ
 Feynman–Kac belongs to stochastic analysis. The Doob transform belongs to probability. Diffusion-sampler papers use all of them when a reference SDE is guided toward low-cost or high-probability outcomes. Many explanations state the equivalence only after introducing the continuous-time machinery.
 
 The discrete counterpart is much easier to see. A controller changes a Markov transition kernel, pays KL divergence from a passive kernel, and exponentiates the value function. The resulting recursion is linear. I could not find one intuitive account that carried this finite-state calculation to the controlled diffusion. This post builds the chain from scratch.
-
-| Key concept | Role in its field | Role in diffusion samplers | Discrete counterpart |
-|---|---|---|---|
-| Bellman recursion | Decomposes sequential decisions into one-step problems | Defines the value of changing the sampler from each time and state | Backward cost-to-go recursion |
-| KL-regularized control | Penalizes deviation from passive dynamics | Keeps a guided sampler close to a reference diffusion | Choosing a transition distribution with a KL penalty |
-| HJB equation | Continuous-time Bellman equation | Describes the optimal drift correction through the value gradient | Small-time limit of one Bellman step |
-| Desirability and Hopf–Cole | Linearize a matched nonlinear control PDE | Convert cost-to-go into a positive guidance function | Exponential transform of the soft Bellman value |
-| Feynman–Kac formula | Represents a linear PDE by path expectations | Evaluates guidance by averaging exponential costs under the passive SDE | Repeated kernel averaging |
-| Doob control and path KL | Realize a tilted path law by local dynamics | Produce the drift of the optimally guided sampler | Reweighted transition kernel and accumulated transition KL |
 
 The Hamilton–Jacobi–Bellman equation is nonlinear because choosing a control changes the future distribution. A useful class of stochastic control problems becomes linear after exponentiating the value function. The derivation below shows where HJB comes from. It also identifies the structure required for the exponential transformation.
 

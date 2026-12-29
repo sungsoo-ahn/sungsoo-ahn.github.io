@@ -2,7 +2,7 @@
 layout: post
 title: "From Jarzynski's Equality to Diffusion Models"
 date: 2026-03-14
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 description: "How path measures connect Jarzynski's equality, free-energy estimation, annealed importance sampling, diffusion models, and GFlowNets."
 post_type: technical-note
 selected: true
@@ -272,15 +272,7 @@ The ELBO of a diffusion model is the ELBO from the previous section. Fix a data 
 
 $$w = \frac{\mathcal{P}_\theta(\mathbf{x}_0,\ldots,\mathbf{x}_K)}{\mathcal{P}_F(\mathbf{x}_1,\ldots,\mathbf{x}_K\mid\mathbf{x}_0)}$$
 
-Its average over noising paths is the model likelihood $$p_\theta(\mathbf{x}_0)$$, just as the average of $$e^{-\beta W}$$ was a ratio of normalizers. The average of $$\ln w$$ is a lower bound on $$\ln p_\theta(\mathbf{x}_0)$$, just as the average work was a bound on $$\Delta F$$. The roles line up as follows:
-
-| | Beads and AIS | Diffusion model |
-|---|---|---|
-| Forward | moving bowl | noising |
-| Reverse | bowl moved back | learned |
-| $$\langle w\rangle$$ | $$Z_K/Z_0$$ | $$p_\theta(\mathbf{x}_0)$$ |
-| $$\langle \ln w\rangle$$ | $$-\beta\langle W\rangle$$ | ELBO |
-| Gap | dissipated work | path KL given $$\mathbf{x}_0$$ |
+Its average over noising paths is the model likelihood $$p_\theta(\mathbf{x}_0)$$, just as the average of $$e^{-\beta W}$$ was a ratio of normalizers. The average of $$\ln w$$ is a lower bound on $$\ln p_\theta(\mathbf{x}_0)$$, just as the average work was a bound on $$\Delta F$$. Noising plays the part of the moving bowl, and the learned process plays the part of the bowl moved back. The gap in the bound was the dissipated work. Here it is the path KL for the given $$\mathbf{x}_0$$.
 
 The analogy has a limit. In a diffusion model, $$-\ln w$$ is not the work done by any physical protocol. The two fields share the ratio and what follows from it, not the thermodynamics.
 

@@ -2,7 +2,7 @@
 layout: post
 title: "From Atoms to Temperature: Ensembles for ML Researchers"
 date: 2026-03-14
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 description: "How temperature, pressure, entropy, and free energy arise from atoms, and what this means for generative models trained on molecular simulations."
 post_type: tutorial
 selected: true
@@ -81,15 +81,15 @@ $$\beta = \frac{1}{k_BT} = \frac{\partial\ln\Omega}{\partial E}$$
 
 In words, $$\beta$$ says how many more options a system gains per unit of energy. A cold system gains many, a hot one few. Energy flows from hot to cold because the cold side gains more options than the hot side loses.
 
-The same argument works for anything two systems can exchange:
+The same argument works for anything two systems can exchange. If a movable wall lets them exchange volume, the slope that becomes equal is
 
-| They exchange | What becomes equal | Slope of $$\ln\Omega$$ |
-|---|---|---|
-| energy | temperature $$T$$ | $$\partial\ln\Omega/\partial E = \beta$$ |
-| volume | pressure $$P$$ | $$\partial\ln\Omega/\partial V = \beta P$$ |
-| atoms | chemical potential $$\mu$$ | $$\partial\ln\Omega/\partial N = -\beta\mu$$ |
+$$\frac{\partial\ln\Omega}{\partial V} = \beta P$$
 
-The chemical potential is the least familiar of the three. It plays the role for atoms that temperature plays for energy: atoms flow from high $$\mu$$ to low $$\mu$$.
+At equal temperature, this means equal pressure. If they exchange atoms, the slope is
+
+$$\frac{\partial\ln\Omega}{\partial N} = -\beta\mu$$
+
+which defines the **chemical potential** $$\mu$$. This is the least familiar of the three. It plays the role for atoms that temperature plays for energy: atoms flow from high $$\mu$$ to low $$\mu$$.
 
 ### Does counting agree with the gauge?
 
@@ -136,18 +136,13 @@ This also shows what temperature means in a simulation. It is not a property tha
 
 ### Four kinds of walls
 
-If the walls also let volume or atoms through, the surroundings lose those as well. The same expansion picks up one term for each quantity, with the slopes from the table above:
+If the walls also let volume or atoms through, the surroundings lose those as well. The same expansion picks up one term for each quantity, with the slopes we found above:
 
 $$p(\mathbf{x},V,N) \propto e^{-\beta\,(H(\mathbf{x})\,+\,PV\,-\,\mu N)}$$
 
-The standard **ensembles** differ only in which exchanges the walls allow. Their names list what is held fixed:
+The standard **ensembles** differ only in which exchanges the walls allow, so each one keeps only some of these terms. Their names list what is held fixed.
 
-| Ensemble | Walls let through | Weight of a microstate |
-|---|---|---|
-| NVE | nothing | equal, if $$H=E$$ |
-| NVT | energy | $$e^{-\beta H}$$ |
-| NPT | energy, volume | $$e^{-\beta(H+PV)}$$ |
-| $$\mu$$VT | energy, atoms | $$e^{-\beta(H-\mu N)}$$ |
+A sealed box is NVE: nothing passes, and all microstates with $$H=E$$ are equally likely. If only energy passes, we get NVT with the weight $$e^{-\beta H}$$ from before. A lid that also lets the volume change gives NPT, with $$e^{-\beta(H+PV)}$$. Open sides that let energy and atoms through give $$\mu$$VT, with $$e^{-\beta(H-\mu N)}$$.
 
 {% include animation.liquid path="assets/img/blog/ens_four_boxes.webp" still="assets/img/blog/ens_four_boxes-still.webp" alt="Four animated boxes of atoms. The sealed box has a flat energy line. The box on a warm floor has a jittering energy line. The third box has a teal lid that moves up and down, with a jittering volume line. The fourth has open sides through which atoms enter and leave, with a stepped atom count." caption="Simulations of the four ensembles with atoms that repel each other. Below each box is the quantity its walls let through. A sealed box keeps its energy. A warm floor lets the energy vary. A movable lid lets the volume vary. Open sides let the number of atoms vary. The dashed line is the average over the clip." %}
 
@@ -224,7 +219,7 @@ The smallest possible test is one particle in a bowl, $$U = \frac{1}{2}x^2$$ wit
 
 The middle panel deserves attention. A thermometer that reads the average kinetic energy is perfectly satisfied with Nosé-Hoover here: in this run $$\langle v^2\rangle = 1.00$$, exactly as it should be. Yet the particle never visits the center or the outer region, and $$\langle x^2\rangle$$ is $$0.78$$ instead of $$1$$. **A correct macroscopic reading does not prove a correct microscopic distribution.** Larger, more chaotic systems usually do not get stuck like this, and Nosé-Hoover is widely used for them, but the lesson remains. The average is one number, and the ensemble is a whole distribution.
 
-A **barostat** does for volume what a thermostat does for energy: it makes the box size a moving variable, like the lid in our NPT box. **Monte Carlo** drops the dynamics and proposes random changes instead. The Metropolis rule accepts a change in energy $$\Delta U$$ with probability $$\min(1,e^{-\beta\Delta U})$$ (<span id="cite-metropolis1953"></span>[Metropolis et al., 1953](#ref-metropolis1953)). Since a move can be anything, including inserting or deleting an atom, this is the usual way to sample $$\mu$$VT. The post on [gas adsorption](/blog/2026/adsorption-gcmc-classical-dft/) uses it. An appendix lists common methods and what each one samples.
+A **barostat** does for volume what a thermostat does for energy: it makes the box size a moving variable, like the lid in our NPT box. **Monte Carlo** drops the dynamics and proposes random changes instead. The Metropolis rule accepts a change in energy $$\Delta U$$ with probability $$\min(1,e^{-\beta\Delta U})$$ (<span id="cite-metropolis1953"></span>[Metropolis et al., 1953](#ref-metropolis1953)). Since a move can be anything, including inserting or deleting an atom, this is the usual way to sample $$\mu$$VT. The post on [gas adsorption](/blog/2026/adsorption-gcmc-classical-dft/) uses it. An appendix shows how a thermostat or a barostat can hold the right average and still miss the ensemble.
 
 ## What a Generative Model Learns
 
@@ -244,16 +239,9 @@ At zero noise, the score function of an ideal diffusion model is the physical fo
 
 **It has a temperature.** The parameters $$T$$, $$P$$, and $$\mu$$ are part of the target distribution, not metadata. A model trained at 300 K does not describe 400 K. If the energy function is known, its samples can be reweighted by $$e^{-(\beta'-\beta)U}$$, which works while the two distributions overlap.
 
-**What it can predict depends on the kind of quantity:**
+**What it can predict depends on the kind of quantity.** Averages, such as the energy or the typical structure, need only good samples. Responses, such as the heat capacity, are stricter because they also need the right fluctuations. A model can match the average energy and still be too narrow or too broad. The thermostat example showed the same failure, and comparing the energy distribution with a reference simulation is a simple test for it.
 
-| Quantity | What is needed |
-|---|---|
-| Averages (energy, structure) | samples |
-| Responses (heat capacity) | samples with correct fluctuations |
-| Free-energy differences | relative probabilities of states, or densities |
-| Rates, diffusion constants | dynamics; equilibrium samples are not enough |
-
-The second row is stricter than it looks. A model can match the average energy and still be too narrow or too broad. The thermostat example showed the same failure, and comparing the energy distribution with a reference simulation is a simple test for it.
+Free-energy differences need the relative probabilities of states, or a density. Rates and diffusion constants need the dynamics, and equilibrium samples are not enough for them.
 
 A model that also provides its own density $$q(\mathbf{r})$$ can go further. Weighting each sample by $$e^{-\beta U(\mathbf{r})}/q(\mathbf{r})$$ corrects its errors, and the average weight estimates $$Z_r$$ and therefore the free energy. This is the idea of Boltzmann generators (<span id="cite-noe2019"></span>[Noé et al., 2019](#ref-noe2019)). It closes the loop of this post: a model of microstates returns a macroscopic number.
 
@@ -261,20 +249,11 @@ A model that also provides its own density $$q(\mathbf{r})$$ can go further. Wei
 
 Macroscopic quantities come from atoms in two ways. Some are averages, like the kicks that make up pressure. Others are counts, like entropy, and temperature is the slope of a count. Because the surroundings of a system lose options when the system takes energy, microstates are weighted by $$e^{-\beta H}$$, and different walls give different ensembles. The normalizer of this distribution holds the dictionary: its logarithm is the free energy, its first derivatives are the averages, and its second derivatives tell us how the system responds. When we sample an ensemble, with a thermostat or with a neural network, matching the average is only the first test. The distribution is what counts.
 
-## Appendix: What Common Methods Sample
+## Appendix: Right Average, Wrong Ensemble
 
-| Method | Controls | Samples |
-|---|---|---|
-| Plain dynamics | nothing | NVE |
-| Velocity rescaling to a fixed $$T$$ | kinetic energy | not NVT: kinetic energy cannot fluctuate |
-| Stochastic velocity rescaling | kinetic energy | NVT |
-| Nosé-Hoover | kinetic energy | NVT, if the motion is chaotic enough |
-| Langevin | each velocity | NVT |
-| Berendsen barostat | volume | not NPT: volume fluctuations too small |
-| Parrinello-Rahman | box shape and size | NPT, with a suitable thermostat |
-| Monte Carlo | any move | the chosen ensemble |
+The simplest thermostat rescales all velocities after each step so that the kinetic energy matches $$T$$ exactly. In a true NVT box the kinetic energy fluctuates, so this samples something else. Stochastic velocity rescaling (<span id="cite-bussi2007"></span>[Bussi et al., 2007](#ref-bussi2007)) repairs it by drawing the target kinetic energy at random from the correct distribution.
 
-All entries assume that the time step is small enough and the run long enough. Stochastic velocity rescaling is due to <span id="cite-bussi2007"></span>[Bussi et al. (2007)](#ref-bussi2007) and the flexible box to <span id="cite-parrinello1981"></span>[Parrinello and Rahman (1981)](#ref-parrinello1981). The GROMACS manual discusses the limits of the Berendsen method (<span id="cite-gromacs2026"></span>[GROMACS, 2026](#ref-gromacs2026)).
+The same can happen to the volume. The Berendsen barostat relaxes the pressure smoothly toward its target, and the volume then fluctuates too little (<span id="cite-gromacs2026"></span>[GROMACS, 2026](#ref-gromacs2026)). The method of <span id="cite-parrinello1981"></span>[Parrinello and Rahman (1981)](#ref-parrinello1981) instead gives the box its own equation of motion. Together with a suitable thermostat, it samples NPT.
 
 Thermostats also change the motion itself. Friction slows diffusion, for example. When rates or transport matter, a common practice is to equilibrate with a thermostat and then measure in NVE, or to use very weak coupling.
 

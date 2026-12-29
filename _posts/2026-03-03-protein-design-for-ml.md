@@ -2,7 +2,7 @@
 layout: post
 title: "Protein Design"
 date: 2026-03-03
-last_updated: 2026-09-06
+last_updated: 2026-12-29
 description: "An introduction to protein structure, function, and computational design — from amino acids to the RFDiffusion/ProteinMPNN pipeline."
 post_type: tutorial
 editorial_status: human-reviewed
@@ -111,12 +111,7 @@ Most proteins function by binding to other molecules — other proteins, small m
 
 [^kd]: K$$_d$$ is the concentration at which half the binding sites are occupied at equilibrium. It has units of molar concentration. K$$_d$$ = 1 nM means the binder holds on tightly even at very low concentrations; K$$_d$$ = 1 μM is moderate affinity typical of transient interactions.
 
-| K$$_d$$ range | Binding strength | Typical context |
-|:---|:---|:---|
-| < 1 nM | Very tight | Therapeutic antibodies |
-| 1–100 nM | Tight | Designed binders, drugs |
-| 100 nM – 1 μM | Moderate | Signaling interactions |
-| > 1 μM | Weak | Transient contacts |
+For scale, transient contacts often have K$$_d$$ above 1 μM. Designed binders and drugs typically fall between 1 and 100 nM, and therapeutic antibodies can go below 1 nM.
 
 **Specificity** is the other binding constraint: a binder that grabs everything is useless. The physical contact surface between two binding partners is the binding interface, typically spanning 1,000–2,000 Å$$^2$$. Interface residues do not contribute equally; a handful of hotspot residues provide most of the binding energy. Identifying target-surface hotspots is the first step of binder design.
 
@@ -166,13 +161,9 @@ Rosetta's design protocol is Monte Carlo sampling over sequence space with a phy
 
 ### Biologist Reasoning Is ML Reasoning
 
-Three examples of "structural biology intuition" translated to ML terms:
+Take three things a structural biologist might say. "This helix should be amphipathic" means that one side should be hydrophobic and the other hydrophilic. That is a periodic constraint on the sequence, with a period of 3.6 residues, the repeat of the helix. "The core isn't packed well" means that the atoms leave too much empty space: the packing density is low and the Rosetta van der Waals energy is high.
 
-| What a biologist says | What they mean computationally |
-|:---|:---|
-| "This helix should be amphipathic (hydrophobic on one side, hydrophilic on the other)" | The hydrophobic moment vector should point inward — a periodic constraint on sequence hydrophobicity with period 3.6 (the helix repeat) |
-| "The core isn't packed well" | Atoms have too much empty space — packing density below threshold, Rosetta vdW energy too high |
-| "How well defined is that loop?" | A high crystallographic B-factor can reflect motion or disorder; low pLDDT indicates prediction uncertainty. They are not interchangeable measures of flexibility. |
+"How well defined is that loop?" is a subtler one. A high crystallographic B-factor can reflect motion or disorder, while a low pLDDT indicates that the predictor is uncertain. The two are not interchangeable measures of flexibility.
 
 The domain knowledge ML researchers admire in structural biologists is largely a set of quantitative constraints and heuristics that map to loss terms and architectural priors. When a biologist says something about a structure, there is usually a computable quantity behind it.
 
@@ -264,17 +255,9 @@ BoltzGen (<span id="cite-stark2025"></span>[Stark et al., 2025](#ref-stark2025))
 
 ### What Does "Good" Look Like?
 
-A reference table for interpreting computational metrics:
+None of the computed scores measures what we finally want. pLDDT and ipTM tell us how confident the predictor is, not how stable the protein is or how tightly it binds. A small scRMSD, say below 2 Å, tells us that two models agree with each other. Rosetta energies can rank designs scored under the same protocol, but they have no universal threshold.
 
-| Metric | Example interpretation | Limitation |
-|:---|:---|:---|
-| pLDDT | A filter such as > 80 selects locally confident predictions | Confidence, not measured stability |
-| ipTM | A filter such as > 0.8 selects confident complex arrangements | Not a binding-affinity measurement |
-| scRMSD | < 2 Å is one possible backbone-agreement filter | Model self-consistency, not experimental validation |
-| K$$_d$$ | < 100 nM indicates tight binding in many assay settings | Experimental conditions and application determine the useful range |
-| Rosetta energy | Compare designs scored under the same protocol | No universal zero threshold; size and composition affect the score |
-
-These example cutoffs are not a universal acceptance recipe. Calibrate filters against experiments for the target and model versions being used.
+Filters such as pLDDT > 80 or ipTM > 0.8 are still useful for discarding candidates. The right cutoffs depend on the target and the model version, so they have to be calibrated against experiments. In the end, binding is something we measure: a K$$_d$$ below 100 nM counts as tight in many assay settings.
 
 ---
 
