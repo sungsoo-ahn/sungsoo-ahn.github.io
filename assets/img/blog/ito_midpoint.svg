@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="421.2pt" height="248.4pt" viewBox="0 0 421.2 248.4" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="421.2pt" height="277.2pt" viewBox="0 0 421.2 277.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-30T15:47:36.481052</dc:date>
+    <dc:date>2026-12-30T15:52:21.867885</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -21,45 +21,30 @@
  </defs>
  <g id="figure_1">
   <g id="patch_1">
-   <path d="M 0 248.4 
-L 421.2 248.4 
+   <path d="M 0 277.2 
+L 421.2 277.2 
 L 421.2 0 
 L 0 0 
-L 0 248.4 
+L 0 277.2 
 z
 " style="fill: none"/>
   </g>
   <g id="axes_1">
    <g id="patch_2">
-    <path d="M 10.410756 219.315703 
-L 210.606285 219.315703 
-L 210.606285 18.011188 
-L 10.410756 18.011188 
-L 10.410756 219.315703 
+    <path d="M 34.38186 232.7583 
+L 222.260573 232.7583 
+L 222.260573 18.011188 
+L 34.38186 18.011188 
+L 34.38186 232.7583 
 z
 " style="fill: none"/>
    </g>
-   <g id="line2d_1">
-    <path d="M 55.23065 219.315703 
-L 55.23065 189.434564 
-" clip-path="url(#pa2f562af52)" style="fill: none; stroke-dasharray: 2.7,2.7; stroke-dashoffset: 0; stroke: #c8bbd8; stroke-width: 0.9"/>
-   </g>
-   <g id="line2d_2">
-    <path d="M 114.99051 219.315703 
-L 114.99051 126.526903 
-" clip-path="url(#pa2f562af52)" style="fill: none; stroke-dasharray: 2.7,2.7; stroke-dashoffset: 0; stroke: #c8bbd8; stroke-width: 0.9"/>
-   </g>
-   <g id="line2d_3">
-    <path d="M 174.750369 219.315703 
-L 174.750369 63.619242 
-" clip-path="url(#pa2f562af52)" style="fill: none; stroke-dasharray: 2.7,2.7; stroke-dashoffset: 0; stroke: #c8bbd8; stroke-width: 0.9"/>
-   </g>
    <g id="matplotlib.axis_1">
     <g id="xtick_1">
-     <g id="line2d_4"/>
+     <g id="line2d_1"/>
      <g id="text_1">
       <!-- $0$ -->
-      <g style="fill: #665a75" transform="translate(52.503375 231.023906) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(83.843116 244.466502) scale(0.11 -0.11)">
        <defs>
         <path id="CMR17-30" d="M 2688 2025 
 C 2688 2416 2682 3080 2413 3591 
@@ -86,7 +71,7 @@ z
        <use xlink:href="#CMR17-30" transform="scale(0.996264)"/>
       </g>
       <!-- left kick -->
-      <g style="fill: #665a75" transform="translate(36.227936 243.076487) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(67.567677 256.519083) scale(0.11 -0.11)">
        <defs>
         <path id="Roboto-Regular-6c" d="M 1069 0 
 L 1069 4818 
@@ -235,91 +220,11 @@ z
      </g>
     </g>
     <g id="xtick_2">
-     <g id="line2d_5"/>
+     <g id="line2d_2"/>
      <g id="text_2">
-      <!-- $x_k=1$ -->
-      <g style="fill: #665a75" transform="translate(100.560271 231.023906) scale(0.11 -0.11)">
+      <!-- $1$ -->
+      <g style="fill: #665a75" transform="translate(125.593941 244.466502) scale(0.11 -0.11)">
        <defs>
-        <path id="NewTXMI-47" d="M 2662 666 
-L 2573 717 
-C 2522 653 2490 621 2432 545 
-C 2285 352 2214 288 2131 288 
-C 2042 288 1984 371 1939 551 
-C 1926 609 1920 641 1914 653 
-C 1760 1257 1683 1604 1683 1700 
-C 1965 2194 2195 2477 2310 2477 
-C 2349 2477 2406 2458 2464 2426 
-C 2541 2381 2586 2368 2643 2368 
-C 2771 2368 2861 2464 2861 2599 
-C 2861 2739 2752 2835 2598 2835 
-C 2317 2835 2080 2604 1632 1918 
-L 1562 2271 
-C 1472 2707 1402 2835 1229 2835 
-C 1082 2835 877 2784 480 2651 
-L 410 2625 
-L 435 2528 
-L 544 2554 
-C 666 2586 742 2599 794 2599 
-C 954 2599 992 2541 1082 2156 
-L 1267 1366 
-L 742 615 
-C 608 422 486 307 416 307 
-C 378 307 314 326 250 364 
-C 166 409 102 428 45 428 
-C -83 428 -173 332 -173 204 
-C -173 38 -51 -64 147 -64 
-C 346 -64 422 -7 742 378 
-L 1318 1135 
-L 1510 365 
-C 1594 32 1677 -64 1882 -64 
-C 2125 -64 2291 89 2662 666 
-z
-" transform="scale(0.015625)"/>
-        <path id="NewTXMI-3a" d="M 2746 631 
-L 2650 702 
-C 2618 644 2586 587 2554 536 
-C 2438 339 2362 268 2266 268 
-C 2131 268 2003 473 1747 1092 
-L 1510 1654 
-C 2451 2496 2650 2624 2950 2624 
-L 2950 2739 
-L 1779 2739 
-L 1779 2624 
-L 1882 2624 
-C 2042 2624 2131 2580 2131 2511 
-C 2131 2384 1818 2080 1216 1626 
-L 941 1417 
-L 1709 4339 
-L 1677 4371 
-C 1299 4288 1056 4243 678 4198 
-L 678 4096 
-L 787 4096 
-C 1005 4096 1101 4051 1114 3936 
-C 1101 3827 1062 3662 973 3361 
-L 915 3150 
-L 902 3092 
-L 90 6 
-L 570 6 
-L 877 1155 
-L 1146 1360 
-C 1248 1079 1414 682 1530 459 
-C 1734 57 1850 -64 2035 -64 
-C 2291 -64 2451 96 2746 631 
-z
-" transform="scale(0.015625)"/>
-        <path id="txmiaX-3d" d="M 3674 2138 
-L 3674 2496 
-L 397 2496 
-L 397 2138 
-L 3674 2138 
-z
-M 3674 832 
-L 3674 1190 
-L 397 1190 
-L 397 832 
-L 3674 832 
-z
-" transform="scale(0.015625)"/>
         <path id="CMR17-31" d="M 1702 4058 
 C 1702 4192 1696 4192 1606 4192 
 C 1357 3916 979 3827 621 3827 
@@ -339,13 +244,10 @@ L 1702 4058
 z
 " transform="scale(0.015625)"/>
        </defs>
-       <use xlink:href="#NewTXMI-47" transform="scale(0.996264)"/>
-       <use xlink:href="#NewTXMI-3a" transform="translate(50.204722 -14.943915) scale(0.727268)"/>
-       <use xlink:href="#txmiaX-3d" transform="translate(116.485588 0) scale(0.996264)"/>
-       <use xlink:href="#CMR17-31" transform="translate(207.521872 0) scale(0.996264)"/>
+       <use xlink:href="#CMR17-31" transform="scale(0.996264)"/>
       </g>
       <!-- start -->
-      <g style="fill: #665a75" transform="translate(103.637097 243.076487) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(116.967803 256.519083) scale(0.11 -0.11)">
        <defs>
         <path id="Roboto-Regular-73" d="M 2406 899 
 C 2406 752 2342 630 2208 546 
@@ -436,10 +338,10 @@ z
      </g>
     </g>
     <g id="xtick_3">
-     <g id="line2d_6"/>
+     <g id="line2d_3"/>
      <g id="text_3">
       <!-- $2$ -->
-      <g style="fill: #665a75" transform="translate(172.023094 231.023906) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(167.344766 244.466502) scale(0.11 -0.11)">
        <defs>
         <path id="CMR17-32" d="M 2669 989 
 L 2554 989 
@@ -467,7 +369,7 @@ z
        <use xlink:href="#CMR17-32" transform="scale(0.996264)"/>
       </g>
       <!-- right kick -->
-      <g style="fill: #665a75" transform="translate(152.60794 243.076487) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(147.929612 256.519083) scale(0.11 -0.11)">
        <defs>
         <path id="Roboto-Regular-67" d="M 301 1728 
 C 301 1176 422 739 666 418 
@@ -529,75 +431,203 @@ z
       </g>
      </g>
     </g>
+    <g id="text_4">
+     <!-- position $x$ -->
+     <g style="fill: #231533" transform="translate(102.808917 271.796769) scale(0.12 -0.12)">
+      <defs>
+       <path id="Roboto-Regular-70" d="M 3296 1698 
+L 3296 1757 
+C 3296 2304 3181 2736 2944 3045 
+C 2707 3348 2381 3502 1978 3502 
+C 1555 3502 1229 3353 992 3063 
+L 966 3416 
+L 435 3416 
+L 435 -1280 
+L 1018 -1280 
+L 1018 365 
+C 1254 101 1574 -27 1984 -27 
+C 2387 -27 2707 133 2944 449 
+C 3181 765 3296 1177 3296 1698 
+z
+M 2714 1770 
+C 2714 1331 2630 1003 2470 783 
+C 2310 557 2086 448 1811 448 
+C 1459 448 1190 602 1018 912 
+L 1018 2544 
+C 1190 2853 1453 3008 1805 3008 
+C 2086 3008 2310 2898 2470 2679 
+C 2630 2453 2714 2150 2714 1770 
+z
+" transform="scale(0.015625)"/>
+       <path id="Roboto-Regular-6f" d="M 282 1728 
+L 282 1690 
+C 282 1163 422 739 710 418 
+C 998 96 1370 -64 1824 -64 
+C 2125 -64 2394 13 2630 161 
+C 2867 308 3046 508 3174 771 
+C 3296 1034 3360 1330 3360 1657 
+L 3360 1702 
+C 3360 2236 3219 2660 2938 2981 
+C 2650 3296 2278 3456 1818 3456 
+C 1517 3456 1254 3386 1024 3244 
+C 787 3096 608 2891 480 2627 
+C 346 2364 282 2062 282 1728 
+z
+M 864 1657 
+C 864 2081 954 2409 1126 2640 
+C 1299 2865 1530 2981 1818 2981 
+C 2112 2981 2349 2865 2522 2634 
+C 2694 2403 2784 2101 2784 1728 
+C 2784 1311 2701 989 2528 758 
+C 2355 527 2118 411 1824 411 
+C 1536 411 1299 527 1126 752 
+C 954 976 864 1278 864 1657 
+z
+" transform="scale(0.015625)"/>
+       <path id="Roboto-Regular-6e" d="M 986 3392 
+L 435 3392 
+L 435 0 
+L 1018 0 
+L 1018 2416 
+C 1094 2584 1203 2717 1350 2814 
+C 1491 2910 1658 2962 1843 2962 
+C 2074 2962 2246 2904 2355 2788 
+C 2464 2672 2522 2493 2522 2248 
+L 2522 0 
+L 3098 0 
+L 3098 2242 
+C 3091 3051 2726 3456 2016 3456 
+C 1600 3456 1267 3296 1005 2968 
+L 986 3392 
+z
+" transform="scale(0.015625)"/>
+       <path id="NewTXMI-47" d="M 2662 666 
+L 2573 717 
+C 2522 653 2490 621 2432 545 
+C 2285 352 2214 288 2131 288 
+C 2042 288 1984 371 1939 551 
+C 1926 609 1920 641 1914 653 
+C 1760 1257 1683 1604 1683 1700 
+C 1965 2194 2195 2477 2310 2477 
+C 2349 2477 2406 2458 2464 2426 
+C 2541 2381 2586 2368 2643 2368 
+C 2771 2368 2861 2464 2861 2599 
+C 2861 2739 2752 2835 2598 2835 
+C 2317 2835 2080 2604 1632 1918 
+L 1562 2271 
+C 1472 2707 1402 2835 1229 2835 
+C 1082 2835 877 2784 480 2651 
+L 410 2625 
+L 435 2528 
+L 544 2554 
+C 666 2586 742 2599 794 2599 
+C 954 2599 992 2541 1082 2156 
+L 1267 1366 
+L 742 615 
+C 608 422 486 307 416 307 
+C 378 307 314 326 250 364 
+C 166 409 102 428 45 428 
+C -83 428 -173 332 -173 204 
+C -173 38 -51 -64 147 -64 
+C 346 -64 422 -7 742 378 
+L 1318 1135 
+L 1510 365 
+C 1594 32 1677 -64 1882 -64 
+C 2125 -64 2291 89 2662 666 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#Roboto-Regular-70" transform="scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-6f" transform="translate(55.890387 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-73" transform="translate(112.677405 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-69" transform="translate(163.985032 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-74" transform="translate(188.094572 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-69" transform="translate(220.5728 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-6f" transform="translate(244.682341 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-6e" transform="translate(301.469359 0) scale(0.996264)"/>
+      <use xlink:href="#NewTXMI-47" transform="translate(380.971154 0) scale(0.996264)"/>
+     </g>
+    </g>
    </g>
-   <g id="matplotlib.axis_2"/>
-   <g id="line2d_7">
-    <path d="M 28.338714 151.611333 
-L 32.167549 153.295947 
-L 35.996384 154.722324 
-L 39.825219 155.890465 
-L 43.654055 156.800369 
-L 47.48289 157.452037 
-L 51.311725 157.845468 
-L 55.14056 157.980662 
-L 58.969395 157.85762 
-L 62.798231 157.476341 
-L 66.627066 156.836826 
-L 70.455901 155.939074 
-L 74.284736 154.783086 
-L 78.113572 153.368861 
-L 81.942407 151.696399 
-L 85.771242 149.765701 
-L 89.600077 147.576766 
-L 93.428912 145.129595 
-L 97.257748 142.424187 
-L 101.086583 139.460543 
-L 104.915418 136.238662 
-L 108.744253 132.758544 
-L 112.573088 129.02019 
-L 117.167691 124.193292 
-L 121.762293 118.994534 
-L 126.356895 113.423916 
-L 130.951497 107.481436 
-L 135.5461 101.167096 
-L 140.140702 94.480896 
-L 144.735304 87.422834 
-L 149.329906 79.992912 
-L 153.924509 72.19113 
-L 159.284878 62.619059 
-L 164.645247 52.540845 
-L 170.005617 41.956487 
-L 175.365986 30.865986 
-L 180.726355 19.269341 
-L 180.726355 19.269341 
-" clip-path="url(#pa2f562af52)" style="fill: none; stroke: #7a53ec; stroke-opacity: 0.3; stroke-width: 2.2; stroke-linecap: square"/>
-   </g>
-   <g id="patch_3">
-    <path d="M 10.410756 219.315703 
-L 210.606285 219.315703 
-" style="fill: none; stroke: #c8bbd8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
-   </g>
-   <g id="text_4">
-    <!-- $-1$ -->
-    <g style="fill: #b7791f" transform="translate(32.323356 193.119735) scale(0.135 -0.135)">
-     <defs>
-      <path id="txsys-0" d="M 3673 1469 
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_4">
+      <path d="M 34.38186 206.988646 
+L 222.260573 206.988646 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_5"/>
+     <g id="text_5">
+      <!-- $-1$ -->
+      <g style="fill: #665a75" transform="translate(18.489139 211.092747) scale(0.11 -0.11)">
+       <defs>
+        <path id="txsys-0" d="M 3673 1469 
 L 3673 1827 
 L 396 1827 
 L 396 1469 
 L 3673 1469 
 z
 " transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#txsys-0" transform="scale(0.996264)"/>
-     <use xlink:href="#CMR17-31" transform="translate(63.362352 0) scale(0.996264)"/>
+       </defs>
+       <use xlink:href="#txsys-0" transform="scale(0.996264)"/>
+       <use xlink:href="#CMR17-31" transform="translate(63.362352 0) scale(0.996264)"/>
+      </g>
+     </g>
     </g>
-   </g>
-   <g id="text_5">
-    <!-- $3$ -->
-    <g style="fill: #b7791f" transform="translate(182.519151 67.304412) scale(0.135 -0.135)">
-     <defs>
-      <path id="CMR17-33" d="M 1414 2157 
+    <g id="ytick_2">
+     <g id="line2d_6">
+      <path d="M 34.38186 172.629108 
+L 222.260573 172.629108 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_7"/>
+     <g id="text_6">
+      <!-- $0$ -->
+      <g style="fill: #665a75" transform="translate(25.427309 176.733209) scale(0.11 -0.11)">
+       <use xlink:href="#CMR17-30" transform="scale(0.996264)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_8">
+      <path d="M 34.38186 138.26957 
+L 222.260573 138.26957 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_9"/>
+     <g id="text_7">
+      <!-- $1$ -->
+      <g style="fill: #665a75" transform="translate(25.427309 142.373672) scale(0.11 -0.11)">
+       <use xlink:href="#CMR17-31" transform="scale(0.996264)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_10">
+      <path d="M 34.38186 103.910032 
+L 222.260573 103.910032 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_11"/>
+     <g id="text_8">
+      <!-- $2$ -->
+      <g style="fill: #665a75" transform="translate(25.427309 108.014134) scale(0.11 -0.11)">
+       <use xlink:href="#CMR17-32" transform="scale(0.996264)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_12">
+      <path d="M 34.38186 69.550495 
+L 222.260573 69.550495 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_13"/>
+     <g id="text_9">
+      <!-- $3$ -->
+      <g style="fill: #665a75" transform="translate(25.427309 73.654596) scale(0.11 -0.11)">
+       <defs>
+        <path id="CMR17-33" d="M 1414 2157 
 C 1984 2157 2234 1662 2234 1090 
 C 2234 320 1824 25 1453 25 
 C 1114 25 563 194 390 693 
@@ -625,68 +655,58 @@ C 966 2163 973 2157 1101 2157
 L 1414 2157 
 z
 " transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#CMR17-33" transform="scale(0.996264)"/>
+       </defs>
+       <use xlink:href="#CMR17-33" transform="scale(0.996264)"/>
+      </g>
+     </g>
     </g>
-   </g>
-   <g id="text_6">
-    <!-- average $\frac{-1+3}{2}=1$ -->
-    <g style="fill: #b7791f" transform="translate(12.265739 118.284199) scale(0.13 -0.13)">
-     <defs>
-      <path id="Roboto-Regular-76" d="M 1555 790 
-L 691 3392 
-L 102 3392 
-L 1331 0 
-L 1766 0 
-L 2982 3392 
-L 2394 3392 
-L 1555 790 
+    <g id="ytick_6">
+     <g id="line2d_14">
+      <path d="M 34.38186 35.190957 
+L 222.260573 35.190957 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_15"/>
+     <g id="text_10">
+      <!-- $4$ -->
+      <g style="fill: #665a75" transform="translate(25.427309 39.295058) scale(0.11 -0.11)">
+       <defs>
+        <path id="CMR17-34" d="M 2150 4122 
+C 2150 4256 2144 4256 2029 4256 
+L 128 1254 
+L 128 1088 
+L 1779 1088 
+L 1779 457 
+C 1779 224 1766 160 1318 160 
+L 1197 160 
+L 1197 0 
+C 1402 0 1747 0 1965 0 
+C 2182 0 2528 0 2733 0 
+L 2733 160 
+L 2611 160 
+C 2163 160 2150 224 2150 457 
+L 2150 1088 
+L 2803 1088 
+L 2803 1254 
+L 2150 1254 
+L 2150 4122 
+z
+M 1798 3703 
+L 1798 1254 
+L 256 1254 
+L 1798 3703 
 z
 " transform="scale(0.015625)"/>
-      <path id="txsys-b8" d="M 1824 1830 
-L 397 1830 
-L 397 1408 
-L 1824 1408 
-L 1824 -32 
-L 2246 -32 
-L 2246 1408 
-L 3674 1408 
-L 3674 1830 
-L 2246 1830 
-L 2246 3264 
-L 1824 3264 
-L 1824 1830 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#Roboto-Regular-61" transform="scale(0.996264)"/>
-     <use xlink:href="#Roboto-Regular-76" transform="translate(53.399772 0) scale(0.996264)"/>
-     <use xlink:href="#Roboto-Regular-65" transform="translate(101.021241 0) scale(0.996264)"/>
-     <use xlink:href="#Roboto-Regular-72" transform="translate(153.723631 0) scale(0.996264)"/>
-     <use xlink:href="#Roboto-Regular-61" transform="translate(185.404799 0) scale(0.996264)"/>
-     <use xlink:href="#Roboto-Regular-67" transform="translate(239.501953 0) scale(0.996264)"/>
-     <use xlink:href="#Roboto-Regular-65" transform="translate(295.39234 0) scale(0.996264)"/>
-     <use xlink:href="#txsys-0" transform="translate(373.897932 39.252796) scale(0.727268)"/>
-     <use xlink:href="#CMR17-31" transform="translate(420.152182 39.252796) scale(0.727268)"/>
-     <use xlink:href="#txsys-b8" transform="translate(453.506033 39.252796) scale(0.727268)"/>
-     <use xlink:href="#CMR17-33" transform="translate(499.760283 39.252796) scale(0.727268)"/>
-     <use xlink:href="#CMR17-32" transform="translate(436.829115 -34.371124) scale(0.727268)"/>
-     <use xlink:href="#txmiaX-3d" transform="translate(561.98358 0) scale(0.996264)"/>
-     <use xlink:href="#CMR17-31" transform="translate(653.019864 0) scale(0.996264)"/>
-     <path d="M 373.897932 22.814455 
-L 533.114134 22.814455 
-L 533.114134 28.393509 
-L 373.897932 28.393509 
-L 373.897932 22.814455 
-z
-"/>
+       </defs>
+       <use xlink:href="#CMR17-34" transform="scale(0.996264)"/>
+      </g>
+     </g>
     </g>
-   </g>
-   <g id="text_7">
-    <!-- $\varphi=x^2$ -->
-    <g style="fill: #7a53ec" transform="translate(120.134318 50.376292) scale(0.13 -0.13)">
-     <defs>
-      <path id="NewTXMI-69" d="M 3482 1950 
+    <g id="text_11">
+     <!-- height $\varphi$ -->
+     <g style="fill: #231533" transform="translate(11.954652 146.915978) rotate(-90) scale(0.12 -0.12)">
+      <defs>
+       <path id="NewTXMI-69" d="M 3482 1950 
 C 3482 2338 3386 2816 2758 2816 
 C 2112 2816 1888 2325 1370 461 
 C 1069 461 563 544 563 1176 
@@ -706,16 +726,262 @@ C 2125 2336 2624 2413 2810 2413
 C 3174 2413 3296 2190 3296 1788 
 z
 " transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#NewTXMI-69" transform="scale(0.996264)"/>
-     <use xlink:href="#txmiaX-3d" transform="translate(86.353846 0) scale(0.996264)"/>
-     <use xlink:href="#NewTXMI-47" transform="translate(177.390131 0) scale(0.996264)"/>
-     <use xlink:href="#CMR17-32" transform="translate(226.456057 36.164371) scale(0.727268)"/>
+      </defs>
+      <use xlink:href="#Roboto-Regular-68" transform="scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-65" transform="translate(54.794536 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-69" transform="translate(107.496926 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-67" transform="translate(131.606467 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-68" transform="translate(187.496853 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-74" transform="translate(242.291389 0) scale(0.996264)"/>
+      <use xlink:href="#NewTXMI-69" transform="translate(302.166832 0) scale(0.996264)"/>
+     </g>
     </g>
    </g>
-   <g id="text_8">
+   <g id="line2d_16">
+    <path d="M 67.78252 165.671302 
+L 70.45751 167.511541 
+L 73.1325 169.069687 
+L 75.80749 170.34574 
+L 78.48248 171.339702 
+L 81.15747 172.05157 
+L 83.832461 172.481346 
+L 85.972453 172.622061 
+L 88.112445 172.582236 
+L 90.252437 172.361872 
+L 92.392429 171.960969 
+L 95.067419 171.205957 
+L 97.742409 170.168852 
+L 100.417399 168.849655 
+L 103.092389 167.248365 
+L 105.767379 165.364983 
+L 108.442369 163.199508 
+L 111.117359 160.751941 
+L 113.792349 158.022281 
+L 116.467339 155.010529 
+L 119.677327 151.024064 
+L 122.887315 146.631386 
+L 126.097303 141.832495 
+L 129.307291 136.627391 
+L 132.517279 131.016073 
+L 135.727268 124.998543 
+L 139.472254 117.464682 
+L 143.21724 109.37792 
+L 146.962226 100.738257 
+L 150.707212 91.545692 
+L 154.452198 81.800226 
+L 158.732182 69.985529 
+L 163.012166 57.448675 
+L 167.29215 44.189664 
+L 171.572134 30.208496 
+L 174.247124 21.103546 
+L 174.247124 21.103546 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #7a53ec; stroke-opacity: 0.3; stroke-width: 2.2; stroke-linecap: square"/>
+   </g>
+   <g id="text_12">
+    <g id="patch_3">
+     <path d="M 175.792174 77.907173 
+L 222.433081 77.907173 
+L 222.433081 64.62977 
+L 175.792174 64.62977 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $1+2=3$ -->
+    <g style="fill: #b7791f" transform="translate(176.752174 74.544182) scale(0.12 -0.12)">
+     <defs>
+      <path id="txsys-b8" d="M 1824 1830 
+L 397 1830 
+L 397 1408 
+L 1824 1408 
+L 1824 -32 
+L 2246 -32 
+L 2246 1408 
+L 3674 1408 
+L 3674 1830 
+L 2246 1830 
+L 2246 3264 
+L 1824 3264 
+L 1824 1830 
+z
+" transform="scale(0.015625)"/>
+      <path id="txmiaX-3d" d="M 3674 2138 
+L 3674 2496 
+L 397 2496 
+L 397 2138 
+L 3674 2138 
+z
+M 3674 832 
+L 3674 1190 
+L 397 1190 
+L 397 832 
+L 3674 832 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#CMR17-31" transform="scale(0.996264)"/>
+     <use xlink:href="#txsys-b8" transform="translate(67.829623 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-32" transform="translate(153.331121 0) scale(0.996264)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(226.695531 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-33" transform="translate(317.731815 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_13">
+    <g id="patch_4">
+     <path d="M 93.960557 215.345325 
+L 148.204939 215.345325 
+L 148.204939 202.067921 
+L 93.960557 202.067921 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $1-2=-1$ -->
+    <g style="fill: #b7791f" transform="translate(94.920557 211.982334) scale(0.12 -0.12)">
+     <use xlink:href="#CMR17-31" transform="scale(0.996264)"/>
+     <use xlink:href="#txsys-0" transform="translate(67.829623 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-32" transform="translate(153.331121 0) scale(0.996264)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(226.695531 0) scale(0.996264)"/>
+     <use xlink:href="#txsys-0" transform="translate(317.731815 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-31" transform="translate(381.094167 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_14">
+    <g id="patch_5">
+     <path d="M 133.206332 154.528943 
+L 177.754866 154.528943 
+L 177.754866 141.251539 
+L 133.206332 141.251539 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $\varphi(1)=1$ -->
+    <g style="fill: #231533" transform="translate(134.166332 151.094229) scale(0.12 -0.12)">
+     <defs>
+      <path id="txsys-b9" d="M 1888 4589 
+C 960 3987 307 2950 307 1645 
+C 307 454 986 -749 1869 -1293 
+L 1946 -1190 
+C 1101 -525 858 250 858 1664 
+C 858 3085 1120 3821 1946 4486 
+L 1888 4589 
+z
+" transform="scale(0.015625)"/>
+      <path id="txsys-ba" d="M 243 4589 
+L 186 4486 
+C 1011 3821 1274 3085 1274 1664 
+C 1274 250 1030 -525 186 -1190 
+L 262 -1293 
+C 1146 -749 1824 454 1824 1645 
+C 1824 2950 1171 3987 243 4589 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#NewTXMI-69" transform="scale(0.996264)"/>
+     <use xlink:href="#txsys-b9" transform="translate(63.661249 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-31" transform="translate(100.8219 0) scale(0.996264)"/>
+     <use xlink:href="#txsys-ba" transform="translate(146.512377 0) scale(0.996264)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(212.343148 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-31" transform="translate(303.379432 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_15">
+    <g id="patch_6">
+     <path d="M 41.314514 87.937187 
+L 120.931052 87.937187 
+L 120.931052 74.528288 
+L 41.314514 74.528288 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- average height -->
+    <g style="fill: #b7791f" transform="translate(42.274514 84.4427) scale(0.12 -0.12)">
+     <defs>
+      <path id="Roboto-Regular-76" d="M 1555 790 
+L 691 3392 
+L 102 3392 
+L 1331 0 
+L 1766 0 
+L 2982 3392 
+L 2394 3392 
+L 1555 790 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Roboto-Regular-61" transform="scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-76" transform="translate(53.399772 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-65" transform="translate(101.021241 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-72" transform="translate(153.723631 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-61" transform="translate(185.404799 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-67" transform="translate(239.501953 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-65" transform="translate(295.39234 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-68" transform="translate(372.702418 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-65" transform="translate(427.496954 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-69" transform="translate(480.199344 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-67" transform="translate(504.308884 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-68" transform="translate(560.199271 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-74" transform="translate(614.993807 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_16">
+    <g id="patch_7">
+     <path d="M 77.250463 107.645688 
+L 120.931052 107.645688 
+L 120.931052 91.240897 
+L 77.250463 91.240897 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $\frac{-1+3}{2}=1$ -->
+    <g style="fill: #b7791f" transform="translate(78.210463 102.561155) scale(0.12 -0.12)">
+     <use xlink:href="#txsys-0" transform="translate(0 39.252796) scale(0.727268)"/>
+     <use xlink:href="#CMR17-31" transform="translate(46.25425 39.252796) scale(0.727268)"/>
+     <use xlink:href="#txsys-b8" transform="translate(79.608101 39.252796) scale(0.727268)"/>
+     <use xlink:href="#CMR17-33" transform="translate(125.862352 39.252796) scale(0.727268)"/>
+     <use xlink:href="#CMR17-32" transform="translate(62.931183 -34.371124) scale(0.727268)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(188.085649 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-31" transform="translate(279.121933 0) scale(0.996264)"/>
+     <path d="M 0 22.814455 
+L 159.216202 22.814455 
+L 159.216202 28.393509 
+L 0 28.393509 
+L 0 22.814455 
+z
+"/>
+    </g>
+   </g>
+   <g id="text_17">
+    <g id="patch_8">
+     <path d="M 63.71849 124.358297 
+L 120.931052 124.358297 
+L 120.931052 110.949398 
+L 63.71849 110.949398 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- no change -->
+    <g style="fill: #b7791f" transform="translate(64.67849 120.86381) scale(0.12 -0.12)">
+     <use xlink:href="#Roboto-Regular-6e" transform="scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-6f" transform="translate(54.894107 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-63" transform="translate(136.288813 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-68" transform="translate(188.393394 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-61" transform="translate(243.187929 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-6e" transform="translate(297.285083 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-67" transform="translate(352.179191 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-65" transform="translate(408.069577 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="patch_9">
+    <path d="M 34.38186 232.7583 
+L 34.38186 18.011188 
+" style="fill: none; stroke: #c8bbd8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 34.38186 232.7583 
+L 222.260573 232.7583 
+" style="fill: none; stroke: #c8bbd8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_18">
     <!-- (a) First order only -->
-    <g style="fill: #231533" transform="translate(10.410756 12.011188) scale(0.115 -0.115)">
+    <g style="fill: #231533" transform="translate(34.38186 12.011188) scale(0.115 -0.115)">
      <defs>
       <path id="Roboto-Regular-28" d="M 416 1857 
 C 416 867 659 19 1152 -694 
@@ -762,31 +1028,6 @@ L 1126 2048
 L 3040 2048 
 z
 " transform="scale(0.015625)"/>
-      <path id="Roboto-Regular-6f" d="M 282 1728 
-L 282 1690 
-C 282 1163 422 739 710 418 
-C 998 96 1370 -64 1824 -64 
-C 2125 -64 2394 13 2630 161 
-C 2867 308 3046 508 3174 771 
-C 3296 1034 3360 1330 3360 1657 
-L 3360 1702 
-C 3360 2236 3219 2660 2938 2981 
-C 2650 3296 2278 3456 1818 3456 
-C 1517 3456 1254 3386 1024 3244 
-C 787 3096 608 2891 480 2627 
-C 346 2364 282 2062 282 1728 
-z
-M 864 1657 
-C 864 2081 954 2409 1126 2640 
-C 1299 2865 1530 2981 1818 2981 
-C 2112 2981 2349 2865 2522 2634 
-C 2694 2403 2784 2101 2784 1728 
-C 2784 1311 2701 989 2528 758 
-C 2355 527 2118 411 1824 411 
-C 1536 411 1299 527 1126 752 
-C 954 976 864 1278 864 1657 
-z
-" transform="scale(0.015625)"/>
       <path id="Roboto-Regular-64" d="M 294 1728 
 L 294 1683 
 C 294 1163 416 745 666 424 
@@ -809,23 +1050,6 @@ L 2573 925
 C 2400 597 2131 430 1766 430 
 C 1491 430 1274 540 1114 758 
 C 954 970 877 1272 877 1657 
-z
-" transform="scale(0.015625)"/>
-      <path id="Roboto-Regular-6e" d="M 986 3392 
-L 435 3392 
-L 435 0 
-L 1018 0 
-L 1018 2416 
-C 1094 2584 1203 2717 1350 2814 
-C 1491 2910 1658 2962 1843 2962 
-C 2074 2962 2246 2904 2355 2788 
-C 2464 2672 2522 2493 2522 2248 
-L 2522 0 
-L 3098 0 
-L 3098 2242 
-C 3091 3051 2726 3456 2016 3456 
-C 1600 3456 1267 3296 1005 2968 
-L 986 3392 
 z
 " transform="scale(0.015625)"/>
       <path id="Roboto-Regular-79" d="M 1542 880 
@@ -865,14 +1089,14 @@ z
      <use xlink:href="#Roboto-Regular-79" transform="translate(760.846624 0) scale(0.996264)"/>
     </g>
    </g>
-   <g id="line2d_8">
-    <path d="M 55.23065 189.434564 
-L 174.750369 63.619242 
-" clip-path="url(#pa2f562af52)" style="fill: none; stroke: #b7791f; stroke-width: 2; stroke-linecap: square"/>
+   <g id="line2d_17">
+    <path d="M 86.570391 206.988646 
+L 170.072042 69.550495 
+" clip-path="url(#pf2723d8e8f)" style="fill: none; stroke: #b7791f; stroke-width: 2; stroke-linecap: square"/>
    </g>
-   <g id="line2d_9">
+   <g id="line2d_18">
     <defs>
-     <path id="m63cc3c5b66" d="M 0 3.25 
+     <path id="m548c42c15f" d="M 0 3.25 
 C 0.86191 3.25 1.688635 2.907559 2.298097 2.298097 
 C 2.907559 1.688635 3.25 0.86191 3.25 0 
 C 3.25 -0.86191 2.907559 -1.688635 2.298097 -2.298097 
@@ -884,60 +1108,45 @@ C -1.688635 2.907559 -0.86191 3.25 0 3.25
 z
 " style="stroke: #b7791f; stroke-width: 1.7"/>
     </defs>
-    <g clip-path="url(#pa2f562af52)">
-     <use xlink:href="#m63cc3c5b66" x="55.23065" y="189.434564" style="fill: #ffffff; stroke: #b7791f; stroke-width: 1.7"/>
-     <use xlink:href="#m63cc3c5b66" x="174.750369" y="63.619242" style="fill: #ffffff; stroke: #b7791f; stroke-width: 1.7"/>
+    <g clip-path="url(#pf2723d8e8f)">
+     <use xlink:href="#m548c42c15f" x="86.570391" y="206.988646" style="fill: #ffffff; stroke: #b7791f; stroke-width: 1.7"/>
+     <use xlink:href="#m548c42c15f" x="170.072042" y="69.550495" style="fill: #ffffff; stroke: #b7791f; stroke-width: 1.7"/>
     </g>
    </g>
-   <g id="line2d_10">
+   <g id="line2d_19">
     <defs>
-     <path id="m233916c2a6" d="M -0 6.010408 
+     <path id="mb17648f501" d="M -0 6.010408 
 L 6.010408 0 
 L 0 -6.010408 
 L -6.010408 -0 
 z
 " style="stroke: #ffffff; stroke-linejoin: miter"/>
     </defs>
-    <g clip-path="url(#pa2f562af52)">
-     <use xlink:href="#m233916c2a6" x="114.99051" y="126.526903" style="fill: #b7791f; stroke: #ffffff; stroke-linejoin: miter"/>
+    <g clip-path="url(#pf2723d8e8f)">
+     <use xlink:href="#mb17648f501" x="128.321217" y="138.26957" style="fill: #b7791f; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
    </g>
   </g>
   <g id="axes_2">
-   <g id="patch_4">
-    <path d="M 218.004231 219.315703 
-L 418.19976 219.315703 
+   <g id="patch_11">
+    <path d="M 230.321047 232.7583 
+L 418.19976 232.7583 
 L 418.19976 18.011188 
-L 218.004231 18.011188 
-L 218.004231 219.315703 
+L 230.321047 18.011188 
+L 230.321047 232.7583 
 z
 " style="fill: none"/>
    </g>
-   <g id="line2d_11">
-    <path d="M 262.824126 219.315703 
-L 262.824126 157.980734 
-" clip-path="url(#pa137f986a6)" style="fill: none; stroke-dasharray: 2.7,2.7; stroke-dashoffset: 0; stroke: #c8bbd8; stroke-width: 0.9"/>
-   </g>
-   <g id="line2d_12">
-    <path d="M 322.583985 219.315703 
-L 322.583985 126.526903 
-" clip-path="url(#pa137f986a6)" style="fill: none; stroke-dasharray: 2.7,2.7; stroke-dashoffset: 0; stroke: #c8bbd8; stroke-width: 0.9"/>
-   </g>
-   <g id="line2d_13">
-    <path d="M 382.343844 219.315703 
-L 382.343844 32.165411 
-" clip-path="url(#pa137f986a6)" style="fill: none; stroke-dasharray: 2.7,2.7; stroke-dashoffset: 0; stroke: #c8bbd8; stroke-width: 0.9"/>
-   </g>
    <g id="matplotlib.axis_3">
     <g id="xtick_4">
-     <g id="line2d_14"/>
-     <g id="text_9">
+     <g id="line2d_20"/>
+     <g id="text_19">
       <!-- $0$ -->
-      <g style="fill: #665a75" transform="translate(260.09685 231.023906) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(279.782303 244.466502) scale(0.11 -0.11)">
        <use xlink:href="#CMR17-30" transform="scale(0.996264)"/>
       </g>
       <!-- left kick -->
-      <g style="fill: #665a75" transform="translate(243.821411 243.076487) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(263.506864 256.519083) scale(0.11 -0.11)">
        <use xlink:href="#Roboto-Regular-6c" transform="scale(0.996264)"/>
        <use xlink:href="#Roboto-Regular-65" transform="translate(24.10954 0) scale(0.996264)"/>
        <use xlink:href="#Roboto-Regular-66" transform="translate(76.811931 0) scale(0.996264)"/>
@@ -950,17 +1159,14 @@ L 382.343844 32.165411
      </g>
     </g>
     <g id="xtick_5">
-     <g id="line2d_15"/>
-     <g id="text_10">
-      <!-- $x_k=1$ -->
-      <g style="fill: #665a75" transform="translate(308.153746 231.023906) scale(0.11 -0.11)">
-       <use xlink:href="#NewTXMI-47" transform="scale(0.996264)"/>
-       <use xlink:href="#NewTXMI-3a" transform="translate(50.204722 -14.943915) scale(0.727268)"/>
-       <use xlink:href="#txmiaX-3d" transform="translate(116.485588 0) scale(0.996264)"/>
-       <use xlink:href="#CMR17-31" transform="translate(207.521872 0) scale(0.996264)"/>
+     <g id="line2d_21"/>
+     <g id="text_20">
+      <!-- $1$ -->
+      <g style="fill: #665a75" transform="translate(321.533128 244.466502) scale(0.11 -0.11)">
+       <use xlink:href="#CMR17-31" transform="scale(0.996264)"/>
       </g>
       <!-- start -->
-      <g style="fill: #665a75" transform="translate(311.230572 243.076487) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(312.90699 256.519083) scale(0.11 -0.11)">
        <use xlink:href="#Roboto-Regular-73" transform="scale(0.996264)"/>
        <use xlink:href="#Roboto-Regular-74" transform="translate(51.307627 0) scale(0.996264)"/>
        <use xlink:href="#Roboto-Regular-61" transform="translate(83.785855 0) scale(0.996264)"/>
@@ -970,14 +1176,14 @@ L 382.343844 32.165411
      </g>
     </g>
     <g id="xtick_6">
-     <g id="line2d_16"/>
-     <g id="text_11">
+     <g id="line2d_22"/>
+     <g id="text_21">
       <!-- $2$ -->
-      <g style="fill: #665a75" transform="translate(379.616569 231.023906) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(363.283953 244.466502) scale(0.11 -0.11)">
        <use xlink:href="#CMR17-32" transform="scale(0.996264)"/>
       </g>
       <!-- right kick -->
-      <g style="fill: #665a75" transform="translate(360.201415 243.076487) scale(0.11 -0.11)">
+      <g style="fill: #665a75" transform="translate(343.868799 256.519083) scale(0.11 -0.11)">
        <use xlink:href="#Roboto-Regular-72" transform="scale(0.996264)"/>
        <use xlink:href="#Roboto-Regular-69" transform="translate(33.673742 0) scale(0.996264)"/>
        <use xlink:href="#Roboto-Regular-67" transform="translate(57.783282 0) scale(0.996264)"/>
@@ -990,188 +1196,214 @@ L 382.343844 32.165411
       </g>
      </g>
     </g>
+    <g id="text_22">
+     <!-- position $x$ -->
+     <g style="fill: #231533" transform="translate(298.748103 271.796769) scale(0.12 -0.12)">
+      <use xlink:href="#Roboto-Regular-70" transform="scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-6f" transform="translate(55.890387 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-73" transform="translate(112.677405 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-69" transform="translate(163.985032 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-74" transform="translate(188.094572 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-69" transform="translate(220.5728 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-6f" transform="translate(244.682341 0) scale(0.996264)"/>
+      <use xlink:href="#Roboto-Regular-6e" transform="translate(301.469359 0) scale(0.996264)"/>
+      <use xlink:href="#NewTXMI-47" transform="translate(380.971154 0) scale(0.996264)"/>
+     </g>
+    </g>
    </g>
-   <g id="matplotlib.axis_4"/>
-   <g id="line2d_17">
-    <path d="M 235.932189 151.611333 
-L 239.761024 153.295947 
-L 243.589859 154.722324 
-L 247.418694 155.890465 
-L 251.24753 156.800369 
-L 255.076365 157.452037 
-L 258.9052 157.845468 
-L 262.734035 157.980662 
-L 266.562871 157.85762 
-L 270.391706 157.476341 
-L 274.220541 156.836826 
-L 278.049376 155.939074 
-L 281.878211 154.783086 
-L 285.707047 153.368861 
-L 289.535882 151.696399 
-L 293.364717 149.765701 
-L 297.193552 147.576766 
-L 301.022387 145.129595 
-L 304.851223 142.424187 
-L 308.680058 139.460543 
-L 312.508893 136.238662 
-L 316.337728 132.758544 
-L 320.166564 129.02019 
-L 324.761166 124.193292 
-L 329.355768 118.994534 
-L 333.95037 113.423916 
-L 338.544973 107.481436 
-L 343.139575 101.167096 
-L 347.734177 94.480896 
-L 352.328779 87.422834 
-L 356.923382 79.992912 
-L 361.517984 72.19113 
-L 366.878353 62.619059 
-L 372.238722 52.540845 
-L 377.599092 41.956487 
-L 382.959461 30.865986 
-L 388.31983 19.269341 
-L 388.31983 19.269341 
-" clip-path="url(#pa137f986a6)" style="fill: none; stroke: #7a53ec; stroke-width: 2.2; stroke-linecap: square"/>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_7">
+     <g id="line2d_23">
+      <path d="M 230.321047 206.988646 
+L 418.19976 206.988646 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_24"/>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_25">
+      <path d="M 230.321047 172.629108 
+L 418.19976 172.629108 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_26"/>
+    </g>
+    <g id="ytick_9">
+     <g id="line2d_27">
+      <path d="M 230.321047 138.26957 
+L 418.19976 138.26957 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_28"/>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_29">
+      <path d="M 230.321047 103.910032 
+L 418.19976 103.910032 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_30"/>
+    </g>
+    <g id="ytick_11">
+     <g id="line2d_31">
+      <path d="M 230.321047 69.550495 
+L 418.19976 69.550495 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_32"/>
+    </g>
+    <g id="ytick_12">
+     <g id="line2d_33">
+      <path d="M 230.321047 35.190957 
+L 418.19976 35.190957 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #c8bbd8; stroke-opacity: 0.55; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_34"/>
+    </g>
    </g>
-   <g id="line2d_18">
-    <path d="M 262.824126 189.434564 
-L 382.343844 63.619242 
-" clip-path="url(#pa137f986a6)" style="fill: none; stroke-dasharray: 5.6,4.2; stroke-dashoffset: 0; stroke: #b7791f; stroke-width: 1.4"/>
+   <g id="line2d_35">
+    <path d="M 263.721707 165.671302 
+L 266.396697 167.511541 
+L 269.071687 169.069687 
+L 271.746677 170.34574 
+L 274.421667 171.339702 
+L 277.096657 172.05157 
+L 279.771647 172.481346 
+L 281.911639 172.622061 
+L 284.051631 172.582236 
+L 286.191623 172.361872 
+L 288.331615 171.960969 
+L 291.006606 171.205957 
+L 293.681596 170.168852 
+L 296.356586 168.849655 
+L 299.031576 167.248365 
+L 301.706566 165.364983 
+L 304.381556 163.199508 
+L 307.056546 160.751941 
+L 309.731536 158.022281 
+L 312.406526 155.010529 
+L 315.616514 151.024064 
+L 318.826502 146.631386 
+L 322.03649 141.832495 
+L 325.246478 136.627391 
+L 328.456466 131.016073 
+L 331.666454 124.998543 
+L 335.41144 117.464682 
+L 339.156426 109.37792 
+L 342.901413 100.738257 
+L 346.646399 91.545692 
+L 350.391385 81.800226 
+L 354.671369 69.985529 
+L 358.951353 57.448675 
+L 363.231337 44.189664 
+L 367.511321 30.208496 
+L 370.186311 21.103546 
+L 370.186311 21.103546 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #7a53ec; stroke-width: 2.2; stroke-linecap: square"/>
    </g>
-   <g id="patch_5">
-    <path d="M 218.004231 219.315703 
-L 418.19976 219.315703 
-" style="fill: none; stroke: #c8bbd8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   <g id="line2d_36">
+    <path d="M 282.509578 206.988646 
+L 366.011229 69.550495 
+" clip-path="url(#pa998396906)" style="fill: none; stroke-dasharray: 5.6,4.2; stroke-dashoffset: 0; stroke: #b7791f; stroke-width: 1.4"/>
    </g>
-   <g id="text_12">
-    <g id="patch_6">
-     <path d="M 239.437503 186.561257 
-L 256.095344 186.561257 
-L 256.095344 172.17742 
-L 239.437503 172.17742 
+   <g id="text_23">
+    <g id="patch_12">
+     <path d="M 371.731361 41.829658 
+L 416.279895 41.829658 
+L 416.279895 28.552255 
+L 371.731361 28.552255 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $\varphi(2)=4$ -->
+    <g style="fill: #16877f" transform="translate(372.691361 38.394945) scale(0.12 -0.12)">
+     <use xlink:href="#NewTXMI-69" transform="scale(0.996264)"/>
+     <use xlink:href="#txsys-b9" transform="translate(63.661249 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-32" transform="translate(100.8219 0) scale(0.996264)"/>
+     <use xlink:href="#txsys-ba" transform="translate(146.512377 0) scale(0.996264)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(212.343148 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-34" transform="translate(303.379432 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_24">
+    <g id="patch_13">
+     <path d="M 232.240912 188.544885 
+L 276.789446 188.544885 
+L 276.789446 175.267482 
+L 232.240912 175.267482 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $\varphi(0)=0$ -->
+    <g style="fill: #16877f" transform="translate(233.200912 185.110172) scale(0.12 -0.12)">
+     <use xlink:href="#NewTXMI-69" transform="scale(0.996264)"/>
+     <use xlink:href="#txsys-b9" transform="translate(63.661249 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-30" transform="translate(100.8219 0) scale(0.996264)"/>
+     <use xlink:href="#txsys-ba" transform="translate(146.512377 0) scale(0.996264)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(212.343148 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-30" transform="translate(303.379432 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_25">
+    <g id="patch_14">
+     <path d="M 329.145519 154.528943 
+L 373.694053 154.528943 
+L 373.694053 141.251539 
+L 329.145519 141.251539 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $\varphi(1)=1$ -->
+    <g style="fill: #231533" transform="translate(330.105519 151.094229) scale(0.12 -0.12)">
+     <use xlink:href="#NewTXMI-69" transform="scale(0.996264)"/>
+     <use xlink:href="#txsys-b9" transform="translate(63.661249 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-31" transform="translate(100.8219 0) scale(0.996264)"/>
+     <use xlink:href="#txsys-ba" transform="translate(146.512377 0) scale(0.996264)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(212.343148 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-31" transform="translate(303.379432 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_26">
+    <g id="patch_15">
+     <path d="M 262.665505 205.037464 
+L 278.041971 205.037464 
+L 278.041971 191.76006 
+L 262.665505 191.76006 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- $+1$ -->
-    <g style="fill: #16877f" transform="translate(240.477503 182.918027) scale(0.13 -0.13)">
+    <g style="fill: #16877f" transform="translate(263.625505 201.674472) scale(0.12 -0.12)">
      <use xlink:href="#txsys-b8" transform="scale(0.996264)"/>
      <use xlink:href="#CMR17-31" transform="translate(63.362352 0) scale(0.996264)"/>
     </g>
    </g>
-   <g id="text_13">
-    <g id="patch_7">
-     <path d="M 389.072626 56.656936 
-L 405.730467 56.656936 
-L 405.730467 42.2731 
-L 389.072626 42.2731 
+   <g id="text_27">
+    <g id="patch_16">
+     <path d="M 370.478836 60.727404 
+L 385.855302 60.727404 
+L 385.855302 47.450001 
+L 370.478836 47.450001 
 z
 " style="fill: #ffffff"/>
     </g>
     <!-- $+1$ -->
-    <g style="fill: #16877f" transform="translate(390.112626 53.013707) scale(0.13 -0.13)">
+    <g style="fill: #16877f" transform="translate(371.438836 57.364413) scale(0.12 -0.12)">
      <use xlink:href="#txsys-b8" transform="scale(0.996264)"/>
      <use xlink:href="#CMR17-31" transform="translate(63.362352 0) scale(0.996264)"/>
     </g>
    </g>
-   <g id="text_14">
-    <g id="patch_8">
-     <path d="M 329.312767 150.496738 
-L 403.783487 150.496738 
-L 403.783487 132.752746 
-L 329.312767 132.752746 
+   <g id="text_28">
+    <g id="patch_17">
+     <path d="M 237.253701 53.577649 
+L 316.870238 53.577649 
+L 316.870238 40.16875 
+L 237.253701 40.16875 
 z
 " style="fill: #ffffff"/>
     </g>
-    <!-- $\frac{1}{2}\varphi''\,\Delta x^2=+1$ -->
-    <g style="fill: #16877f" transform="translate(330.352767 144.988493) scale(0.13 -0.13)">
-     <defs>
-      <path id="txsys-30" d="M 1901 2630 
-C 1901 2854 1670 3008 1466 3008 
-C 1229 3008 1114 2778 1050 2586 
-L 384 646 
-C 365 595 320 480 320 422 
-C 320 365 358 288 422 288 
-C 518 288 627 422 672 493 
-L 1722 2150 
-C 1811 2285 1901 2464 1901 2630 
-z
-" transform="scale(0.015625)"/>
-      <path id="txmiaX-1" d="M 3955 0 
-L 2163 4320 
-L 2054 4320 
-L 154 0 
-L 3955 0 
-z
-M 3206 269 
-L 576 269 
-L 1946 3366 
-L 3206 269 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#CMR17-31" transform="translate(0 39.252796) scale(0.727268)"/>
-     <use xlink:href="#CMR17-32" transform="translate(0 -34.371124) scale(0.727268)"/>
-     <use xlink:href="#NewTXMI-69" transform="translate(37.338892 0) scale(0.996264)"/>
-     <use xlink:href="#txsys-30" transform="translate(94.564223 36.164371) scale(0.727268)"/>
-     <use xlink:href="#txsys-30" transform="translate(116.164086 36.164371) scale(0.727268)"/>
-     <use xlink:href="#txmiaX-1" transform="translate(156.321023 0) scale(0.996264)"/>
-     <use xlink:href="#NewTXMI-47" transform="translate(220.380756 0) scale(0.996264)"/>
-     <use xlink:href="#CMR17-32" transform="translate(269.446682 36.164371) scale(0.727268)"/>
-     <use xlink:href="#txmiaX-3d" transform="translate(330.972598 0) scale(0.996264)"/>
-     <use xlink:href="#txsys-b8" transform="translate(422.008882 0) scale(0.996264)"/>
-     <use xlink:href="#CMR17-31" transform="translate(485.371234 0) scale(0.996264)"/>
-     <path d="M 0 22.814455 
-L 33.353851 22.814455 
-L 33.353851 28.393509 
-L 0 28.393509 
-L 0 22.814455 
-z
-"/>
-    </g>
-   </g>
-   <g id="text_15">
-    <!-- $0$ -->
-    <g style="fill: #16877f" transform="translate(248.470737 150.342525) scale(0.135 -0.135)">
-     <use xlink:href="#CMR17-30" transform="scale(0.996264)"/>
-    </g>
-   </g>
-   <g id="text_16">
-    <!-- $4$ -->
-    <g style="fill: #16877f" transform="translate(367.990456 28.930739) scale(0.135 -0.135)">
-     <defs>
-      <path id="CMR17-34" d="M 2150 4122 
-C 2150 4256 2144 4256 2029 4256 
-L 128 1254 
-L 128 1088 
-L 1779 1088 
-L 1779 457 
-C 1779 224 1766 160 1318 160 
-L 1197 160 
-L 1197 0 
-C 1402 0 1747 0 1965 0 
-C 2182 0 2528 0 2733 0 
-L 2733 160 
-L 2611 160 
-C 2163 160 2150 224 2150 457 
-L 2150 1088 
-L 2803 1088 
-L 2803 1254 
-L 2150 1254 
-L 2150 4122 
-z
-M 1798 3703 
-L 1798 1254 
-L 256 1254 
-L 1798 3703 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#CMR17-34" transform="scale(0.996264)"/>
-    </g>
-   </g>
-   <g id="text_17">
-    <!-- average $\frac{0+4}{2}=2$ -->
-    <g style="fill: #16877f" transform="translate(225.872264 86.830368) scale(0.13 -0.13)">
+    <!-- average height -->
+    <g style="fill: #16877f" transform="translate(238.213701 50.083162) scale(0.12 -0.12)">
      <use xlink:href="#Roboto-Regular-61" transform="scale(0.996264)"/>
      <use xlink:href="#Roboto-Regular-76" transform="translate(53.399772 0) scale(0.996264)"/>
      <use xlink:href="#Roboto-Regular-65" transform="translate(101.021241 0) scale(0.996264)"/>
@@ -1179,24 +1411,73 @@ z
      <use xlink:href="#Roboto-Regular-61" transform="translate(185.404799 0) scale(0.996264)"/>
      <use xlink:href="#Roboto-Regular-67" transform="translate(239.501953 0) scale(0.996264)"/>
      <use xlink:href="#Roboto-Regular-65" transform="translate(295.39234 0) scale(0.996264)"/>
-     <use xlink:href="#CMR17-30" transform="translate(373.897932 39.252796) scale(0.727268)"/>
-     <use xlink:href="#txsys-b8" transform="translate(407.251782 39.252796) scale(0.727268)"/>
-     <use xlink:href="#CMR17-34" transform="translate(453.506033 39.252796) scale(0.727268)"/>
-     <use xlink:href="#CMR17-32" transform="translate(413.70199 -34.371124) scale(0.727268)"/>
-     <use xlink:href="#txmiaX-3d" transform="translate(515.72933 0) scale(0.996264)"/>
-     <use xlink:href="#CMR17-32" transform="translate(606.765614 0) scale(0.996264)"/>
-     <path d="M 373.897932 22.814455 
-L 486.859883 22.814455 
-L 486.859883 28.393509 
-L 373.897932 28.393509 
-L 373.897932 22.814455 
+     <use xlink:href="#Roboto-Regular-68" transform="translate(372.702418 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-65" transform="translate(427.496954 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-69" transform="translate(480.199344 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-67" transform="translate(504.308884 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-68" transform="translate(560.199271 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-74" transform="translate(614.993807 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="text_29">
+    <g id="patch_18">
+     <path d="M 278.765527 73.28615 
+L 316.870238 73.28615 
+L 316.870238 56.881359 
+L 278.765527 56.881359 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- $\frac{0+4}{2}=2$ -->
+    <g style="fill: #16877f" transform="translate(279.725527 68.201617) scale(0.12 -0.12)">
+     <use xlink:href="#CMR17-30" transform="translate(0 39.252796) scale(0.727268)"/>
+     <use xlink:href="#txsys-b8" transform="translate(33.353851 39.252796) scale(0.727268)"/>
+     <use xlink:href="#CMR17-34" transform="translate(79.608101 39.252796) scale(0.727268)"/>
+     <use xlink:href="#CMR17-32" transform="translate(39.804058 -34.371124) scale(0.727268)"/>
+     <use xlink:href="#txmiaX-3d" transform="translate(141.831398 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-32" transform="translate(232.867682 0) scale(0.996264)"/>
+     <path d="M 0 22.814455 
+L 112.961952 22.814455 
+L 112.961952 28.393509 
+L 0 28.393509 
+L 0 22.814455 
 z
 "/>
     </g>
    </g>
-   <g id="text_18">
+   <g id="text_30">
+    <g id="patch_19">
+     <path d="M 273.769765 89.933012 
+L 316.870238 89.933012 
+L 316.870238 76.655608 
+L 273.769765 76.655608 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <!-- start $+1$ -->
+    <g style="fill: #16877f" transform="translate(274.729765 86.57002) scale(0.12 -0.12)">
+     <use xlink:href="#Roboto-Regular-73" transform="scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-74" transform="translate(51.307627 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-61" transform="translate(83.785855 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-72" transform="translate(137.883009 0) scale(0.996264)"/>
+     <use xlink:href="#Roboto-Regular-74" transform="translate(173.947793 0) scale(0.996264)"/>
+     <use xlink:href="#txsys-b8" transform="translate(231.033709 0) scale(0.996264)"/>
+     <use xlink:href="#CMR17-31" transform="translate(294.396061 0) scale(0.996264)"/>
+    </g>
+   </g>
+   <g id="patch_20">
+    <path d="M 230.321047 232.7583 
+L 230.321047 18.011188 
+" style="fill: none; stroke: #c8bbd8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 230.321047 232.7583 
+L 418.19976 232.7583 
+" style="fill: none; stroke: #c8bbd8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_31">
     <!-- (b) With second order -->
-    <g style="fill: #231533" transform="translate(218.004231 12.011188) scale(0.115 -0.115)">
+    <g style="fill: #231533" transform="translate(230.321047 12.011188) scale(0.115 -0.115)">
      <defs>
       <path id="Roboto-Regular-62" d="M 3302 1657 
 L 3302 1709 
@@ -1265,44 +1546,44 @@ z
      <use xlink:href="#Roboto-Regular-72" transform="translate(920.24882 0) scale(0.996264)"/>
     </g>
    </g>
-   <g id="line2d_19">
-    <path d="M 262.824126 157.980734 
-L 382.343844 32.165411 
-" clip-path="url(#pa137f986a6)" style="fill: none; stroke: #16877f; stroke-width: 2; stroke-linecap: square"/>
+   <g id="line2d_37">
+    <path d="M 282.509578 172.629108 
+L 366.011229 35.190957 
+" clip-path="url(#pa998396906)" style="fill: none; stroke: #16877f; stroke-width: 2; stroke-linecap: square"/>
    </g>
-   <g id="patch_9">
-    <path d="M 262.824126 189.434564 
-Q 262.824126 173.707649 262.824126 160.782416 
+   <g id="patch_22">
+    <path d="M 282.509578 206.988646 
+Q 282.509578 189.808877 282.509578 175.43079 
 " style="fill: none; stroke: #16877f; stroke-width: 2.6; stroke-linecap: round"/>
-    <path d="M 260.184126 165.822416 
-L 262.824126 160.782416 
-L 265.464126 165.822416 
+    <path d="M 279.869578 180.47079 
+L 282.509578 175.43079 
+L 285.149578 180.47079 
 z
 " style="fill: #16877f; stroke: #16877f; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
-   <g id="patch_10">
-    <path d="M 322.583985 126.526903 
-Q 322.583985 110.799988 322.583985 97.874754 
+   <g id="patch_23">
+    <path d="M 324.260403 138.26957 
+Q 324.260403 121.089801 324.260403 106.711714 
 " style="fill: none; stroke: #16877f; stroke-width: 2.6; stroke-linecap: round"/>
-    <path d="M 319.943985 102.914754 
-L 322.583985 97.874754 
-L 325.223985 102.914754 
+    <path d="M 321.620403 111.751714 
+L 324.260403 106.711714 
+L 326.900403 111.751714 
 z
 " style="fill: #16877f; stroke: #16877f; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
-   <g id="patch_11">
-    <path d="M 382.343844 63.619242 
-Q 382.343844 47.892327 382.343844 34.967093 
+   <g id="patch_24">
+    <path d="M 366.011229 69.550495 
+Q 366.011229 52.370726 366.011229 37.992639 
 " style="fill: none; stroke: #16877f; stroke-width: 2.6; stroke-linecap: round"/>
-    <path d="M 379.703844 40.007093 
-L 382.343844 34.967093 
-L 384.983844 40.007093 
+    <path d="M 363.371229 43.032639 
+L 366.011229 37.992639 
+L 368.651229 43.032639 
 z
 " style="fill: #16877f; stroke: #16877f; stroke-width: 2.6; stroke-linecap: round"/>
    </g>
-   <g id="line2d_20">
+   <g id="line2d_38">
     <defs>
-     <path id="md339e8655e" d="M 0 3.25 
+     <path id="m810a56f28f" d="M 0 3.25 
 C 0.86191 3.25 1.688635 2.907559 2.298097 2.298097 
 C 2.907559 1.688635 3.25 0.86191 3.25 0 
 C 3.25 -0.86191 2.907559 -1.688635 2.298097 -2.298097 
@@ -1314,13 +1595,13 @@ C -1.688635 2.907559 -0.86191 3.25 0 3.25
 z
 " style="stroke: #231533"/>
     </defs>
-    <g clip-path="url(#pa137f986a6)">
-     <use xlink:href="#md339e8655e" x="322.583985" y="126.526903" style="fill: #231533; stroke: #231533"/>
+    <g clip-path="url(#pa998396906)">
+     <use xlink:href="#m810a56f28f" x="324.260403" y="138.26957" style="fill: #231533; stroke: #231533"/>
     </g>
    </g>
-   <g id="line2d_21">
+   <g id="line2d_39">
     <defs>
-     <path id="m8a80d6f144" d="M 0 3.25 
+     <path id="m16a2db71f0" d="M 0 3.25 
 C 0.86191 3.25 1.688635 2.907559 2.298097 2.298097 
 C 2.907559 1.688635 3.25 0.86191 3.25 0 
 C 3.25 -0.86191 2.907559 -1.688635 2.298097 -2.298097 
@@ -1332,32 +1613,32 @@ C -1.688635 2.907559 -0.86191 3.25 0 3.25
 z
 " style="stroke: #16877f; stroke-width: 1.7"/>
     </defs>
-    <g clip-path="url(#pa137f986a6)">
-     <use xlink:href="#m8a80d6f144" x="262.824126" y="157.980734" style="fill: #ffffff; stroke: #16877f; stroke-width: 1.7"/>
-     <use xlink:href="#m8a80d6f144" x="382.343844" y="32.165411" style="fill: #ffffff; stroke: #16877f; stroke-width: 1.7"/>
+    <g clip-path="url(#pa998396906)">
+     <use xlink:href="#m16a2db71f0" x="282.509578" y="172.629108" style="fill: #ffffff; stroke: #16877f; stroke-width: 1.7"/>
+     <use xlink:href="#m16a2db71f0" x="366.011229" y="35.190957" style="fill: #ffffff; stroke: #16877f; stroke-width: 1.7"/>
     </g>
    </g>
-   <g id="line2d_22">
+   <g id="line2d_40">
     <defs>
-     <path id="m3d7ba13259" d="M -0 6.010408 
+     <path id="mcb48801bea" d="M -0 6.010408 
 L 6.010408 0 
 L 0 -6.010408 
 L -6.010408 -0 
 z
 " style="stroke: #ffffff; stroke-linejoin: miter"/>
     </defs>
-    <g clip-path="url(#pa137f986a6)">
-     <use xlink:href="#m3d7ba13259" x="322.583985" y="95.073073" style="fill: #16877f; stroke: #ffffff; stroke-linejoin: miter"/>
+    <g clip-path="url(#pa998396906)">
+     <use xlink:href="#mcb48801bea" x="324.260403" y="103.910032" style="fill: #16877f; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
    </g>
   </g>
  </g>
  <defs>
-  <clipPath id="pa2f562af52">
-   <rect x="10.410756" y="18.011188" width="200.195529" height="201.304516"/>
+  <clipPath id="pf2723d8e8f">
+   <rect x="34.38186" y="18.011188" width="187.878713" height="214.747112"/>
   </clipPath>
-  <clipPath id="pa137f986a6">
-   <rect x="218.004231" y="18.011188" width="200.195529" height="201.304516"/>
+  <clipPath id="pa998396906">
+   <rect x="230.321047" y="18.011188" width="187.878713" height="214.747112"/>
   </clipPath>
  </defs>
 </svg>

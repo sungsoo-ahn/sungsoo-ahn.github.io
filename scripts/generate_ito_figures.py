@@ -233,57 +233,68 @@ def split():
     save(fig, "ito_split")
 
 
+def kick_axes(ax, xlim, title, height_label=True):
+    """Position on the horizontal axis, height phi on the vertical axis, with the three positions of the example."""
+    bfs.clean_axes(ax)
+    ax.margins(0)
+    ax.set(xlim=xlim, ylim=(-1.75, 4.5))
+    ax.set_yticks(range(-1, 5), [f"${v}$" for v in range(-1, 5)])
+    ax.grid(axis="y", color=bfs.SPINE, lw=0.5, alpha=0.55)
+    ax.set_axisbelow(True)
+    ax.set_xticks([0, 1, 2], ["$0$\nleft kick", "$1$\nstart", "$2$\nright kick"])
+    ax.tick_params(length=0)
+    ax.set_xlabel("position $x$")
+    if height_label:
+        ax.set_ylabel(r"height $\varphi$")
+    ax.set_title(title, loc="left")
+
+
+BACKED = dict(boxstyle="square,pad=0.08", fc="white", ec="none")            # keeps labels clear of grid lines
+
+
 def step():
     """Two opposite kicks on phi = x^2 from x_k = 1: the first-order parts cancel, the second-order parts add."""
     phi = lambda z: z**2
     line = lambda z: 1 + 2 * (z - 1)
     first, second = line(2) - 1, phi(2) - line(2)
     assert (first, second) == (2, 1) and (line(0) - 1, phi(0) - line(0)) == (-2, 1)
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(WIDTH, 3.55), layout="constrained", sharey=True, width_ratios=(1.12, 1))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(WIDTH, 3.85), layout="constrained", width_ratios=(1.35, 1))
     x = np.linspace(-0.45, 2.1, 200)
     ax.plot(x, phi(x), color=bfs.PURPLE, lw=2.2)
     ax.plot([-0.2, 2.1], [line(-0.2), line(2.1)], color=bfs.AMBER, lw=1.4, ls=(0, (4, 3)))
     ax.plot([0, 2], [1, 1], color=bfs.MUTED, lw=1, ls=(0, (2, 2)))
-    for z in (0, 1, 2):
-        ax.plot([z, z], [-1.95, min(1, line(z))], color=bfs.SPINE, lw=0.9, ls=(0, (3, 3)), zorder=0)
     arrow(ax, (2, 1), (2, 3), bfs.AMBER, 2.6)
     arrow(ax, (2, 3), (2, 4), bfs.TEAL, 2.6)
     arrow(ax, (-0.05, 1), (-0.05, -1), bfs.AMBER, 2.6)                 # side by side, because they overlap
     arrow(ax, (0.05, -1), (0.05, 0), bfs.TEAL, 2.6)
     ax.plot(1, 1, "o", color=bfs.TEXT, ms=6.5, zorder=7)
     ax.plot([0, 2], [0, 4], "o", mfc="white", mec=bfs.TEXT, mew=1.6, ms=6.5, zorder=7, ls="none")
-    for px, py, label, color, ha in ((2.12, 2, "$+2$", bfs.AMBER, "left"), (2.12, 3.5, "$+1$", bfs.TEAL, "left"),
-                                     (-0.17, 0.35, "$-2$", bfs.AMBER, "right"), (0.2, -1.06, "$+1$", bfs.TEAL, "left")):
-        ax.text(px, py, label, color=color, ha=ha, va="center", fontsize=13.5)
-    ax.text(1.42, 2.55, r"$\varphi=x^2$", color=bfs.PURPLE, ha="right", va="center", fontsize=13.5)
-    ax.text(1.36, 1.36, "tangent", color=bfs.AMBER, ha="left", va="center", fontsize=11.5)
-    bare(ax)
-    ax.margins(0)
-    ax.set(xlim=(-0.62, 2.55), ylim=(-1.95, 4.35))
-    ax.set_xticks([0, 1, 2], ["$0$\nleft kick", "$x_k=1$\nstart", "$2$\nright kick"])
-    ax.tick_params(axis="x", length=0)
-    ax.set_title("(a) Two possible kicks", loc="left")
+    for px, py, label, color, ha in ((2.12, 2, "$+2$", bfs.AMBER, "left"), (2.12, 3.45, "$+1$", bfs.TEAL, "left"),
+                                     (-0.17, 0.62, "$-2$", bfs.AMBER, "right"), (0.24, -1.22, "$+1$", bfs.TEAL, "left"),
+                                     (1.86, 4.12, r"$\varphi(2)=4$", bfs.TEXT, "right"), (-0.2, -0.32, r"$\varphi(0)=0$", bfs.TEXT, "right"),
+                                     (0.98, 1.42, r"$\varphi(1)=1$", bfs.TEXT, "right")):
+        ax.text(px, py, label, color=color, ha=ha, va="center", fontsize=13, bbox=BACKED, zorder=3)
+    ax.text(0.74, 0.22, "tangent", color=bfs.AMBER, ha="left", va="center", fontsize=11.5)
+    kick_axes(ax, (-1.05, 2.6), r"(a) Two kicks on $\varphi=x^2$")
 
     # The same four arrows, sorted by order and drawn from a common zero.
     for left, size, signs, color, name, term, total in (
             (0, first, (1, -1), bfs.AMBER, "first order", r"$\varphi'\,\Delta x$", "$2-2=0$"),
             (2.1, second, (1, 1), bfs.TEAL, "second order", r"$\frac{1}{2}\varphi''\,\Delta x^2$", "$1+1=2$")):
         mid = left + 0.5
-        bx.plot([left - 0.3, left + 1.3], [1, 1], color=bfs.MUTED, lw=1, ls=(0, (2, 2)))
-        for px, sign, kick in zip((left + 0.1, left + 0.9), signs, ("right", "left")):
+        bx.plot([left - 0.35, left + 1.35], [1, 1], color=bfs.MUTED, lw=1, ls=(0, (2, 2)))
+        for px, sign, kick in zip((left + 0.05, left + 0.95), signs, ("right", "left")):
             arrow(bx, (px, 1), (px, 1 + sign * size), color, 2.6)
             bx.text(px, 1 - 0.13 * sign, kick, ha="center", va="top" if sign > 0 else "bottom", fontsize=11, color=bfs.MUTED)
-        bx.text(mid, 4.12, name, ha="center", va="center", fontsize=12.5, color=color)
-        bx.text(mid, 3.52, term, ha="center", va="center", fontsize=13.5, color=color)
-        bx.text(mid, -1.62, total, ha="center", va="center", fontsize=13.5, color=color)
-    bare(bx)
-    bx.spines[:].set_visible(False)
-    bx.set_xlim(-0.45, 3.55)
-    bx.set_xticks([0.5, 2.6], ["cancel", "add up"])
-    bx.tick_params(axis="x", length=0)
-    for label, color in zip(bx.get_xticklabels(), (bfs.AMBER, bfs.TEAL)):
-        label.set_color(color)
-    bx.set_title("(b) Add them, order by order", loc="left")
+            bx.text(px, 1 + sign * (size + 0.1), f"${'+' if sign > 0 else '-'}{size}$", ha="center", va="bottom" if sign > 0 else "top",
+                    fontsize=12.5, color=color)
+        bx.text(mid, 4.35, name, ha="center", va="center", fontsize=12, color=color)
+        bx.text(mid, 3.8, term, ha="center", va="center", fontsize=13, color=color)
+        bx.text(mid, -1.85, total, ha="center", va="center", fontsize=13.5, color=color)
+        bx.text(mid, -2.35, "cancel" if signs[1] < 0 else "add up", ha="center", va="center", fontsize=12, color=color)
+    bx.axis("off")
+    bx.set(xlim=(-0.45, 3.55), ylim=(-2.6, 4.5))
+    bx.set_title("(b) The four changes", loc="left")
     save(fig, "ito_step")
 
 
@@ -292,36 +303,29 @@ def midpoint():
     phi = lambda z: z**2
     line = lambda z: 1 + 2 * (z - 1)
     x = np.linspace(-0.45, 2.1, 200)
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.45), layout="constrained", sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.85), layout="constrained", sharey=True)
     for ax, ends, color, title in ((axes[0], line, bfs.AMBER, "(a) First order only"), (axes[1], phi, bfs.TEAL, "(b) With second order")):
         left, right = ends(0), ends(2)
         middle = (left + right) / 2
-        for z in (0, 1, 2):
-            ax.plot([z, z], [-1.95, ends(z) if z != 1 else 1], color=bfs.SPINE, lw=0.9, ls=(0, (3, 3)), zorder=0)
         ax.plot(x, phi(x), color=bfs.PURPLE, lw=2.2, alpha=0.3 if ends is line else 1)
-        if ends is phi:
+        if ends is line:
+            labels = [(2.16, 2.95, "$1+2=3$", color, "left"), (0.2, -1.05, "$1-2=-1$", color, "left"), (1.14, 0.72, r"$\varphi(1)=1$", bfs.TEXT, "left")]
+        else:
             ax.plot([0, 2], [line(0), line(2)], color=bfs.AMBER, lw=1.4, ls=(0, (4, 3)))
             for z in (0, 1, 2):
                 arrow(ax, (z, line(z)), (z, line(z) + 1), bfs.TEAL, 2.6)
-            ax.plot(1, 1, "o", color=bfs.TEXT, ms=6.5, zorder=7)
-            for px, py, label, ha in ((-0.13, -0.68, "$+1$", "right"), (2.13, 3.45, "$+1$", "left"),
-                                      (1.13, 0.52, r"$\frac{1}{2}\varphi''\,\Delta x^2=+1$", "left")):
-                ax.text(px, py, label, color=bfs.TEAL, ha=ha, va="center", fontsize=13,
-                        bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none"), zorder=3)
+            ax.plot(1, 1, "o", color=bfs.TEXT, ms=6.5, zorder=8)
+            labels = [(2.16, 4.0, r"$\varphi(2)=4$", color, "left"), (-0.16, -0.27, r"$\varphi(0)=0$", color, "right"), (1.14, 0.72, r"$\varphi(1)=1$", bfs.TEXT, "left"),
+                      (-0.13, -0.75, "$+1$", color, "right"), (2.13, 3.45, "$+1$", color, "left")]
+        for dy, words in ((1.66, "average height"), (1.13, rf"$\frac{{{left:g}+{right:g}}}{{2}}={middle:g}$"),
+                          (0.6, "no change" if middle == 1 else "start $+1$")):
+            labels.append((0.8, middle + dy, words, color, "right"))
+        for px, py, label, ink, ha in labels:
+            ax.text(px, py, label, color=ink, ha=ha, va="center", fontsize=12, bbox=BACKED, zorder=2)
         ax.plot([0, 2], [left, right], color=color, lw=2.0, zorder=4)
         ax.plot([0, 2], [left, right], "o", mfc="white", mec=color, mew=1.7, ms=6.5, zorder=8, ls="none")
         ax.plot(1, middle, "D", mfc=color, mec="white", mew=1.0, ms=8.5, zorder=9)
-        for px, py, value, ha in ((-0.13, left + (0.36 if ends is phi else 0), left, "right"),
-                                  (2.13 if ends is line else 1.87, right + (0.22 if ends is phi else 0), right, "left" if ends is line else "right")):
-            ax.text(px, py, f"${value:g}$", color=color, ha=ha, va="center", fontsize=13.5)
-        ax.text(0.86, middle + 0.12, rf"average $\frac{{{left:g}+{right:g}}}{{2}}={middle:g}$", color=color, ha="right", va="bottom", fontsize=13)
-        bare(ax)
-        ax.margins(0)
-        ax.set(xlim=(-0.75, 2.6), ylim=(-1.95, 4.45))
-        ax.set_xticks([0, 1, 2], ["$0$\nleft kick", "$x_k=1$\nstart", "$2$\nright kick"])
-        ax.tick_params(axis="x", length=0)
-        ax.set_title(title, loc="left")
-    axes[0].text(1.66, 3.55, r"$\varphi=x^2$", color=bfs.PURPLE, ha="right", va="center", fontsize=13)
+        kick_axes(ax, (-1.25, 3.25), title, height_label=ends is line)
     save(fig, "ito_midpoint")
 
 
