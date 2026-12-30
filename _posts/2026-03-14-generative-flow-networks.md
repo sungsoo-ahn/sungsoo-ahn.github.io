@@ -84,17 +84,19 @@ Maximum entropy RL comes closer — it augments the reward with an entropy bonus
 
 ### DAG of States
 
-GFlowNets construct objects step by step, like assembling a molecule atom by atom. The construction process is represented as a directed acyclic graph (DAG): a graph with directed edges and no cycles, so every path eventually terminates. The DAG has three types of nodes:
+Suppose we start with a benzene ring and attach two groups on opposite sides of the ring. At each step we choose either a hydroxyl group (–OH) or a methyl group (–CH₃). How many different molecules can we make?
 
-- A single initial state $$s_0$$, such as an empty molecule.
-- **Intermediate states** represent partially constructed objects (e.g., a molecule with some atoms added).
-- **Terminal states** $$x \in \mathcal{X}$$ are the completed objects.
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_molecules.svg" alt="Benzene branches to phenol or toluene. Both lead to p-cresol. Phenol can also give hydroquinone, and toluene can also give p-xylene." class="img-fluid mx-auto d-block" zoomable=true caption="The purple path adds –OH first and the teal path adds –CH₃ first. Both end at p-cresol. This example illustrates the construction process in <a href='https://jmlr.org/papers/v24/22-0364.html'>Bengio et al. (2023)</a>." %}
 
-Each edge $$(s_{t-1}, s_t)$$ in the DAG represents an action, such as adding an atom, appending an amino acid, or placing a node. Multiple trajectories can lead to the same terminal object $$x$$, because different construction orders can produce the same result.
+There are four sequences of choices but only three molecules. Look at p-cresol. Can we tell from its structure whether we went through phenol or toluene? The molecule keeps no record of which group we added first.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_molecules.svg" alt="Carbon and oxygen can be added in either order to form the same C–O skeleton." class="img-fluid mx-auto d-block" zoomable=true caption="Start with an empty graph and add one heavy atom at a time. The two middle arrows lead to the same C–O bond. Hydrogens are omitted. This toy example illustrates the construction idea in <a href='https://jmlr.org/papers/v24/22-0364.html'>Bengio et al. (2023)</a>." %}
+A GFlowNet represents this construction process as a **directed acyclic graph (DAG)**. Each node is a molecular structure and each arrow is an action that adds one group. The benzene ring itself contains a cycle, but the construction graph is acyclic because each step increases the number of groups on the ring.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_abstract.svg" alt="The empty graph branches into s₁ and s₂. Both have x₂ as a child." class="img-fluid mx-auto d-block" zoomable=true caption="Replace each partial molecule by a state label. The purple branch starts with carbon and the teal branch starts with oxygen. The middle object x₂ has two histories, even though it appears only once in the graph." %}
+- The **initial state** $$s_0$$ is the benzene ring.
+- The **intermediate states** $$s_1$$ and $$s_2$$ are phenol and toluene.
+- The **terminal states** $$x_1$$, $$x_2$$, and $$x_3$$ are the three completed molecules.
+
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_abstract.svg" alt="The two paths from s₀ through s₁ and s₂ merge at x₂, p-cresol." class="img-fluid mx-auto d-block" zoomable=true caption="Replace each structure by a state label and we recover the ticket example. Phenol and toluene play the roles of A and B. The two tickets for p-cresol belong to the same terminal state, x₂." %}
 
 ### Forward Policy
 
@@ -106,7 +108,7 @@ The probability of generating a specific object $$x$$ is the sum over all trajec
 
 $$p_\mathrm{F}(x) = \sum_{\tau \in \mathcal{T}(x)} p_\mathrm{F}(\tau)$$
 
-where $$\mathcal{T}(x)$$ is the set of all trajectories that terminate at $$x$$. For example, a molecule with three atoms A, B, C can be built as A→B→C or A→C→B or B→A→C, and so on — all producing the same molecule $$x$$. The total probability of generating $$x$$ is the sum over all these construction orders.
+where $$\mathcal{T}(x)$$ is the set of all trajectories that terminate at $$x$$. For p-cresol, the two trajectories are $$s_0 \to s_1 \to x_2$$ through phenol and $$s_0 \to s_2 \to x_2$$ through toluene. In the ticket example each has probability $$1/7$$, so we sample p-cresol with probability $$2/7$$.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_forward_policy.svg" alt="Two paths from the root to x₂ each have probability one seventh." class="img-fluid mx-auto d-block" zoomable=true caption="Follow the arrows from the left. Multiply the forward probabilities along each colored path, then add the two products. Together the paths deliver 2/7 of the probability to x₂. Pale arrows lead to other objects." %}
 

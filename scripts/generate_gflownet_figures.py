@@ -16,6 +16,7 @@ NAMES = ["s₀", "s₁", "s₂", "x₁", "x₂", "x₃"]
 # One entry per history, with its share of the terminal weight.
 ROUTES = [(1, 3, 4), (1, 4, 1), (2, 4, 1), (2, 5, 1)]
 WEIGHTS = [4, 2, 1]
+PRODUCTS = ["Hydroquinone", "p-Cresol", "p-Xylene"]
 
 
 class Drawing:
@@ -75,20 +76,73 @@ text {{font-family:Arial,Helvetica,sans-serif;font-weight:600;text-anchor:middle
             raise RuntimeError("Install rsvg-convert for PNG previews.")
 
 
+def benzene(d, x, y, left=None, right=None):
+    """Draw a benzene scaffold with optional substituents at opposite carbons."""
+    d.items.append(
+        f'<g transform="translate({x} {y})" fill="none" stroke="{INK}" '
+        'stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">'
+        '<path d="M-30 0 L-15 -26 H15 L30 0 L15 26 H-15 Z '
+        'M-11 -19 H11 M22 0 L11 19 M-11 19 L-22 0"/></g>'
+    )
+    for side, group in [(-1, left), (1, right)]:
+        if group is None:
+            continue
+        d.box(x + (30 if side > 0 else -49), y - 1.6, 19, 3.2, INK, 0)
+        if group == "OH":
+            d.text(x + side * 68, y, "HO" if side < 0 else "OH", bfs.PURPLE_STRONG, 22)
+        else:
+            d.text(x + side * 74, y, "H₃C" if side < 0 else "CH₃", T, 22)
+
+
+def molecules():
+    # Original two-step construction for the post's four histories. For the
+    # general DAG formalism see https://jmlr.org/papers/v24/22-0364.html.
+    d = Drawing(467)
+    for x, title in [(59, "Start"), (281, "First group"), (567, "Second group")]:
+        d.text(x, 23, title, MUTE, 22)
+
+    # Keep the OH-first route above and the methyl-first route below, as
+    # in the abstract DAG. Only the two routes to p-cresol are highlighted.
+    for start, end, color, label, label_y in [
+        ((108, 223), (205, 142), V, "+ OH", 131),
+        ((108, 277), (205, 358), T, "+ CH₃", 369),
+        ((357, 104), (455, 104), bfs.NEUTRAL, "+ OH", 80),
+        ((357, 142), (455, 226), V, "+ CH₃", 140),
+        ((357, 358), (455, 274), T, "+ OH", 360),
+        ((357, 396), (455, 396), bfs.NEUTRAL, "+ CH₃", 420),
+    ]:
+        d.arrow(start, end, color, pad=10)
+        d.text((start[0] + end[0]) / 2, label_y, label, INK, 21)
+
+    for x, y, width, shift, name, left, right, fill in [
+        (59, 250, 104, 0, "Benzene", None, None, bfs.PURPLE_SOFT),
+        (281, 123, 148, 26, "Phenol", "OH", None, bfs.PURPLE_LIGHT),
+        (281, 377, 148, -32, "Toluene", None, "CH₃", bfs.TEAL_LIGHT),
+        (567, 104, 216, 0, PRODUCTS[0], "OH", "OH", bfs.PURPLE_SOFT),
+        (567, 250, 216, -5, PRODUCTS[1], "OH", "CH₃", WHITE),
+        (567, 396, 216, 0, PRODUCTS[2], "CH₃", "CH₃", bfs.PURPLE_SOFT),
+    ]:
+        d.box(x - width / 2, y - 56, width, 112, fill, 16)
+        benzene(d, x + shift, y - 14, left, right)
+        d.text(x, y + 34, name, INK, 21)
+    d.items.append(
+        f'<rect x="459" y="194" width="216" height="112" rx="16" '
+        f'fill="none" stroke="{INK}" stroke-width="2.5"/>'
+    )
+    d.save("dag_molecules")
+
+
 def graph(mode):
     d = Drawing(455 if mode in ("forward_policy", "backward_policy") else 380)
     back = mode == "backward_policy"
     policy = back or mode == "forward_policy"
-    molecule = mode == "dag_molecules"
     example = mode.startswith("example")
     routes = ROUTES if mode != "example_tree" else [(1, 3, 4), (1, 4, 2), (2, 5, 1)]
     totals = [7] + [sum(n for i, j, n in routes if i == k) for k in (1, 2)] + WEIGHTS
     assert [sum(n for i, j, n in routes if j == k) for k in (3, 4, 5)] == WEIGHTS
     for x, title in zip(
         [68, 287, 536],
-        ["Start", "One atom", "Two atoms"]
-        if molecule
-        else ["Root", "Parent", "Start at x₂"]
+        ["Root", "Parent", "Start at x₂"]
         if back
         else ["Start", "First choice", "Object"],
     ):
@@ -96,15 +150,16 @@ def graph(mode):
     if example:
         d.text(635, 24, "w(x)", MUTE, 22)
     pts = POS.copy()
-    if molecule:
-        pts[3:] = [(497, y) for x, y in pts[3:]]
+    if mode == "dag_abstract":
+        pts[3:] = [(476, y) for x, y in pts[3:]]
     for i, j, n in [(0, 1, totals[1]), (0, 2, totals[2])] + routes:
         c = V if (i or j) == 1 else T
-        active = not policy or j not in (3, 5)
+        active = not (policy or mode == "dag_abstract") or j not in (3, 5)
         a, b = pts[i], pts[j]
         if back:
             a, b = b, a
-        d.arrow(a, b, c if active else LIGHT, animate=active and policy)
+        inactive = LIGHT if policy else bfs.NEUTRAL
+        d.arrow(a, b, c if active else inactive, animate=active and policy)
         if (example or policy) and active:
             p = Fraction(n, totals[j if back else i])
             x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
@@ -112,23 +167,13 @@ def graph(mode):
             d.text(x, y, p, bfs.PURPLE_STRONG if c == V else T)
     for i, (x, y) in enumerate(pts):
         c = [INK, V, T, INK, INK, INK][i]
-        if molecule:
-            if i < 3:
-                d.node(x, y, ["∅", "C", "O"][i], c, 29, c)
-            else:
-                d.box(x - 35, y - 36, 151, 72, bfs.PURPLE_SOFT, 36)
-                d.box(x, y - 3, 80, 6, INK)
-                for u, k in zip([x, x + 80], ["CC", "CO", "OO"][i - 3]):
-                    col = V if k == "C" else T
-                    d.node(u, y, k, col, 25, col)
-            continue
         if policy and i in (3, 5):
             c = MUTE
         d.node(x, y, NAMES[i], c, fill=c if i == (4 if back else 0) else WHITE)
         if example and i >= 3:
             d.text(635, y, totals[i])
         if mode == "dag_abstract" and i >= 3:
-            d.text(620, y, ["C–C", "C–O", "O–O"][i - 3], MUTE, 23)
+            d.text(593, y, PRODUCTS[i - 3], MUTE, 21)
     if policy:
         d.box(18, 378, 644, 65, bfs.PURPLE_SOFT)
         if back:
@@ -179,8 +224,8 @@ def detailed():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
+    molecules()
     for mode in (
-        "dag_molecules",
         "dag_abstract",
         "forward_policy",
         "backward_policy",
