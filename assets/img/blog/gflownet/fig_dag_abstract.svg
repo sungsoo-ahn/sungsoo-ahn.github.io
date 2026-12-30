@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="380" viewBox="0 0 680 380">
+<style>
+text {font-family:Arial,Helvetica,sans-serif;font-weight:600;text-anchor:middle}
+@media screen and (prefers-reduced-motion:no-preference) {
+.pulse {stroke-opacity:.85; stroke-dasharray:1 47; animation:travel 1.35s linear infinite}
+}
+@keyframes travel {to {stroke-dashoffset:-48}}
+</style>
+<rect width="100%" height="100%" fill="white"/>
+<text x="68" y="31.3" fill="#665A75" font-size="22">Start</text>
+<text x="287" y="31.3" fill="#665A75" font-size="22">First choice</text>
+<text x="536" y="31.3" fill="#665A75" font-size="22">Object</text>
+<path d="M105.8,187.0 L235.9,142.5" stroke="#7A53EC" stroke-width="4" stroke-linecap="round"/>
+<path fill="#7A53EC" d="M249.2,138.0 l-13.2,14.0 l-5.8,-17.0 Z"/>
+<path d="M105.8,213.0 L235.9,257.5" stroke="#16877F" stroke-width="4" stroke-linecap="round"/>
+<path fill="#16877F" d="M249.2,262.0 l-19.0,3.0 l5.8,-17.0 Z"/>
+<path d="M326.2,117.0 L473.1,86.8" stroke="#7A53EC" stroke-width="4" stroke-linecap="round"/>
+<path fill="#7A53EC" d="M486.8,84.0 l-14.8,12.2 l-3.6,-17.6 Z"/>
+<path d="M325.2,137.0 L474.5,183.8" stroke="#7A53EC" stroke-width="4" stroke-linecap="round"/>
+<path fill="#7A53EC" d="M487.8,188.0 l-18.9,3.5 l5.4,-17.2 Z"/>
+<path d="M325.2,263.0 L474.5,216.2" stroke="#16877F" stroke-width="4" stroke-linecap="round"/>
+<path fill="#16877F" d="M487.8,212.0 l-13.5,13.7 l-5.4,-17.2 Z"/>
+<path d="M326.2,283.0 L473.1,313.2" stroke="#16877F" stroke-width="4" stroke-linecap="round"/>
+<path fill="#16877F" d="M486.8,316.0 l-18.5,5.4 l3.6,-17.6 Z"/>
+<circle cx="68" cy="200" r="32" stroke="#231533" stroke-width="3" fill="#231533"/>
+<text x="68" y="208.9" fill="#FFFFFF" font-size="27">s₀</text>
+<circle cx="287" cy="125" r="32" stroke="#7A53EC" stroke-width="3" fill="#FFFFFF"/>
+<text x="287" y="133.9" fill="#7A53EC" font-size="27">s₁</text>
+<circle cx="287" cy="275" r="32" stroke="#16877F" stroke-width="3" fill="#FFFFFF"/>
+<text x="287" y="283.9" fill="#16877F" font-size="27">s₂</text>
+<circle cx="526" cy="76" r="32" stroke="#231533" stroke-width="3" fill="#FFFFFF"/>
+<text x="526" y="84.9" fill="#231533" font-size="27">x₁</text>
+<text x="620" y="83.6" fill="#665A75" font-size="23">C–C</text>
+<circle cx="526" cy="200" r="32" stroke="#231533" stroke-width="3" fill="#FFFFFF"/>
+<text x="526" y="208.9" fill="#231533" font-size="27">x₂</text>
+<text x="620" y="207.6" fill="#665A75" font-size="23">C–O</text>
+<circle cx="526" cy="324" r="32" stroke="#231533" stroke-width="3" fill="#FFFFFF"/>
+<text x="526" y="332.9" fill="#231533" font-size="27">x₃</text>
+<text x="620" y="331.6" fill="#665A75" font-size="23">O–O</text>
+</svg>

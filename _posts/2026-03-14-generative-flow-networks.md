@@ -92,9 +92,9 @@ GFlowNets construct objects step by step, like assembling a molecule atom by ato
 
 Each edge $$(s_{t-1}, s_t)$$ in the DAG represents an action, such as adding an atom, appending an amino acid, or placing a node. Multiple trajectories can lead to the same terminal object $$x$$, because different construction orders can produce the same result.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_molecules.png" alt="A directed acyclic graph builds different molecules by adding fragments to intermediate structures." class="img-fluid rounded z-depth-1" zoomable=true caption="A DAG for molecule construction. Each node is a partially built molecule; each edge adds a fragment. Terminal states (large circles) are completed molecules. Redrawn from Bengio et al., <a href='https://jmlr.org/papers/v24/22-0364.html'>GFlowNet Foundations</a> (Figure 2b)." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_molecules.svg" alt="Carbon and oxygen can be added in either order to form the same C–O skeleton." class="img-fluid mx-auto d-block" zoomable=true caption="Start with an empty graph and add one heavy atom at a time. The two middle arrows lead to the same C–O bond. Hydrogens are omitted. This toy example illustrates the construction idea in <a href='https://jmlr.org/papers/v24/22-0364.html'>Bengio et al. (2023)</a>." %}
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_abstract.png" alt="An initial state branches through intermediate states to several terminal states." class="img-fluid rounded z-depth-1" zoomable=true caption="Abstract view of the same structure. The blue node is the initial state \(s_0\); pink nodes are terminal states \(x \in \mathcal{X}\). Intermediate white nodes are partially constructed objects." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_abstract.svg" alt="The empty graph branches into s₁ and s₂. Both have x₂ as a child." class="img-fluid mx-auto d-block" zoomable=true caption="Replace each partial molecule by a state label. The purple branch starts with carbon and the teal branch starts with oxygen. The middle object x₂ has two histories, even though it appears only once in the graph." %}
 
 ### Forward Policy
 
@@ -108,7 +108,7 @@ $$p_\mathrm{F}(x) = \sum_{\tau \in \mathcal{T}(x)} p_\mathrm{F}(\tau)$$
 
 where $$\mathcal{T}(x)$$ is the set of all trajectories that terminate at $$x$$. For example, a molecule with three atoms A, B, C can be built as A→B→C or A→C→B or B→A→C, and so on — all producing the same molecule $$x$$. The total probability of generating $$x$$ is the sum over all these construction orders.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_forward_policy.png" alt="Highlighted arrows trace one forward construction path through the graph." class="img-fluid rounded z-depth-1" zoomable=true caption="The forward policy constructs objects step by step through a DAG. A trajectory (highlighted) is a path from the initial state to a terminal state. The probability of an object is the sum over all trajectories ending at it." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_forward_policy.svg" alt="Two paths from the root to x₂ each have probability one seventh." class="img-fluid mx-auto d-block" zoomable=true caption="Follow the arrows from the left. Multiply the forward probabilities along each colored path, then add the two products. Together the paths deliver 2/7 of the probability to x₂. Pale arrows lead to other objects." %}
 
 ### The Key Difficulty
 
@@ -134,7 +134,7 @@ $$
 q_\mathrm{B}(\tau)=\frac{w(x)}{Z}p_\mathrm{B}(\tau\mid x).
 $$
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_backward_policy.png" alt="Highlighted arrows retrace a terminal state toward the initial state under a backward policy." class="img-fluid rounded z-depth-1" zoomable=true caption="The backward policy decomposes a terminal state into a trajectory by reversing the construction. Training matches the forward and backward trajectory distributions, which implies matching the marginal distributions over objects." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_backward_policy.svg" alt="From x₂, arrows point left to either parent with probability one half, then to the root with probability one." class="img-fluid mx-auto d-block" zoomable=true caption="Start at x₂ on the right. A uniform backward policy chooses either parent with probability 1/2. Each parent has only one predecessor, so the next step is certain. These probabilities are conditional on having finished at x₂." %}
 
 ### Two ways to divide the tickets
 
@@ -142,9 +142,9 @@ We can check the result without fitting a model. Give three quarters of the midd
 
 The first and second branches A and B in the opening example are labeled $$s_1$$ and $$s_2$$ in the following diagrams. The tree has one history per object. Adding the second route to $$x_2$$ lets us choose the split. Here we return to the uniform backward policy.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_example_tree.svg" alt="A tree with terminal weights four, two, and one yields forward branch probabilities six-sevenths and one-seventh." class="img-fluid rounded z-depth-1" zoomable=true caption="Each terminal has one construction path, so all backward probabilities are one. Positive terminal weights \(w=\exp R\) of 4, 2, and 1 give the forward probabilities shown. These are weights, not log rewards. Redrawn for the worked example." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_example_tree.svg" alt="The tree sends six sevenths through s₁ and one seventh through s₂." class="img-fluid mx-auto d-block" zoomable=true caption="Each terminal has a unique history. Its positive weight w(x) counts tickets. Six tickets pass through s₁, and four of those six end at x₁, giving the branch probability 2/3." %}
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_example_shared.svg" alt="A graph with two paths to the middle terminal splits its weight between those paths." class="img-fluid rounded z-depth-1" zoomable=true caption="The middle terminal now has two parents. A uniform backward policy splits its weight 2 into two path weights of 1, giving the forward probabilities shown. The lower branch receives 2/7 instead of 1/7. Redrawn for the worked example." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_example_shared.svg" alt="A second route to x₂ changes the first split to five sevenths and two sevenths." class="img-fluid mx-auto d-block" zoomable=true caption="Give one of the two tickets for x₂ to each parent. The lower branch now carries 2/7 of the probability. The three terminal weights stay fixed." %}
 
 ### Flows
 
@@ -190,7 +190,7 @@ Sum again over objects. The forward process ends somewhere with probability one,
 
 For the path through A to the middle object, the two sides agree because $$7(5/7)(1/5)=2(1/2)=1$$. If we mistakenly keep the old first probability of $$6/7$$, the log error on that path becomes $$\log(6/5)$$.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_trajectory_balance.svg" alt="A table lists four paths, their backward flows, and forward probabilities, verifying trajectory balance with normalizer seven." class="img-fluid rounded z-depth-1" zoomable=true caption="Four construction paths carry backward flows 4, 1, 1, and 1. Multiplying each forward path probability by \(Z=7\) recovers its backward flow. The two paths to \(x_2\) together carry its terminal weight 2. Redrawn for the worked example." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_trajectory_balance.svg" alt="Four paths carry flows 4, 1, 1 and 1. The two shaded paths both end at x₂." class="img-fluid mx-auto d-block" zoomable=true caption="Each row checks one path. The forward column multiplies its probability by Z = 7. The backward column multiplies the terminal weight by the conditional probability of that history. The two shaded rows each contribute one unit to x₂." %}
 
 ### Detailed Balance (DB)
 
@@ -205,9 +205,9 @@ TB applies to entire trajectories, which can be long. The detailed balance objec
 
 DB provides local credit assignment: each transition gets its own loss signal, so early transitions receive direct feedback rather than waiting for the terminal reward. The trade-off is that the model must learn the state flow function $$f_\theta(s)$$, an additional neural network that estimates how much total flow passes through each intermediate state.
 
-On the edge from A to the middle object, the flow computed from either end is $$5(1/5)=2(1/2)$$. The next diagram illustrates a different edge with two units of flow.
+On the edge from A to the middle object, the flow computed from either end is $$5(1/5)=2(1/2)$$. The diagram shows both calculations. For comparison, an edge with forward probability 2/5 from a state of flow five would carry two units. If its child has no other parent, the backward probability is one and the child’s flow is two.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_detailed_balance.svg" alt="Two states with flows five and two satisfy local balance using forward probability two-fifths and backward probability one." class="img-fluid rounded z-depth-1" zoomable=true caption="Detailed balance enforces flow consistency on one edge at a time. The product of state flow and transition probability must match in the forward and backward directions." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_detailed_balance.svg" alt="The edge from s₁ to x₂ carries one unit, computed as five times one fifth or two times one half." class="img-fluid mx-auto d-block" zoomable=true caption="The same edge viewed from each end. One fifth of the five units leaving s₁ goes to x₂. Looking backward, half of the two units arriving at x₂ came from s₁. Both calculations give one unit." %}
 
 ### Sub-Trajectory Balance (SubTB)
 

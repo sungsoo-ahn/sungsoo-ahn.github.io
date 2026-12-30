@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="455" viewBox="0 0 680 455">
+<style>
+text {font-family:Arial,Helvetica,sans-serif;font-weight:600;text-anchor:middle}
+@media screen and (prefers-reduced-motion:no-preference) {
+.pulse {stroke-opacity:.85; stroke-dasharray:1 47; animation:travel 1.35s linear infinite}
+}
+@keyframes travel {to {stroke-dashoffset:-48}}
+</style>
+<rect width="100%" height="100%" fill="white"/>
+<text x="68" y="31.3" fill="#665A75" font-size="22">Root</text>
+<text x="287" y="31.3" fill="#665A75" font-size="22">Parent</text>
+<text x="536" y="31.3" fill="#665A75" font-size="22">Start at x₂</text>
+<path d="M249.2,138.0 L119.1,182.5" stroke="#7A53EC" stroke-width="7" stroke-linecap="round"/>
+<path class="pulse" d="M249.2,138.0 L119.1,182.5" stroke="white" stroke-width="3" stroke-linecap="round" stroke-dasharray="none" stroke-opacity="0"/>
+<path fill="#7A53EC" d="M105.8,187.0 l13.2,-14.0 l5.8,17.0 Z"/>
+<rect x="145.5" y="142.5" width="64" height="40" rx="14" fill="#FFFFFF"/>
+<text x="177.5" y="170.8" fill="#5B3A8C" font-size="25">1</text>
+<path d="M249.2,262.0 L119.1,217.5" stroke="#16877F" stroke-width="7" stroke-linecap="round"/>
+<path class="pulse" d="M249.2,262.0 L119.1,217.5" stroke="white" stroke-width="3" stroke-linecap="round" stroke-dasharray="none" stroke-opacity="0"/>
+<path fill="#16877F" d="M105.8,213.0 l19.0,-3.0 l-5.8,17.0 Z"/>
+<rect x="145.5" y="217.5" width="64" height="40" rx="14" fill="#FFFFFF"/>
+<text x="177.5" y="245.8" fill="#16877F" font-size="25">1</text>
+<path d="M486.8,84.0 L339.9,114.2" stroke="#E4DDEC" stroke-width="4" stroke-linecap="round"/>
+<path fill="#E4DDEC" d="M326.2,117.0 l14.8,-12.2 l3.6,17.6 Z"/>
+<path d="M487.8,188.0 L338.5,141.2" stroke="#7A53EC" stroke-width="7" stroke-linecap="round"/>
+<path class="pulse" d="M487.8,188.0 L338.5,141.2" stroke="white" stroke-width="3" stroke-linecap="round" stroke-dasharray="none" stroke-opacity="0"/>
+<path fill="#7A53EC" d="M325.2,137.0 l18.9,-3.5 l-5.4,17.2 Z"/>
+<rect x="374.5" y="142.5" width="64" height="40" rx="14" fill="#FFFFFF"/>
+<text x="406.5" y="170.8" fill="#5B3A8C" font-size="25">1/2</text>
+<path d="M487.8,212.0 L338.5,258.8" stroke="#16877F" stroke-width="7" stroke-linecap="round"/>
+<path class="pulse" d="M487.8,212.0 L338.5,258.8" stroke="white" stroke-width="3" stroke-linecap="round" stroke-dasharray="none" stroke-opacity="0"/>
+<path fill="#16877F" d="M325.2,263.0 l13.5,-13.7 l5.4,17.2 Z"/>
+<rect x="374.5" y="217.5" width="64" height="40" rx="14" fill="#FFFFFF"/>
+<text x="406.5" y="245.8" fill="#16877F" font-size="25">1/2</text>
+<path d="M486.8,316.0 L339.9,285.8" stroke="#E4DDEC" stroke-width="4" stroke-linecap="round"/>
+<path fill="#E4DDEC" d="M326.2,283.0 l18.5,-5.4 l-3.6,17.6 Z"/>
+<circle cx="68" cy="200" r="32" stroke="#231533" stroke-width="3" fill="#FFFFFF"/>
+<text x="68" y="208.9" fill="#231533" font-size="27">s₀</text>
+<circle cx="287" cy="125" r="32" stroke="#7A53EC" stroke-width="3" fill="#FFFFFF"/>
+<text x="287" y="133.9" fill="#7A53EC" font-size="27">s₁</text>
+<circle cx="287" cy="275" r="32" stroke="#16877F" stroke-width="3" fill="#FFFFFF"/>
+<text x="287" y="283.9" fill="#16877F" font-size="27">s₂</text>
+<circle cx="526" cy="76" r="32" stroke="#665A75" stroke-width="3" fill="#FFFFFF"/>
+<text x="526" y="84.9" fill="#665A75" font-size="27">x₁</text>
+<circle cx="526" cy="200" r="32" stroke="#231533" stroke-width="3" fill="#231533"/>
+<text x="526" y="208.9" fill="#FFFFFF" font-size="27">x₂</text>
+<circle cx="526" cy="324" r="32" stroke="#665A75" stroke-width="3" fill="#FFFFFF"/>
+<text x="526" y="332.9" fill="#665A75" font-size="27">x₃</text>
+<rect x="18" y="378" width="644" height="65" rx="14" fill="#F6F2FA"/>
+<text x="178" y="417.9" fill="#5B3A8C" font-size="24">Via s₁   1/2 × 1 = 1/2</text>
+<rect x="339" y="390" width="2" height="40" rx="14" fill="#C8BBD8"/>
+<text x="502" y="417.9" fill="#16877F" font-size="24">Via s₂   1/2 × 1 = 1/2</text>
+</svg>
