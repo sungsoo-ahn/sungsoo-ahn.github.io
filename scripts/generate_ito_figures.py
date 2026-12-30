@@ -320,44 +320,72 @@ def riemann():
     save(fig, "ito_riemann")
 
 
+FLIPS = np.array([1, 1, -1, 1, -1, -1, 1, 1, 1, -1, 1, -1, 1, 1, -1, 1])     # starts with the four flips of the text
+
+
 def flips():
-    """Four coin flips: the same kicks, weighted by the position before or after each one."""
-    kicks = np.array([1, 1, -1, 1])
-    w = np.r_[0, np.cumsum(kicks)]
-    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.75), layout="constrained")
-    ax = axes[0]
-    ax.plot(range(5), w, color=bfs.PURPLE, lw=2.2)
-    ax.plot(range(5), w, "o", color=bfs.TEXT, ms=6, zorder=6, clip_on=False)
-    spots = ((0.38, 0.6, "right", "bottom"), (1.38, 1.6, "right", "bottom"),
-             (2.42, 1.42, "right", "top"), (3.58, 1.42, "left", "top"))
-    for kick, (x, y, ha, va) in zip(kicks, spots):
-        ax.text(x, y, f"${kick:+d}$", ha=ha, va=va, fontsize=12.5)
-    bare(ax)
-    ax.margins(0)
-    ax.set(xlim=(-0.2, 4.2), ylim=(-0.25, 2.75))
-    ax.set_yticks([0, 1, 2], ["0", "1", "2"])
-    ax.set_xticks(range(5), [str(k) for k in range(5)])
-    ax.tick_params(length=0)
-    ax.set_xlabel("time")
-    ax.set_title("(a) Path $w$", loc="left")
-    cases = ((w[:-1], "(b) Position before", "#F6DDB0", "#D08A1E", bfs.AMBER),
-             (w[1:], "(c) Position after", "#8FCBC5", bfs.TEAL, bfs.TEAL))
-    for ax, (value, title, fill, edge, ink) in zip(axes[1:], cases):
-        terms = value * kicks
-        print(f"flips {title}: terms {terms}, total {terms.sum()}")
-        ax.plot([0.4, 4.6], [0, 0], color=bfs.SPINE, lw=1.1, zorder=0)
-        ax.bar(range(1, 5), terms, width=0.72, color=fill, ec=edge, lw=1.3)
-        for k, (v, kick, term) in enumerate(zip(value, kicks, terms), 1):
-            sign = "+" if kick > 0 else "-"
-            ax.text(k, term + (0.12 if term >= 0 else -0.12), rf"${v}\cdot({sign}1)$", ha="center",
-                    va="bottom" if term >= 0 else "top", fontsize=10.5)
+    """The bars of the start and end sums under one path of 16 coin flips; they differ by one square per step."""
+    amber, teal = "#F3CF92", "#7CC4BD"
+    w = np.r_[0, np.cumsum(FLIPS)]
+    n = len(FLIPS)
+    start, end = np.sum(w[:-1] * FLIPS), np.sum(w[1:] * FLIPS)
+    assert w.min() >= 0 and end - start == n and (w[13], w[14], w[15]) == (3, 4, 3)
+    print(f"flips: w {w}, start {start}, end {end}")
+    height, low, high = 2.55, -1.1, 4.75
+    unit = 0.955 * WIDTH / (n + 0.1)
+    fig = plt.figure(figsize=(WIDTH, height))
+    ax = fig.add_axes([0.04, 0.0, 0.955, unit * (high - low) / height])
+    ax.add_patch(Rectangle((13, 0), 1, 4, fc="none", ec=bfs.TEXT, lw=1.7, zorder=5))      # the step in the text
+    for k in range(n):
+        shared = min(w[k], w[k + 1])                                           # height that both bars reach
+        for y in range(shared):
+            ax.add_patch(Rectangle((k, y), 1, 1, fc=amber, ec="white", lw=1.2))
+        ax.add_patch(Rectangle((k, shared), 1, 1, fc=teal, ec="white", lw=1.2, zorder=2))
+    ax.plot([0, n], [0, 0], color=bfs.MUTED, lw=1.0, zorder=3)
+    ax.plot(range(n + 1), w, color=bfs.PURPLE, lw=2.2, solid_joinstyle="round", zorder=6, clip_on=False)
+    ax.plot(range(n + 1), w, "o", color=bfs.PURPLE_STRONG, ms=4.6, zorder=7, clip_on=False)
+    for y in (0, 4):
+        ax.text(-0.25, y, f"${y}$", ha="right", va="center", fontsize=11.5, color=bfs.MUTED)
+    ax.text(12.8, 3.1, "$w_k$", ha="right", va="bottom", fontsize=13, color=bfs.PURPLE_STRONG)
+    ax.text(13.75, 4.12, "$w_{k+1}$", ha="right", va="bottom", fontsize=13, color=bfs.PURPLE_STRONG)
+    ax.text(2.0, 2.28, "path $w$", ha="left", va="bottom", fontsize=12.5, color=bfs.PURPLE_STRONG)
+    for x, color, label, ink in ((0.0, amber, "in both sums", "#7A4E0D"),
+                                 (5.6, teal, r"difference, one $\Delta w_k^2$ per step", "#0C524D")):
+        ax.add_patch(Rectangle((x, -0.78), 0.42, 0.42, fc=color, ec="none"))
+        ax.text(x + 0.62, -0.57, label, va="center", fontsize=12.5, color=ink)
+    ax.set(xlim=(0, n + 0.1), ylim=(low, high))
+    ax.axis("off")
+    fig.text(0.04, 1 - 0.17 / height, rf"end sum $-$ start sum $\;=\;\sum_k \Delta w_k^2\;=\;{n}$ squares", fontsize=13, va="center",
+             color=bfs.PURPLE_STRONG)
+    save(fig, "ito_flips")
+
+
+def survive():
+    """The sum of dw_k^2 as a stack of n blocks, one per step, as n doubles."""
+    teal = "#7CC4BD"
+    counts = (4, 8, 16, 32)
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.15), layout="constrained", sharey=True)
+    cases = (("(a) Smooth path, $\\Delta w_k = 1/n$", lambda n: 1 / n ** 2), ("(b) Coin flips, $\\Delta w_k = \\pm 1/\\sqrt{n}$", lambda n: 1 / n))
+    for ax, (title, term) in zip(axes, cases):
+        for i, n in enumerate(counts):
+            size = term(n)
+            for k in range(n):
+                ax.add_patch(Rectangle((i - 0.36, k * size), 0.72, size, fc=teal, ec="white",
+                                       lw=min(1.2, 22 * size), zorder=2))
+            total = n * size
+            ax.text(i, total + 0.025, "$1$" if total == 1 else rf"$1/{n}$", ha="center", va="bottom", fontsize=12.5, color=bfs.TEAL)
         bare(ax)
         ax.margins(0)
-        ax.set(xlim=(0.4, 4.6), ylim=(-2.75, 2.75), yticks=[], xticks=[])
-        ax.spines[["left", "bottom"]].set_visible(False)
-        ax.set_xlabel(f"total ${terms.sum()}$", color=ink, fontsize=13.5)
+        ax.set(xlim=(-0.55, 3.55), ylim=(0, 1.13))
+        ax.set_xticks(range(4), [f"${n}$" for n in counts])
+        ax.tick_params(length=0)
+        ax.set_xlabel("number of steps $n$")
         ax.set_title(title, loc="left")
-    save(fig, "ito_flips")
+    axes[0].set_ylabel(r"$\sum_k \Delta w_k^2$ $\;=\;$ end $-$ start", fontsize=12.5)
+    axes[1].text(0, 0.125, r"$\Delta w_k^2$", ha="center", va="center", fontsize=12, color="#0C524D", zorder=4)
+    axes[0].annotate(r"one block is one $\Delta w_k^2$", xy=(0.2, 0.22), xytext=(0.25, 0.55), fontsize=12, color="#0C524D", ha="left", va="center",
+                     arrowprops=dict(arrowstyle="-", color=bfs.TEAL, lw=1.0, shrinkA=2, shrinkB=0))
+    save(fig, "ito_survive")
 
 
 def two_sums():
@@ -425,7 +453,7 @@ def detail():
     save(fig, "ito_detail")
 
 
-FIGURES = {f.__name__: f for f in (sde, riemann, flips, two_sums, squares, tiling, split, step, gap, detail)}
+FIGURES = {f.__name__: f for f in (sde, riemann, flips, survive, two_sums, squares, tiling, split, step, gap, detail)}
 
 if __name__ == "__main__":
     if "--renders" in sys.argv:
