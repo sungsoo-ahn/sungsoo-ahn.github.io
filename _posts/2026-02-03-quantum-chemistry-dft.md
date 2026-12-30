@@ -25,60 +25,89 @@ related_posts: false
 
 ## Introduction
 
-Take two hydrogen atoms that are far apart and bring them slowly together. At first nothing happens. Then their electron clouds merge, the energy drops, and a bond forms. Push further and the energy shoots up, because the two nuclei repel each other.
+Suppose we are given the atom types and 3D coordinates of a molecule. Can we predict its properties, e.g., the total energy, atomic forces, and electron density, without conducting an experiment? In principle, we can compute all of these quantities by solving the Schrödinger equation.
+
+As a concrete example, consider a hydrogen molecule (H<sub>2</sub>). What happens to the energy of the system as we vary the distance between the two hydrogen atoms?
 
 {% include animation.liquid path="assets/img/blog/qc_bond.webp" still="assets/img/blog/qc_bond-still.webp" alt="Left: two purple glass-like electron clouds, each with a dark nucleus inside, approach and merge into one egg-shaped cloud. Right: a dot moves along the energy curve, down into a well at 0.74 angstrom, up the steep wall, and back to the bottom." caption="Two hydrogen atoms form a molecule. Left: the two protons (dark), their distance \(R\), and the cloud of the two electrons, drawn as three nested surfaces of constant density. Right: the energy at that distance, relative to two separate atoms. The minimum is at 0.74 Å and lies 109 kcal/mol below zero." %}
 
-On the left, the two dark dots are the protons, and $$R$$ is the distance between them. The purple cloud belongs to both electrons together. It shows where they are likely to be, and it is densest close to the protons.
+In the left panel, the two black dots indicate the positions of the protons and the purple surfaces visualize the electron density. We denote the distance between the two protons by $$R$$.
 
-On the right, every point of the curve is one such molecule. Hold the protons at a distance $$R$$, let the electrons settle, and write down the energy. The dark dot marks the distance shown on the left. Zero is the energy of two separate atoms, so a negative value means that the atoms prefer to be together.
+For each value of $$R$$, we fix the positions of the protons and compute the ground-state energy of the system. Plotting this energy as a function of $$R$$ gives the curve on the right, where we set the energy of two isolated hydrogen atoms to zero. As we decrease $$R$$, the energy initially decreases, indicating that it is energetically favorable to form a bond. However, if we further decrease $$R$$, the repulsion between the two nuclei leads to a rapid increase in energy.
 
-This curve contains much of the chemistry of H<sub>2</sub>. Its minimum gives the bond length, its depth gives the bond strength, its slope gives the force on the atoms, and its curvature at the bottom sets the vibrational frequency. For a larger molecule the curve becomes a surface over all atomic positions. This surface is what a machine-learning force field is trained to reproduce.
+Why are we interested in this function? Its minimizer gives the equilibrium bond length, and the depth of the minimum gives the energy required to dissociate the molecule. Furthermore, we can compute the force by taking the negative derivative of the energy and estimate the vibrational frequency from its second derivative at the minimum. For a general molecule, the input to this function consists of the coordinates of all the atoms. This is the function we typically approximate when training a machine learning force field.
 
-Quantum chemistry computes this surface from the positions and types of the atoms, without fitting to experiments on the molecule. **This post follows one molecule, H<sub>2</sub>, through the main ideas of the field.** We will compute the curve in three ways: exactly, with Hartree-Fock theory, and with density functional theory (DFT). Because the exact answer is known, we can see what each approximation gets wrong and why.
+The main difficulty in solving the Schrödinger equation is the dimensionality of its solution, called the *wavefunction*. For a system with $$N$$ electrons, the spatial component of the wavefunction is defined on $$\mathbb{R}^{3N}$$. Although the input dimension increases linearly with the number of electrons, the number of values required to represent the function on a grid increases exponentially. Moreover, we can only indirectly observe the wavefunction through quantities such as energies, electron densities, and spectra.
 
-If you know about parameterized models, loss functions, and marginal distributions, you already have most of the tools.
+Two families of methods tackle this problem, and they differ in what they approximate:
+
+- **Wavefunction theory** (Hartree-Fock, coupled cluster, and others) keeps the wavefunction and gives it a structured form.
+- **Density functional theory** (DFT) replaces the wavefunction with the electron density, a function in three dimensions that determines all ground-state properties.
+
+Both approaches are actively studied in the ML community. In this post, I will use H<sub>2</sub> as a running example to explain what we approximate in each approach. The advantage of considering such a simple molecule is that we can actually solve the problem to high accuracy and compare the resulting energy curve with those obtained from Hartree-Fock and DFT.
+
+Starting from the Schrödinger equation for the molecule, we will first fix the nuclei and consider several examples with a single electron. By adding the second electron, we will see why we need an approximation, how to formulate the problem as an optimization problem, and how the self-consistent field iteration arises in practice. I assume familiarity with basic concepts in ML such as parameterized models, loss functions, and marginal distributions.
 
 ## The Two Electrons of H<sub>2</sub>
 
 Each hydrogen atom brings one proton and one electron. The molecule therefore has four particles: two protons with charge $$+1$$, and two electrons with charge $$-1$$. The protons alone would fly apart. The electrons hold them together, and most of this post is about what these two electrons do.
 
-**An electron is a point, and the cloud is a probability.** If we measure where an electron is, we find it at one place and never spread out. If we prepare the same molecule again and measure again, we find it somewhere else. The cloud in the first figure collects these places over many measurements. At the bond length, the outermost surface holds 1.6 of the two electrons on average, the middle one 1.0, and the innermost one 0.3. The rest is found farther out.
+What does it mean for the electron density to be high near a proton? Suppose that we repeatedly prepare the molecule in the same state and measure the positions of the two electrons. In each measurement, we obtain two points. By aggregating these points over many measurements, we obtain the electron density shown in the figure. For example, at the equilibrium bond length, the expected numbers of electrons inside the three surfaces are 1.6, 1.0, and 0.3, respectively, from the outermost to the innermost surface.
 
-**The electrons do not belong to an atom.** Before the bond forms, there is one electron at each proton. In the molecule, each electron is found near the left proton half of the time and near the right proton the other half. We also cannot tell the two apart. When we write "electron 1" and "electron 2", these are names in our notation and not marks on the particles.
+When the two atoms are far apart, we expect to find one electron near each proton. Can we then associate each electron with a particular proton in H<sub>2</sub>? The two electrons are indistinguishable, and by symmetry, either electron is equally likely to be found on either side of the molecule. We will use the indices 1 and 2 simply to denote their coordinates.
 
-**The electrons avoid each other.** Both are pulled to the same two protons, but their charges repel. In H<sub>2</sub> they are 1.15 Å apart on average, which is more than the 0.74 Å between the protons. The cloud does not show this, because it only records where electrons are and not where the other one was at that moment.
-
-**Each electron has a spin.** It is a second property besides the position, and when we measure it, it takes one of two values, up or down. In H<sub>2</sub> the two electrons have opposite spins. We will see later that the bond depends on this.
+Now suppose that we observe one electron near the left proton. How does this observation affect the distribution of the other electron? Since the two electrons repel each other, we expect them to be farther apart than if their positions were independent. In fact, the average distance between the electrons in H<sub>2</sub> is 1.15 Å, compared to the distance of 0.74 Å between the protons.
 
 In the pictures of the molecule, protons are dark, and a rose bead is an electron found at one place.
 
 ## The Equation Behind the Curve
 
-Consider $$N$$ electrons at positions $$\mathbf{r}_i \in \mathbb{R}^3$$ and $$M$$ nuclei at positions $$\mathbf{R}_A \in \mathbb{R}^3$$. A proton is 1836 times heavier than an electron, and other nuclei are heavier still. Nuclei therefore move much more slowly, and the electrons have time to adjust to every new arrangement. The **Born-Oppenheimer approximation** uses this to split the problem in two: hold the nuclei fixed, solve for the electrons, and repeat for other nuclear positions.
+In the language of probability, the electron density gives us a marginal distribution up to normalization, whereas answering the last question requires the joint distribution. How do we obtain this joint distribution?
 
-For fixed nuclei, the electrons are described by a wavefunction $$\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N)$$. It assigns a number to every arrangement of all the electrons, and $$\lvert\Psi\rvert^2$$ is the joint probability density of finding them there.[^spin] For H<sub>2</sub> it is a function $$\Psi(\mathbf{r}_1, \mathbf{r}_2)$$ of six numbers, three for each electron. The possible states of definite energy solve an eigenvalue problem:
+Consider $$N$$ electrons at positions $$\mathbf{r}_i \in \mathbb{R}^3$$ and $$M$$ nuclei at positions $$\mathbf{R}_A \in \mathbb{R}^3$$. The **wavefunction** $$\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N, \mathbf{R}_1, \ldots, \mathbf{R}_M)$$ assigns a number to every arrangement of all the particles, and $$\lvert\Psi\rvert^2$$ is the joint probability density of finding them there.[^spin] The states of definite energy solve an eigenvalue problem:
 
-> **Electronic Schrödinger equation.** For fixed nuclei with charges $$Z_A$$,
+> **The Schrödinger equation.**
 >
-> $$\hat{H}\,\Psi = E_{\text{elec}}\,\Psi$$
+> $$\hat{H}\,\Psi = E\,\Psi$$
 >
-> $$\hat{H} = \underbrace{-\sum_{i} \frac{1}{2}\nabla_i^2}_{\hat{T}\text{: kinetic}} + \underbrace{\sum_{i<j} \frac{1}{\lvert\mathbf{r}_i - \mathbf{r}_j\rvert}}_{\hat{V}_{ee}\text{: repulsion}} + \underbrace{\sum_{i} v_{\text{ext}}(\mathbf{r}_i)}_{\text{nuclei}}$$
->
-> with the external potential $$v_{\text{ext}}(\mathbf{r}) = -\sum_A Z_A/\lvert\mathbf{r} - \mathbf{R}_A\rvert$$.
+> The Hamiltonian $$\hat{H}$$ is what we know. It is an operator that encodes how the particles move and interact. The wavefunction $$\Psi$$ is the unknown, and the energy $$E$$ is what we want.
 {: .block-definition }
 
-The operator $$\hat{H}$$ is called the Hamiltonian, and we use atomic units throughout.[^atomicunits] The solution with the lowest energy is the **ground state**, and it is the one we want.
+Applying $$\hat{H}$$ to $$\Psi$$ returns the same function scaled by $$E$$. For nuclei with masses $$m_A$$ and charges $$Z_A$$, the Hamiltonian is a sum of five terms:
 
-The nuclei also repel each other. That term does not involve the electrons, so we add it at the end:
+$$\begin{aligned}
+\hat{H} = \; & \underbrace{-\sum_i \frac{1}{2}\nabla_i^2}_{\text{electron kinetic}} \; \underbrace{- \sum_A \frac{1}{2m_A}\nabla_A^2}_{\text{nuclear kinetic}} \\[6pt]
+& + \underbrace{\sum_{i<j} \frac{1}{\lvert\mathbf{r}_i - \mathbf{r}_j\rvert}}_{\text{electrons repel}} \; \underbrace{- \sum_{i,A} \frac{Z_A}{\lvert\mathbf{r}_i - \mathbf{R}_A\rvert}}_{\text{nuclei attract electrons}} + \underbrace{\sum_{A<B} \frac{Z_A Z_B}{\lvert\mathbf{R}_A - \mathbf{R}_B\rvert}}_{\text{nuclei repel}}
+\end{aligned}$$
+
+We use atomic units throughout.[^atomicunits] The first line is kinetic energy. The second line is potential energy, and it depends only on the distances between the particles. The equation has many solutions, one for each possible state. The one with the lowest energy is the **ground state**, and it is the one we want.
+
+### Holding the nuclei fixed
+
+A proton is approximately 1836 times as massive as an electron, and the other nuclei are even heavier. Hence, it is reasonable in many cases to assume that the electrons adjust to a change in the positions of the nuclei on a much shorter time scale than that of the nuclear motion.
+
+This motivates the **Born-Oppenheimer approximation**. We first fix the positions of the nuclei and solve the Schrödinger equation for the electrons. We can then use the resulting energy as a function of the nuclear positions to describe the motion of the nuclei. This is exactly how we obtained each point on the curve in the introduction.
+
+With fixed nuclei, their kinetic energy drops out, and their repulsion is a constant that we can add at the end. An equation for the electrons alone remains:
+
+> **Electronic Schrödinger equation.** For fixed nuclei,
+>
+> $$\hat{H}_{\text{elec}}\,\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N) = E_{\text{elec}}\,\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N)$$
+>
+> $$\hat{H}_{\text{elec}} = \underbrace{-\sum_{i} \frac{1}{2}\nabla_i^2}_{\hat{T}\text{: kinetic}} + \underbrace{\sum_{i<j} \frac{1}{\lvert\mathbf{r}_i - \mathbf{r}_j\rvert}}_{\hat{V}_{ee}\text{: repulsion}} + \underbrace{\sum_{i} v_{\text{ext}}(\mathbf{r}_i)}_{\text{nuclei}}$$
+>
+> The nuclei appear only through the external potential $$v_{\text{ext}}(\mathbf{r}) = -\sum_A Z_A/\lvert\mathbf{r} - \mathbf{R}_A\rvert$$.
+{: .block-definition }
+
+For H<sub>2</sub>, the electronic wavefunction $$\Psi(\mathbf{r}_1, \mathbf{r}_2)$$ is a function of six numbers, three for each electron. The energy at given nuclear positions is
 
 $$E(\mathbf{R}_1, \ldots, \mathbf{R}_M) = E_{\text{elec}} + \sum_{A<B} \frac{Z_A Z_B}{\lvert\mathbf{R}_A - \mathbf{R}_B\rvert}$$
 
-This sum is the **potential energy surface**. Without the second term there would be no steep wall at short distance, and the atoms of H<sub>2</sub> would fall into each other.
+This function of the nuclear coordinates is called the **potential energy surface**. Note that the second term, i.e., the repulsion between the nuclei, accounts for the steep increase in energy at small distances in the first figure. To simulate the motion of the nuclei on this surface, we need to repeatedly solve the electronic problem. In the remainder of this post, we denote the electronic Hamiltonian by $$\hat{H}$$.
 
-### A companion: one electron in a box
+### A single electron in a one-dimensional box
 
-The electrons of H<sub>2</sub> are confined. They can move, but the pull of the two protons keeps them close. Before we solve the equation for both of them, it helps to see what confinement does to a single one. Put one electron on a line between two walls, at $$x = 0$$ and $$x = L$$. There are no nuclei and no other electrons, so inside the box only the kinetic term is left:
+Before solving the electronic Schrödinger equation for H<sub>2</sub>, let us consider a simpler problem for which we can obtain an analytical solution. Suppose that a single electron is confined to a one-dimensional interval between $$x = 0$$ and $$x = L$$. Here, the two walls play the role of confining the electron, which was previously due to its attraction to the nuclei. In the absence of any potential inside the box, we only have the kinetic energy term.
 
 $$-\frac{1}{2}\,\psi''(x) = E\,\psi(x), \qquad \psi(0) = \psi(L) = 0$$
 
@@ -86,23 +115,43 @@ The electron cannot be inside a wall, so the wavefunction has to reach zero at b
 
 Read the equation as $$\psi'' = -2E\,\psi$$. Where $$\psi$$ is positive it bends down, and where $$\psi$$ is negative it bends up. The curve always turns back toward zero, so it is a wave. A larger $$E$$ bends it more strongly, so the wave oscillates faster. Starting from zero at the left wall, the solution is $$\psi(x) \propto \sin(\sqrt{2E}\,x)$$.
 
-Now the right wall matters. We can pick any $$E$$ and draw the wave, but most waves arrive at the wall with the wrong height:
+So far, we have only used the boundary condition at the left end of the box. For which values of $$E$$ does the solution also satisfy the boundary condition at the right end?
 
 {% include animation.liquid path="assets/img/blog/qc_box.webp" still="assets/img/blog/qc_box-still.webp" alt="Left: a satin ribbon shaped like a wave between two walls oscillates faster as its energy rises. It is kept only when it is zero at the right wall, which happens with one, two, and three half-waves. Right: the height of the wave at the right wall swings back and forth with energy and crosses zero at E1, 4E1, and 9E1." caption="Turning up the energy of an electron in a box. Left: the wave that starts at zero on the left wall. It is drawn at the height of its energy, as a ribbon only to make it easier to see. Right: the height of the wave at the right wall, for all energies tried so far. The wave is allowed only when this height is zero, which happens at \(E_1\), \(4E_1\), \(9E_1\), and so on." %}
 
-In the left panel, the rose wave is a candidate for the wavefunction $$\psi(x)$$ of our electron at one energy. It rises in the plot as we turn the energy up, and it oscillates faster. The rose dot is where it meets the right wall. The right panel records the height of this dot. Each time the dot crosses zero, the wave fits, and we keep it.
+In the left panel, we plot the candidate wavefunction $$\psi(x)$$ while varying the energy. In the right panel, we plot its value at the right boundary, $$\psi(L)$$, as a function of the energy. Each zero crossing corresponds to a solution satisfying both boundary conditions.
 
 A wave fits only if a whole number of half-waves spans the box, $$\sqrt{2E}\,L = n\pi$$. This gives
 
 $$E_n = \frac{n^2\pi^2}{2L^2} = n^2 E_1, \qquad n = 1, 2, 3, \ldots$$
 
-This is what the eigenvalue problem means. The equation can be solved only for special values of $$E$$, and those are the energies the electron can have. The ground state is $$n = 1$$, a single arch. Note that the wave is not the path of the electron. The electron does not travel along the curve. The square $$\lvert\psi\rvert^2$$ says how likely we are to find it at each $$x$$. For a single arch this is largest in the middle. The electron is in the middle half of the box 82% of the time.
+Hence, only a discrete set of energies $$E$$ satisfies the boundary conditions. The solution with the lowest energy, i.e., the ground state, corresponds to $$n = 1$$. Note that the curve in the figure represents the wavefunction. To compute the probability of observing the electron in a given interval, we need to integrate $$\lvert\psi\rvert^2$$ over the interval. For example, the probability of finding the electron in the middle half of the box is approximately 82% in the ground state.
 
 The ground-state energy is not zero. An electron in a box can never be fully at rest, and in a box half as wide its energy is four times larger. The effect is not small. In a box of 2 Å, about the size of our molecule, $$E_1$$ is 217 kcal/mol, twice the bond energy of H<sub>2</sub>.
 
-### From the box to H<sub>2</sub>
+### What determines the size of an atom?
 
-Now remove the walls and put in the two protons of H<sub>2</sub>, at their distance of 0.74 Å. Take one of the two electrons away for the moment, so that the other one is alone with the protons. Its equation is the same, with the pull of the protons $$v_{\text{ext}}$$ in place of the walls:
+An atom has no walls. What decides how large its electron cloud is? The potential terms of the equation look classical, and on their own they would pull the electron onto the nucleus. The kinetic term is where quantum mechanics enters. For a normalized wavefunction that vanishes far away, integration by parts turns its average into
+
+$$\begin{aligned} \langle \hat{T} \rangle &= -\frac{1}{2}\sum_i \int \Psi^*\,\nabla_i^2 \Psi \; d\mathbf{r}_1 \cdots d\mathbf{r}_N \\ &= \frac{1}{2}\sum_i \int \lvert\nabla_i \Psi\rvert^2 \; d\mathbf{r}_1 \cdots d\mathbf{r}_N \end{aligned}$$
+
+In ML terms, kinetic energy is a smoothness penalty. A wavefunction that is squeezed into a small region must rise and fall steeply, so confinement costs energy. This is the $$1/L^2$$ we saw in the box.
+
+To see how the kinetic and potential energies determine the size of an atom, let us consider a single hydrogen atom, corresponding to the limit of large separation in the first figure. We parameterize the wavefunction as $$\psi(\mathbf{r}) \propto e^{-\lVert\mathbf{r}\rVert/s}$$, where the length $$s$$ sets the size of the cloud. Since $$\lvert\nabla\psi\rvert = \lvert\psi\rvert/s$$, the kinetic energy is $$1/(2s^2)$$. The average attraction to the nucleus is $$-\langle 1/\lVert\mathbf{r}\rVert\rangle = -1/s$$. Together,
+
+$$E(s) = \frac{1}{2s^2} - \frac{1}{s}$$
+
+{% include animation.liquid path="assets/img/blog/qc_atom.webp" still="assets/img/blog/qc_atom-still.webp" alt="Left: a cloud of rose dots around a nucleus shrinks to a tight ball and then relaxes to a medium size. Right: the kinetic energy rises steeply as the cloud shrinks, the attraction falls, and their sum has a minimum at size one." caption="One of the two atoms of H<sub>2</sub>, squeezed. Left: its single electron, measured 900 times. Each rose dot is one result, drawn from \(|\psi|^2\). The circle has radius \(s\). Right: the energy at this size. A large cloud wastes attraction, and a small cloud costs too much kinetic energy. The total is lowest at \(s = 1\) bohr, where \(E = -\frac{1}{2}\) hartree." %}
+
+The 900 points in the left panel correspond to 900 independent samples from the distribution of the position of a *single* electron. As we vary the parameter $$s$$ (the radius of the circle), we can compute the kinetic energy, the potential energy, and their sum, as shown in the right panel.
+
+As we decrease the size of the orbital, the magnitude of the attractive potential energy increases as $$1/s$$. However, the kinetic energy increases as $$1/s^2$$, which explains why the electron does not collapse onto the nucleus. Setting $$E'(s) = 0$$ gives $$s = 1$$ and $$E = -\frac{1}{2}$$. In this particular example, we obtain the exact ground-state energy since our parameterization includes the ground-state wavefunction of the hydrogen atom.
+
+This number explains the zero line of the first figure. Two separate atoms have the energy $$2 \times (-\frac{1}{2}) = -1$$ hartree. The molecule has $$-1.174$$ hartree at the bottom of the well. The difference of 0.174 hartree is the 109 kcal/mol of the bond.
+
+### From one proton to two
+
+The next step toward H<sub>2</sub> is a second proton, at the distance of 0.74 Å from the first. We leave the second electron out for the moment, so there is still a single electron, now with the pull of both protons in $$v_{\text{ext}}$$:
 
 $$-\frac{1}{2}\nabla^2\psi(\mathbf{r}) + v_{\text{ext}}(\mathbf{r})\,\psi(\mathbf{r}) = E\,\psi(\mathbf{r})$$
 
@@ -110,39 +159,19 @@ Where is this electron? The figure shows its two lowest states, next to those of
 
 {% include animation.liquid path="assets/img/blog/qc_wells.webp" still="assets/img/blog/qc_wells-still.webp" alt="Four surfaces that sway gently while rose beads collect on them. Left column: the two lowest waves in a box, a single arch below and a wave with a hill and a valley above. Right column: the two lowest states of one electron around two protons, a hill with two peaks marked H below, and a peak and a pit marked H above. The beads gather on the hills and in the valleys and avoid the line where the wave is zero." caption="The two lowest states of one electron. The height of each surface is the wave \(\psi\), and the arrow orders the states by energy. (a) In a box. (b) Around the two protons of H<sub>2</sub> (H), in a plane through both, with energies in hartree. Each rose bead is one measurement of the electron, drawn from \(|\psi|^2\)." %}
 
-Look at the lower row first. In the box, the lowest state is a single arch. Around the protons it is also a single hill, with a small peak at each proton because the pull is strongest there. The beads show what this means for the electron. We find it most often near the protons and between them, where it is pulled by both at once.
+Let us first compare the ground states in the bottom row. In both cases, the wavefunction has the same sign throughout the interior of the domain. In the molecular system, the density is concentrated near the two protons and in the region between them, where the electron is attracted to both protons.
 
-In the upper row, the wave is positive on one side and negative on the other. The sign does not matter for finding the electron, since only the square counts, so the beads collect on the hill and in the valley alike. But halfway between them the wave is zero, and there the electron is almost never found. In the molecule, this empty region lies between the protons, just where an electron would hold them together best.
+In contrast, the wavefunctions in the top row change sign. Recall that the probability density is given by $$\lvert\psi\rvert^2$$. Hence, we can observe the electron on either side of the sign change, but the probability density vanishes where the wavefunction changes sign. In the molecular system, this corresponds to the plane halfway between the two protons.
 
-There are two differences. The waves in (b) fade out slowly instead of stopping at a wall. And the energies in (b) are negative, because zero now means that the electron is far away from the protons.
+There are also two differences. In the molecular system, the wavefunction decays gradually as we move away from the protons, whereas in the box, we imposed a zero boundary condition at a finite distance. Also, the energies in (b) are negative since we set the energy of an electron infinitely far from the protons to zero.
 
-These two states will stay with us. Both electrons of H<sub>2</sub> will go into the purple one, and the teal one is the next place available.
+We will use these two states again when discussing how to assign two electrons to the orbitals of H<sub>2</sub>.
 
-Now put the second electron back. If both electrons were in the purple state and ignored each other, the total energy would be $$2 \times (-1.28)$$, plus $$0.71$$ for the repulsion of the protons, or $$-1.85$$ hartree. The true energy of H<sub>2</sub> is $$-1.17$$ hartree. The repulsion between the electrons costs the difference of 0.68 hartree, which is four times the bond energy. Handling this repulsion is what the rest of this post is about.
-
-### Why the cloud has a size
-
-Back to the full equation. Its two potential terms look classical: opposite charges attract and equal charges repel. The kinetic term is where quantum mechanics enters. For a normalized wavefunction that vanishes far away, integration by parts turns its average into
-
-$$\begin{aligned} \langle \hat{T} \rangle &= -\frac{1}{2}\sum_i \int \Psi^*\,\nabla_i^2 \Psi \; d\mathbf{r}_1 \cdots d\mathbf{r}_N \\ &= \frac{1}{2}\sum_i \int \lvert\nabla_i \Psi\rvert^2 \; d\mathbf{r}_1 \cdots d\mathbf{r}_N \end{aligned}$$
-
-In ML terms, kinetic energy is a smoothness penalty. A wavefunction that is squeezed into a small region must rise and fall steeply, so confinement costs energy. This is the $$1/L^2$$ we saw in the box.
-
-The smallest piece of our molecule shows the consequence. Pull the atoms of H<sub>2</sub> far apart, as at the start of the first animation, and each of them is one proton with one electron. Try the wavefunction $$\psi(\mathbf{r}) \propto e^{-\lVert\mathbf{r}\rVert/s}$$, where the length $$s$$ sets the size of the cloud. Since $$\lvert\nabla\psi\rvert = \lvert\psi\rvert/s$$, the kinetic energy is $$1/(2s^2)$$. The average attraction to the nucleus is $$-\langle 1/\lVert\mathbf{r}\rVert\rangle = -1/s$$. Together,
-
-$$E(s) = \frac{1}{2s^2} - \frac{1}{s}$$
-
-{% include animation.liquid path="assets/img/blog/qc_atom.webp" still="assets/img/blog/qc_atom-still.webp" alt="Left: a cloud of rose dots around a nucleus shrinks to a tight ball and then relaxes to a medium size. Right: the kinetic energy rises steeply as the cloud shrinks, the attraction falls, and their sum has a minimum at size one." caption="One of the two atoms of H<sub>2</sub>, squeezed. Left: its single electron, measured 900 times. Each rose dot is one result, drawn from \(|\psi|^2\). The circle has radius \(s\). Right: the energy at this size. A large cloud wastes attraction, and a small cloud costs too much kinetic energy. The total is lowest at \(s = 1\) bohr, where \(E = -\frac{1}{2}\) hartree." %}
-
-The atom has only one electron, so the dots are not 900 electrons. They are the places where we find this one electron when we prepare the atom and measure 900 times. The circle on the left and the three dots on the right move together. The circle is the size $$s$$ that we try, and the dots are the kinetic energy, the attraction, and their sum at this size.
-
-Attraction pulls the electron in, but only as $$1/s$$, while the kinetic cost grows as $$1/s^2$$. The kinetic term always wins at small sizes. This is why atoms do not collapse. Setting $$E'(s) = 0$$ gives $$s = 1$$ and $$E = -\frac{1}{2}$$, which happens to be the exact answer for hydrogen, because the true ground state has this exponential form.
-
-This number explains the zero line of the first figure. Two separate atoms have the energy $$2 \times (-\frac{1}{2}) = -1$$ hartree. The molecule has $$-1.174$$ hartree at the bottom of the well. The difference of 0.174 hartree is the 109 kcal/mol of the bond.
+How about the second electron? If we neglect the electron-electron interaction and place both electrons in the lowest energy orbital, the total energy is $$2 \times (-1.28)$$ plus the nuclear repulsion of $$0.71$$, i.e., $$-1.85$$ hartree. However, the ground-state energy of H<sub>2</sub> is approximately $$-1.17$$ hartree. The error of 0.68 hartree is about four times the bond energy itself.
 
 ### Energy as a loss function
 
-We just did something general. We picked a family of wavefunctions and minimized the energy over its parameter. This is always allowed:
+Due to the electron-electron interaction, we can no longer solve two independent single-electron problems. How can we approximate the ground-state energy in this case? Recall that for the hydrogen atom, we parameterized the wavefunction and minimized the energy with respect to its parameter. The following result justifies this approach for a general system.
 
 > **Variational principle.** For any normalized trial wavefunction $$\tilde{\Psi}$$ that is allowed for the electrons,
 >
@@ -153,13 +182,13 @@ We just did something general. We picked a family of wavefunctions and minimized
 
 The reason is short. Expand $$\tilde{\Psi} = \sum_k c_k \Psi_k$$ in the eigenstates of $$\hat{H}$$. Then the energy is $$\sum_k \lvert c_k\rvert^2 E_k$$, a weighted average of energies that are all at least $$E_0$$.
 
-So the energy is a loss, a parameterized family of wavefunctions is a model, and a lower loss is always closer to the true energy. Physicists call the chosen family an **ansatz**. The only question left is which family to use.
+If you are familiar with ML, you can think of the parameterized wavefunction as a model and its energy as a loss function. The variational principle guarantees that decreasing this loss brings the estimated energy closer to the ground-state energy. In quantum chemistry, the family of wavefunctions we consider is called an **ansatz**. How should we parameterize the wavefunction?
 
-### Why not a table?
+### Representing the wavefunction on a grid
 
-The most flexible ansatz is a table of values on a grid. With 100 points along each axis, one electron needs $$100^3 = 10^6$$ numbers. The two electrons of H<sub>2</sub> live in six dimensions and need $$10^{12}$$. The ten electrons of a single water molecule need $$10^{60}$$, which is hopeless. In general the table has $$G^{3N}$$ entries for $$G$$ points per axis.
+A straightforward approach is to discretize the wavefunction on a grid. With 100 grid points per dimension, we need $$100^3 = 10^6$$ values for a single electron. For H<sub>2</sub>, we already need $$10^{12}$$ values, and for a single water molecule with ten electrons, we need $$10^{60}$$ values. In general, the number of parameters is $$G^{3N}$$ for $$G$$ points per dimension.
 
-There are two ways out. **Wavefunction methods** keep $$\Psi$$ and give it a compact structure. **Density functional theory** replaces $$\Psi$$ with an object that always lives in three dimensions. We take them in this order.
+This brings us back to the two approaches mentioned in the introduction. We can either exploit the structure of $$\Psi$$ to parameterize it efficiently or reformulate the problem in terms of the three-dimensional electron density. Let us first consider the former approach.
 
 ## Hartree-Fock: One Orbital at a Time
 
@@ -169,11 +198,11 @@ The simplest structure is a product. Give each electron its own function of thre
 
 $$\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N) = \phi_1(\mathbf{r}_1)\,\phi_2(\mathbf{r}_2) \cdots \phi_N(\mathbf{r}_N)$$
 
-This is the Hartree product. The joint probability $$\lvert\Psi\rvert^2$$ factorizes as well, so the electrons are statistically independent. It is a mean-field model in the same sense as in variational inference. Instead of one function in $$3N$$ dimensions we need $$N$$ functions in three dimensions.
+This is the Hartree product. The joint probability $$\lvert\Psi\rvert^2$$ factorizes as well, so the electrons are statistically independent. It is a mean-field model in the same sense as in variational inference. Instead of one function in $$3N$$ dimensions we need $$N$$ functions in three dimensions. The price is that each electron can only respond to the average of the others and not to where they are at this moment. We will come back to this price.
 
 ### Antisymmetry and spin
 
-A plain product breaks a rule. Recall that every electron carries a spin, up or down, in addition to its position. Write $$\mathbf{x} = (\mathbf{r}, \sigma)$$ for both together. Electrons are identical fermions, which means that exchanging any two of them must flip the sign of the wavefunction:
+There is one issue with the above parameterization. To explain this, we first need to introduce the **spin** of an electron. Measuring the spin along a given axis gives one of two possible outcomes, which we denote by up and down. Let $$\mathbf{x} = (\mathbf{r}, \sigma)$$ denote the position and spin of an electron. Since electrons are fermions, the wavefunction should be antisymmetric with respect to the exchange of any pair of electrons, i.e.,
 
 $$\Psi(\ldots, \mathbf{x}_i, \ldots, \mathbf{x}_j, \ldots) = -\Psi(\ldots, \mathbf{x}_j, \ldots, \mathbf{x}_i, \ldots)$$
 
@@ -198,13 +227,13 @@ $$\Psi(x_1, x_2) = \frac{\phi_1(x_1)\,\phi_2(x_2) - \phi_2(x_1)\,\phi_1(x_2)}{\s
 
 At the start, the dark line runs over the hill, so finding both electrons at the same place is quite likely. At the end it lies flat at zero. What remains is a hill and a valley on opposite sides. On the hill, electron 1 is on the right and electron 2 on the left. In the valley they have traded places, and the sign is flipped. In both cases there is one electron on each side. The electrons avoid each other even though nothing in the equation pushes them apart.
 
-The rule also has a price. Two electrons with opposite spins can both take the lowest state, for a total energy of $$2E_1$$. With the same spin, one of them has to move up to the second state, and the total is $$E_1 + 4E_1 = 5E_1$$. The same happens to the two electrons of H<sub>2</sub>:
+How does this constraint affect the energy? In the absence of interactions, two electrons with opposite spins can occupy the same ground-state orbital, giving a total energy of $$2E_1$$. For two electrons with the same spin, the lowest energy we can obtain is $$E_1 + 4E_1 = 5E_1$$ since we need to occupy two different orbitals. We can make a similar comparison for H<sub>2</sub>.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/qc_filling.svg" class="img-fluid" zoomable=true alt="Two panels, each with the purple lowest state below and the teal second state above. Left: two rose arrows, one up and one down, sit on the purple level, and the molecule has energy minus 1.17 hartree. Right: one up arrow sits on the purple level and one up arrow on the teal level, with energy minus 0.78 hartree." caption="Where the two electrons of H<sub>2</sub> go. Each rose arrow is one electron, and its direction is the spin. (a) With opposite spins, both fit into the lowest state. (b) With the same spin, one electron has to take the second state. Below: the exact energy of the molecule at 0.74 Å, including all repulsion." %}
 
 Two separate atoms have $$-1$$ hartree. With opposite spins, both electrons take the purple state and spend much of their time between the protons. The energy drops to $$-1.17$$, and we get a bond. With the same spin, the second electron has to take the teal state, which is empty between the protons. The energy rises to $$-0.78$$, and the atoms push each other away.
 
-In H<sub>2</sub>, the two electrons have opposite spins and share one spatial orbital $$\phi$$. The determinant then separates into a product and a spin part:
+In the restricted Hartree-Fock approximation for the ground state of H<sub>2</sub>, the two electrons have opposite spins and occupy the same spatial orbital $$\phi$$. In this case, the determinant factorizes as follows.
 
 $$\Psi = \phi(\mathbf{r}_1)\,\phi(\mathbf{r}_2) \times \frac{\uparrow\downarrow - \downarrow\uparrow}{\sqrt{2}}$$
 
@@ -214,13 +243,13 @@ We can check this in H<sub>2</sub> itself. The full wavefunction has six dimensi
 
 {% include animation.liquid path="assets/img/blog/qc_pair.webp" still="assets/img/blog/qc_pair-still.webp" alt="Three disks with two hydrogen atoms marked H and a rose bead that circles around them. The purple surface has peaks at the atoms. Left: two equal peaks that never change. Middle: a single tall peak that is always on the atom away from the bead. Right: two peaks, with the one away from the bead larger." caption="Where is electron 2 of H<sub>2</sub>, given electron 1? The disk is a plane through both protons (H). The rose bead is electron 1, which we place by hand. The height is the probability density of electron 2. Left: in the mean-field state, electron 2 ignores the bead. Middle: with equal spins, the determinant alone keeps them apart. Right: in the exact ground state, electrons with opposite spins also avoid each other, because they repel." %}
 
-Each peak sits on a proton, and a tall peak means that electron 2 is probably at that atom. Watch what the peaks do when the bead passes from one atom to the other.
+Each peak corresponds to the position of a proton. We are interested in how the relative heights of the two peaks change as we vary the position of the first electron.
 
-In the left panel they do not react. This is the weakness of the determinant: for opposite spins, one electron does not know where the other one is. The chance to find both electrons on the same side of the molecule is 50%, like two coin flips.
+For the product of two spatial orbitals in the left panel, the conditional density of the second electron is independent of the position of the first electron. By symmetry, the probability that the two electrons are on the same side of the molecule is 50%.
 
-In the middle panel electron 2 always moves to the other atom. This is antisymmetry at work, with no repulsion needed.[^triplet] It is the molecular version of the hill and the valley in the box. The chance to find both on the same side is only 7%.
+In the middle panel, we consider two electrons with the same spin. Even in the absence of electron-electron repulsion, the antisymmetry constraint makes it less likely to observe the two electrons close to each other.[^triplet] This is analogous to the two electrons in the box. The probability of observing both electrons on the same side is now only 7%.
 
-The right panel is the real ground state of the stretched molecule. The spins are opposite, so antisymmetry does not separate the electrons, but the repulsion does. The chance is 25%.
+Finally, the right panel shows the ground state of the stretched molecule. Although the electrons have opposite spins, their positions are correlated due to the electron-electron repulsion. In this case, the probability of observing both electrons on the same side is 25%.
 
 ### The best single determinant
 
@@ -253,17 +282,17 @@ $$E_{\text{corr}} = E_{\text{exact}} - E_{\text{HF}} \leq 0$$
 
 It is negative because of the variational principle, and it is about $$-25$$ kcal/mol here. It comes from the avoidance in the right panel of the last figure, which a single determinant cannot express.
 
-Stretching the bond makes this much worse, and two lines of algebra show why. Far apart, the orbital is an even mixture of a left and a right atomic orbital, $$\phi = (L + R)/\sqrt{2}$$. Insert it into the product:
+The limitation of using a single determinant becomes more apparent when we increase the distance between the two atoms. At a sufficiently large distance, the shared orbital is approximately an equal combination of the two atomic orbitals, $$\phi = (L + R)/\sqrt{2}$$. Substituting this expression into the product, we obtain
 
 $$\begin{aligned} \phi(\mathbf{r}_1)\,\phi(\mathbf{r}_2) = \; & \frac{1}{2}\bigl[\underbrace{L(\mathbf{r}_1)R(\mathbf{r}_2) + R(\mathbf{r}_1)L(\mathbf{r}_2)}_{\text{one electron on each atom}}\bigr] \\ + \; & \frac{1}{2}\bigl[\underbrace{L(\mathbf{r}_1)L(\mathbf{r}_2) + R(\mathbf{r}_1)R(\mathbf{r}_2)}_{\text{both on the same atom}}\bigr] \end{aligned}$$
 
-Half of the probability sits on H<sup>+</sup> and H<sup>−</sup>, even when the atoms are meters apart. The true state contains only the first part. That part is a sum of two products, and with a single shared orbital we cannot write it as one determinant.
+Even in the limit of infinite separation, this approximation assigns a probability of 1/2 to the configurations in which both electrons occupy the same atom, i.e., H<sup>+</sup> and H<sup>−</sup>. In contrast, the exact ground state in this limit only contains the first term, which assigns one electron to each atom. Representing this term requires a sum of two products.
 
 More accurate wavefunction methods therefore combine many determinants. Configuration interaction, coupled cluster, and perturbation theory (MP2) differ in how they choose the combination. The widely trusted CCSD(T) costs $$O(N^7)$$, so doubling the molecule makes it 128 times more expensive. <span id="cite-szabo1996"></span>[Szabo & Ostlund (1996)](#ref-szabo1996) is the standard textbook for this route.
 
 ## Density Functional Theory
 
-Now the other way out. Instead of the joint distribution of all the electrons, keep only the marginal of one:
+As we increase the number of determinants, the computational cost of representing the wavefunction increases rapidly. Can we avoid modeling the wavefunction altogether? Recall that the quantity visualized in the first figure was the electron density, which we can obtain by marginalizing out all but one electron and multiplying by the number of electrons.
 
 > **Electron density.** The expected number of electrons per unit volume at $$\mathbf{r}$$ is
 >
@@ -274,7 +303,7 @@ Now the other way out. Instead of the joint distribution of all the electrons, k
 
 The density is a function in three dimensions, no matter how many electrons there are. The glass surfaces in the first animation show it for H<sub>2</sub>. On the grid above it needs $$10^6$$ numbers for hydrogen and also for water.
 
-A marginal normally loses information about the joint distribution. The surprise behind DFT is that for ground states, it loses nothing that we need.
+In general, we cannot recover a joint distribution from its marginals. For example, we just saw that two wavefunctions can describe very different correlations between the electrons. Why would the marginal density be sufficient to compute the ground-state energy?
 
 ### Searching in two steps
 
@@ -302,7 +331,7 @@ Then this is repeated for every other density. The best wavefunctions form the t
 
 At the end we make the right nucleus pull harder, as in HeH<sup>+</sup>, a molecule that also has two electrons. The pull adds a straight tilt to the curve, and the minimum moves toward the right atom. The curve $$F$$ itself does not change.
 
-This last part shows the most important property of $$F$$. It does not contain $$v_{\text{ext}}$$, so it does not know which molecule it is used for. In the real H<sub>2</sub>, the sphere has infinitely many dimensions, and the horizontal axis is a function in three dimensions, but the logic is the same.
+Note that $$F$$ is independent of the external potential $$v_{\text{ext}}$$. Hence, we can reuse the same functional even when we change the nuclear charges or positions. For the original H<sub>2</sub> problem, we would need to optimize over an infinite-dimensional space of wavefunctions for each three-dimensional density function, but the argument is identical.
 
 > **Foundations of DFT** (<span id="cite-hohenberg1964"></span>[Hohenberg & Kohn, 1964](#ref-hohenberg1964); [Levy, 1979](#ref-levy1979)).
 >
@@ -312,9 +341,9 @@ This last part shows the most important property of $$F$$. It does not contain $
 
 The two-step search proves the first statement. The second needs one more argument, given in the appendix.
 
-There is a catch. We know that $$F[\rho]$$ exists, but computing it from its definition means searching over all wavefunctions, which is the problem we wanted to avoid. DFT is useful only if we can approximate $$F$$ well.
+Have we actually simplified the problem? Computing $$F[\rho]$$ by definition still requires optimizing over the wavefunctions consistent with a given density. The practical advantage of DFT depends on how accurately and efficiently we can approximate $$F$$.
 
-### The Kohn-Sham trick
+### Kohn-Sham density functional theory
 
 The hardest part to approximate is the kinetic energy. It is large, and it depends on slopes of the wavefunction that are hard to read from the density. <span id="cite-kohn1965"></span>[Kohn & Sham (1965)](#ref-kohn1965) found a way to compute most of it exactly.
 
@@ -366,7 +395,7 @@ Read the plot as a walk along the bond. The height is the potential energy of on
 
 At the midpoint of the bond the three values are $$-2.86$$, $$+1.93$$, and $$-0.70$$ hartree. Their sum is $$-1.63$$, which is the top of the small purple bump in (b). The wells are still at the protons, but they are narrower than without the second electron. The orbital energy therefore rises from $$-1.28$$ to $$-0.38$$ hartree. The density in rose has its peaks at the two protons, where the potential is lowest.
 
-The equations look like Hartree-Fock with $$-\hat{K}$$ replaced by $$v_{\text{xc}}$$, but the logic is different. **Hartree-Fock uses the exact Hamiltonian and restricts the wavefunction. Kohn-Sham DFT does not restrict the electrons and approximates part of the energy.** With the exact $$E_{\text{xc}}$$ it would give the exact energy and density. With an approximate one, the variational principle no longer protects us, and the energy can come out too low.
+The resulting equation is similar to the Hartree-Fock equation, with $$-\hat{K}$$ replaced by $$v_{\text{xc}}$$. However, the approximations we make in the two methods are quite different. In Hartree-Fock, we restrict the family of wavefunctions to Slater determinants and evaluate the energy using the original Hamiltonian. In Kohn-Sham DFT, we would obtain the exact ground-state energy and density if we knew $$E_{\text{xc}}$$. In practice, we approximate this functional, in which case the resulting energy can also be lower than the true ground-state energy.
 
 Two warnings about the orbitals. They belong to the imaginary electrons, so their determinant is not the wavefunction of the molecule. And the energies $$\varepsilon_i$$ do not add up to the total energy, because $$v_{\text{H}}$$ counts the repulsion of each pair twice. The appendix has the correct sum.
 
@@ -376,7 +405,7 @@ All the difficulty now sits in $$E_{\text{xc}}[\rho]$$. The first approximation 
 
 $$E_{\text{xc}}^{\text{LDA}}[\rho] = \int \rho(\mathbf{r})\;\epsilon_{\text{xc}}\bigl(\rho(\mathbf{r})\bigr)\,d\mathbf{r}$$
 
-It is a pointwise function followed by a sum, and it works better than it should. Better approximations look at more than the value of the density. The generalized gradient approximation (GGA) also sees the slope $$\nabla\rho$$, and PBE is the best-known example. Meta-GGA functionals such as SCAN add the local kinetic energy of the orbitals. Hybrid functionals such as B3LYP mix in some of the exchange $$\hat{K}$$ from Hartree-Fock. <span id="cite-perdew2001"></span>[Perdew & Schmidt (2001)](#ref-perdew2001) call this sequence Jacob's Ladder.
+We can view this approximation as applying the same function to the density at each point and integrating the outputs. A natural extension is to include additional features of the density as inputs. For example, the generalized gradient approximation (GGA) also uses the gradient $$\nabla\rho$$, and PBE is the best-known example. Meta-GGA functionals such as SCAN add the local kinetic energy of the orbitals. Hybrid functionals such as B3LYP mix in some of the exchange $$\hat{K}$$ from Hartree-Fock. <span id="cite-perdew2001"></span>[Perdew & Schmidt (2001)](#ref-perdew2001) call this sequence Jacob's Ladder.
 
 Higher rungs use richer inputs and usually cost more, but they are not guaranteed to be more accurate for a given molecule. Choosing a functional is similar to choosing an inductive bias.
 
@@ -386,13 +415,15 @@ Now we can return to the first figure. We repeat the same experiment with each m
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/qc_curves.svg" class="img-fluid" zoomable=true alt="Left: energy curves of the hydrogen molecule from 0.4 to 4 angstrom. All have a well near 0.74 angstrom. At large distance the exact curve goes to zero, PBE ends near 48, and Hartree-Fock ends near 131 kcal/mol. Right: near the minimum, PBE lies close to the exact curve and Hartree-Fock lies well above." caption="The energy of H<sub>2</sub> relative to two separate atoms, each computed with the same method. (a) Near the minimum all curves have the right shape. When the bond is stretched, both approximations fail to reach zero. (b) The depths are 109 (exact), 105 (PBE), and 84 kcal/mol (Hartree-Fock)." %}
 
-Start in panel (b), at the bottom of the well. All three methods find almost the same bond length. They disagree about the depth, which is the energy needed to pull the atoms apart. DFT is off by about 4 kcal/mol where Hartree-Fock is off by 25, although both solve equations of nearly the same difficulty. This is why DFT became the workhorse of the field.
+Consider the region near the minimum in panel (b). All three methods predict similar equilibrium bond lengths. However, the errors in the bond energy are approximately 4 kcal/mol for PBE and 25 kcal/mol for Hartree-Fock. The fact that we can obtain a significantly more accurate estimate at a comparable computational cost in this example illustrates the appeal of DFT.
 
-Now follow the curves in (a) to the right. At 4 Å we have two separate hydrogen atoms, so the energy should be zero. The purple curve gets there, and the other two stay far above it. Hartree-Fock fails for the reason we derived: half of the time it puts both electrons on the same atom. PBE also describes the two electrons with one shared orbital, and it sees only the density. The density of two neutral atoms looks harmless. Nothing in it tells the functional that when one electron is on the left, the other must be on the right. This error is well studied (<span id="cite-cohen2008"></span>[Cohen et al., 2008](#ref-cohen2008)) and appears whenever bonds break.[^unrestricted] The exact functional would get it right.
+What happens when we stretch the bond? At 4 Å, the energy relative to two isolated hydrogen atoms should be close to zero. In panel (a), both Hartree-Fock and PBE significantly overestimate this energy. We have already seen why restricted Hartree-Fock fails in this case. It assigns half of the probability to configurations where both electrons occupy the same atom.
 
-A model trained on DFT data learns the teal curve and not the purple one. More data from the same functional does not remove this difference.
+The failure of PBE is more subtle. The density can be close to the sum of the densities of two neutral atoms even when the approximation to the energy is poor. The exact functional would account for the correlation between the positions of the two electrons, but PBE fails to capture it in the dissociation limit. This is a well-studied problem in the context of bond breaking (<span id="cite-cohen2008"></span>[Cohen et al., 2008](#ref-cohen2008)).[^unrestricted]
 
-## Making It Run
+This distinction is relevant when training ML models on DFT calculations. Even if we have infinitely many training examples and perfectly reproduce the DFT energy (teal), we would still have the error due to the choice of the functional relative to the reference energy (purple).
+
+## Implementing Kohn-Sham DFT
 
 ### From functions to matrices
 
@@ -427,7 +458,7 @@ Solving the matrix equation costs $$O(K^3)$$, and $$K$$ grows in proportion to t
 
 ### The self-consistent field loop
 
-We have a circle. The density determines $$\mathbf{F}$$ through $$v_{\text{H}}$$ and $$v_{\text{xc}}$$, and $$\mathbf{F}$$ determines the density. The SCF loop walks around the circle until it stops moving. Build $$\mathbf{F}$$, solve the eigenvalue problem, fill the lowest orbitals, and form the new density:
+Note that the matrix $$\mathbf{F}$$ depends on the electron density through $$v_{\text{H}}$$ and $$v_{\text{xc}}$$. On the other hand, we need the eigenvectors of $$\mathbf{F}$$ to compute the electron density. This naturally leads to a fixed-point iteration, called the **self-consistent field (SCF) method**. Given an initial density, we construct $$\mathbf{F}$$, solve the generalized eigenvalue problem, and compute a new density from the occupied orbitals.
 
 $$\mathbf{P} \;\longrightarrow\; \mathbf{F}(\mathbf{P}) \;\longrightarrow\; \mathbf{C}_{\text{occ}} \;\longrightarrow\; \text{new } \mathbf{P}$$
 
@@ -437,15 +468,15 @@ We need a density to start from. For H<sub>2</sub>, take the state of one electr
 
 The two peaks are the electron cloud at the two protons, the same cloud that the glass surfaces showed in the first animation. At iteration 0 everything near the protons is rose. The start ignores the repulsion, so the cloud is too tight, and about 0.26 of the 2 electrons are in the wrong place. After one step the peaks are blue: now there is too little density. After six steps the color is gone, and less than 0.001 electrons are misplaced.
 
-The loop overshoots, and the physics explains why. A tight cloud creates a strong repulsion, so the next solution spreads out too far. A wide cloud repels only weakly, so the following one contracts again. In H<sub>2</sub> each swing is about a third of the previous one, and the loop converges quickly.
+Why does the density oscillate? When the initial density is too concentrated, the repulsive potential is large, resulting in a more diffuse density at the next iteration. This, in turn, reduces the repulsion and leads to a more concentrated density. For H<sub>2</sub>, the magnitude of the oscillation decreases by approximately a factor of three at each iteration.
 
-In harder molecules the swings can grow instead. The standard cure is **damping**: move only part of the way to the new density, like taking a smaller learning rate. Common codes go further and extrapolate from several previous iterations. Even then, convergence is not guaranteed, and a converged solution is not always the one with the lowest energy.
+For more complicated molecules, the magnitude of the oscillations can increase over iterations. A simple approach is **damping**, where we update the density by interpolating between the previous and the newly computed densities. This is analogous to decreasing the learning rate in optimization. In practice, one can also extrapolate using the densities from several previous iterations. Even then, convergence is not guaranteed, and different initializations may converge to solutions with different energies.
 
 This loop runs again for every new arrangement of the atoms, so a molecular dynamics trajectory can require millions of them.
 
-## Where Deep Learning Fits In
+## Applications of Deep Learning
 
-We have now met every object that a neural network can replace.
+So far, we have discussed how to compute the energy of a molecule given its atomic coordinates. At which step of this computation can we use deep learning?
 
 **The wavefunction.** FermiNet (<span id="cite-pfau2020"></span>[Pfau et al., 2020](#ref-pfau2020)) is a richer ansatz. It keeps the determinant for antisymmetry, but each orbital may depend on the positions of all electrons, so the electrons can avoid each other. The energy is the loss, as in our hydrogen example, and no training data is needed. The price is a new optimization for every molecule, unless the network is built to share across molecules.
 
@@ -455,7 +486,7 @@ We have now met every object that a neural network can replace.
 
 **The surface.** A machine-learning force field skips the electrons and predicts $$E(\mathbf{R}_1, \ldots, \mathbf{R}_M)$$ and its slopes. It is the fastest option, and it returns the least information.
 
-The first two try to get closer to the purple curve. The last two reproduce the curve of their training data at a lower cost. A small test error then means that the model is close to the teal curve, and says nothing about the gap between teal and purple.
+The distinction between the first two and the last two approaches is worth mentioning. In the former, we aim to improve the approximation of the underlying quantum mechanical problem. In the latter, we typically aim to reproduce a given level of theory at a lower computational cost. For example, a low test error on a DFT dataset measures how well we reproduce the teal curve, while the discrepancy between the teal and purple curves remains.
 
 ## Appendix
 

@@ -2,7 +2,7 @@
 layout: post
 title: "Filling a Pore: Gas Adsorption for ML Researchers"
 date: 2026-05-21
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 description: "How much gas fits in a pore? Isotherms, grand canonical Monte Carlo, classical DFT, and what a machine learning model should predict."
 post_type: tutorial
 authors: ["Sungsoo Ahn"]
@@ -24,34 +24,35 @@ related_posts: false
 
 ## Introduction
 
-A sponge holds water because it is mostly holes. Some crystals do the same with gas. Their holes are about one nanometer wide, just large enough for a few molecules, and the walls of the holes attract the gas. When we raise the pressure of the gas outside, molecules collect inside.
+Suppose that we are given a porous material, a gas species, a temperature, and a pressure. How much gas can we store in the material? For example, the following animation shows how the number of methane molecules inside a porous crystal changes as we increase the pressure. The pores are approximately a nanometer in size, and the gas molecules are attracted to the surfaces of the pores.
 
 {% include animation.liquid path="assets/img/blog/ads_fill.webp" still="assets/img/blog/ads_fill-still.webp" alt="Left: the open framework of the crystal MOF-5, which fills with amber methane molecules. Right: the number of methane molecules in the cell against pressure, which rises steeply at first and then bends, reaching about 116 at 100 bar." caption="Methane (amber) fills the crystal MOF-5 as the pressure outside rises from 0 to 100 bar at room temperature. The picture shows one repeating cell, 2.6 nm wide. The jagged line counts the molecules in the picture. The faint smooth line is the average over a long simulation at each pressure." %}
 
-The crystal in the movie is MOF-5 (<span id="cite-eddaoudi2002"></span>[Eddaoudi et al., 2002](#ref-eddaoudi2002)). It is a **metal-organic framework**, or MOF: small clusters of metal atoms (purple) joined by organic rods, like joints and beams in a scaffold. By changing the joints and the beams, chemists have made a very large number of these materials (<span id="cite-furukawa2013"></span>[Furukawa et al., 2013](#ref-furukawa2013)), which are studied for storing fuel gas and capturing carbon dioxide.
+The crystal in this example is MOF-5 (<span id="cite-eddaoudi2002"></span>[Eddaoudi et al., 2002](#ref-eddaoudi2002)), a **metal-organic framework** (MOF) consisting of metal clusters (purple) connected by organic linkers. By varying the metal clusters and the linkers, we can construct a large number of different MOFs (<span id="cite-furukawa2013"></span>[Furukawa et al., 2013](#ref-furukawa2013)). One of the main applications of these materials is gas storage and separation, e.g., methane storage and carbon dioxide capture.
 
-Four words appear in every paper on this topic:
+Before proceeding, let me introduce some terminology commonly used in the literature.
 
-- **Adsorption** is the sticking of gas molecules to the walls of a solid.
-- The **adsorbent** is the solid, and the **adsorbate** is the gas that sticks. Here they are MOF-5 and methane.
-- **Uptake** is the amount of gas held at one temperature and one pressure.
-- An **isotherm** is the curve of uptake against pressure at a fixed temperature. The smooth line in the movie is an isotherm.
+The accumulation of gas molecules on a surface is called **adsorption**. We refer to the solid as the **adsorbent** and the gas being adsorbed as the **adsorbate**. In the above example, MOF-5 and methane correspond to the adsorbent and the adsorbate, respectively.
 
-How useful is the sponge? At 35 bar, one cell of MOF-5 holds about 75 methane molecules in our simulation. An empty box of the same size at the same pressure holds about 16. The crystal takes up part of the space, and yet the cell holds almost five times more gas than the empty box.
+The amount of gas adsorbed at a given temperature and pressure is called the **uptake**. By varying the pressure while fixing the temperature, we obtain a curve called an **isotherm**, shown on the right in the animation.
 
-This post asks one question: **how much gas fits in the pore at a given pressure?** Two methods answer it. **Grand canonical Monte Carlo** adds and removes molecules at random and counts them. **Classical density functional theory** skips the molecules and solves for their average density. Both are also used to make training labels for machine learning, so it helps to know what each one computes and where it goes wrong.
+How much do we gain by introducing the adsorbent? In our simulation, a unit cell of MOF-5 contains approximately 75 methane molecules at 35 bar. An empty box of the same volume at the same temperature and pressure contains only about 16 molecules. Interestingly, even though the framework occupies part of the volume available to the gas, we can store almost five times as many molecules.
 
-We will use two examples. The first is a narrow tube of beads, where the exact answer is known. The second is methane in MOF-5.
+From an ML perspective, predicting the uptake seems to be a scalar regression problem. However, the uptake is the integral of a more informative quantity, the equilibrium density field $$\rho(\mathbf{r})$$, which gives the average number of molecules per unit volume at position $$\mathbf{r}$$. In particular, knowing the density also tells us where the molecules tend to be adsorbed.
 
-## What Pressure Does
+In this post, I will introduce two widely used approaches for computing this density. **Grand canonical Monte Carlo** (GCMC) estimates the density by sampling molecular configurations, whereas **classical density functional theory** (cDFT) directly optimizes over density functions. Both approaches are used to generate training data for ML models, and it is useful to understand the assumptions made in generating these labels.
+
+We will first consider a one-dimensional example for which we can compute the exact solution and then apply both methods to the methane adsorption problem introduced above.
+
+## How Does Pressure Affect Adsorption?
 
 Start with the tube. Beads of diameter 1 can enter it but cannot overlap or pass each other. Its two end walls attract them. Up to nine beads could fit if they were packed perfectly.
 
-The tube is in contact with a large supply of gas, called the **reservoir**. Beads arrive from the reservoir at any free spot, and beads inside leave. The number inside changes all the time, and settles where the two flows balance.
+The tube is in contact with a large supply of gas, called the **reservoir**. Beads arrive from the reservoir at any free spot, and beads inside leave. So the number of beads inside is not something we choose. We fix the volume, the temperature, and the pressure of the reservoir, and the number is the outcome. It changes all the time, and settles where the two flows balance.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_balance.svg" class="img-fluid" zoomable=true alt="Left: departures rise in a straight line with the number of beads inside, while arrivals fall, with one arrival curve for low, medium and high pressure. Right: the distribution of the number of beads for the three pressures, with peaks at 0, 3 and 6." caption="Left: departures (rose) grow with the number of beads inside, because every bead can leave. Arrivals (amber) fall, because there is less room for a new bead. Higher pressure lifts the arrivals, and the crossing moves to the right. Right: the number of beads fluctuates around the crossing." %}
 
-Read the left panel at medium pressure. With one bead inside, arrivals beat departures, so the tube fills. With five beads inside, departures win, so it empties. The curves cross near three, and the right panel shows that three is the most common count.
+For example, consider the intermediate pressure in the left panel. When there is only one bead in the tube, the arrival rate is higher than the departure rate. With five beads, the opposite holds. The two rates become approximately equal at three beads, which is also the mode of the distribution in the right panel.
 
 Pressure enters in only one place: it multiplies the arrivals. Papers express this through one of three quantities, which all describe the same knob:
 
@@ -70,9 +71,9 @@ This is the Boltzmann distribution with one addition: the number of molecules is
 
 For ML readers, this is an energy-based model over sets of variable size. The **uptake** is the average $$\langle N\rangle$$ under it. The two methods below are two ways to compute that average.
 
-## One Molecule at a Time
+## Adsorption in the Low-Pressure Limit
 
-First, a shortcut. Suppose that the gas is so thin that a molecule inside the pore never meets another. Each molecule then sees only the walls. Let $$V_{\text{wall}}(\mathbf{r})$$ be the energy of one molecule at position $$\mathbf{r}$$. The density of molecules is
+Let us first consider the low-pressure limit, where we can neglect the interaction between gas molecules. In this case, each molecule only interacts with the adsorbent. Denoting the potential energy of a single molecule at position $$\mathbf{r}$$ by $$V_{\text{wall}}(\mathbf{r})$$, we obtain the following expression for the density.
 
 $$\rho(\mathbf{r}) = z\,e^{-\beta V_{\text{wall}}(\mathbf{r})}$$
 
@@ -82,13 +83,13 @@ $$\langle N\rangle = \int \rho(\mathbf{r})\,d\mathbf{r}$$
 
 This identity holds in general, not only for a thin gas, and we will use it throughout.
 
-The shortcut is cheap, because it needs only the energy of one molecule at each point. It is also exact when the pressure is low.
+In the low-pressure limit, computing the density simply amounts to evaluating the potential energy of a single molecule at each position. We will refer to this approximation as the shortcut in the figures below. How accurate is this approximation as we increase the pressure?
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_alone.svg" class="img-fluid" zoomable=true alt="Density in the tube at low and high pressure. At low pressure the dashed no-crowding curve nearly matches the exact one, 0.8 against 0.7 beads. At high pressure it is far above the exact density, 99 against 5.7 beads." caption="The density of beads in the tube. Dashed: each bead sees only the walls. Purple: the exact answer. At low pressure they nearly agree. At high pressure the shortcut puts 99 beads in a tube that has room for nine." %}
 
-At high pressure it fails badly, since nothing in the formula stops the beads from sitting on top of each other. The exact density also has something new: a dip next to each wall, and small ripples after it. A bead that sits at the wall keeps other beads one diameter away, and those beads arrange the next ones.
+At high pressure, the above approximation assigns a nonzero probability to configurations in which multiple beads overlap. In the exact solution, we observe a decrease in density next to the peak at each wall, followed by smaller oscillations. This is because a bead located near a wall excludes other beads within one diameter, which in turn affects the distribution of the remaining beads.
 
-So the difficulty of adsorption is **crowding**: where one molecule goes depends on all the others. The two methods handle crowding in different ways.
+Hence, the main difficulty is to account for the interaction among the adsorbate molecules, in particular the **crowding** due to their finite size. Let us see how GCMC and classical DFT address this issue.
 
 ## Grand Canonical Monte Carlo: Count the Molecules
 
@@ -115,36 +116,17 @@ The rule contains the balance from the previous figure. Pressure raises $$z$$, w
 
 Watch the two parts of the movie together. The top shows one state at a time. The bottom counts how often each place was occupied. After two moves the histogram is a few isolated bars. After many thousands of moves it is the density $$\rho(\mathbf{r})$$, and its area is the uptake.
 
-**Rejected moves count too.** When a proposal is rejected, the old state is recorded once more. This looks like a waste, but it is how the chain gives more weight to states that are hard to leave. Averaging over accepted moves only would give a wrong answer.
+Note that if we reject a proposal, we need to include the current configuration once more when computing the average. Otherwise, we would underestimate the probability of configurations with a high rejection rate.
 
-GCMC does not approximate anything about crowding. Given the energy function and enough moves, it converges to the right average. In the tube it gives 3.240 beads, and the exact answer is 3.242.
+Given the potential energy function and assuming that the Markov chain is ergodic, GCMC gives an asymptotically exact estimate even in the presence of strong interactions. For example, the estimated number of beads in the tube is 3.240, compared to the exact value of 3.242.
 
 ## Classical DFT: Solve for the Density
 
-GCMC builds the density from many samples. Can we find the density directly?
+So far, we have estimated the equilibrium density by first sampling the positions of all the molecules and then averaging over the samples. Can we directly compute the equilibrium density without sampling the molecular configurations?
 
-That is the idea of **classical density functional theory**, or classical DFT (<span id="cite-evans1979"></span>[Evans, 1979](#ref-evans1979)). The name is shared with the DFT of quantum chemistry, and so is the principle: work with a density instead of all the particles. But the density here is of molecules, not of electrons. No quantum mechanics is involved.
+This is the idea behind **classical density functional theory** (<span id="cite-evans1979"></span>[Evans, 1979](#ref-evans1979)). If you have read my previous post on DFT in quantum chemistry, the formulation will look quite familiar. The main difference is that we are interested in the density of classical gas molecules, whereas in quantum chemistry we were interested in the electron density.
 
-Go back to the shortcut, and add one term for crowding:
-
-$$\rho(\mathbf{r}) = z\,\exp\Big[-\beta V_{\text{wall}}(\mathbf{r}) - c(\mathbf{r};\rho)\Big]$$
-
-The new term $$c(\mathbf{r};\rho)$$ is the cost, in units of $$k_BT$$, of placing one more molecule at $$\mathbf{r}$$ among the molecules that are already there. Where the surroundings are full, the cost is high and the density goes down. Where neighbors attract, the cost can be negative.
-
-The cost depends on the density, and the density depends on the cost. So we solve in a loop:
-
-1. Guess a density. The shortcut above is a natural start.
-2. Compute the crowding cost at every point.
-3. Update the density with the formula, taking only a small step.
-4. Repeat until the density stops changing.
-
-{% include animation.liquid path="assets/img/blog/ads_relax.webp" still="assets/img/blog/ads_relax-still.webp" alt="Left: a teal density curve in the tube moves step by step onto the purple Monte Carlo histogram. Right: the number of beads inside, which starts far too high, drops, and settles on the Monte Carlo value of 4.9 after 74 steps." caption="Classical DFT in the tube. The teal curve starts from the shortcut without crowding, which is far off the chart, and is then corrected step by step. After 74 steps it lies on the Monte Carlo average (purple), including the dips and the ripples. Right: the number of beads inside, which is the area under the teal curve." %}
-
-There are no beads in this computation and no random numbers. The curve that moves is the average itself. After 74 steps it gives 4.888 beads, and a long Monte Carlo run gives 4.886.
-
-### Where the cost comes from
-
-The loop looks like a recipe, but it minimizes one number.
+To solve for the density, we need a property that singles it out among all possible densities. Equilibrium provides one: the equilibrium density minimizes a free energy.
 
 > **Classical DFT.** There is a functional $$\Omega[\rho]$$, called the grand potential, whose minimum over all densities is reached at the equilibrium density:
 >
@@ -152,15 +134,40 @@ The loop looks like a recipe, but it minimizes one number.
 > \beta\,\Omega[\rho] = {}& \int \rho(\mathbf{r})\left[\ln\frac{\rho(\mathbf{r})}{z} - 1 + \beta V_{\text{wall}}(\mathbf{r})\right]d\mathbf{r}\\
 > &+ F_{\text{crowd}}[\rho]
 > \end{aligned}$$
->
-> The crowding cost is $$c(\mathbf{r};\rho)=\delta F_{\text{crowd}}/\delta\rho(\mathbf{r})$$.
 {: .block-definition }
 
-Setting the derivative of $$\Omega$$ to zero gives the formula in the loop. If you know variational inference, this is familiar. We minimize an objective over densities, and at the minimum its value is $$-\ln$$ of the normalizing constant of the grand canonical distribution.
+Each part has a simple meaning. The term $$\rho\,(\ln\rho - 1)$$ is the entropy of molecules that ignore each other, with a minus sign, and it spreads the density out. The term $$-\rho\ln z$$ rewards more molecules when the pressure is high. The term with $$V_{\text{wall}}$$ puts them where the walls attract. The last part, $$F_{\text{crowd}}$$, contains everything that the molecules do to each other.
 
-The integral is known exactly. Everything difficult sits in $$F_{\text{crowd}}$$, which papers call the **excess free energy functional**. The theory says that it exists, and that it does not depend on the walls. It does not tell us what it is. For beads on a line, <span id="cite-percus1976"></span>[Percus (1976)](#ref-percus1976) found the exact form, and this is why the teal curve above lands on the Monte Carlo result.
+If you know variational inference, this is familiar. We minimize an objective over densities, and at the minimum its value is $$-\ln$$ of the normalizing constant of the grand canonical distribution.
 
-**For real molecules in three dimensions, nobody knows the exact functional, and every program uses an approximation.** This is the one sentence to remember about labels from classical DFT. A better solver does not remove the error, because the error is in the functional.
+### A fixed-point iteration for the density
+
+At the minimum, the derivative of $$\beta\Omega$$ with respect to the density at every point is zero:
+
+$$\ln\frac{\rho(\mathbf{r})}{z} + \beta V_{\text{wall}}(\mathbf{r}) + c(\mathbf{r};\rho) = 0, \qquad c(\mathbf{r};\rho) = \frac{\delta F_{\text{crowd}}}{\delta\rho(\mathbf{r})}$$
+
+Solving for the density gives
+
+$$\rho(\mathbf{r}) = z\,\exp\Big[-\beta V_{\text{wall}}(\mathbf{r}) - c(\mathbf{r};\rho)\Big]$$
+
+Comparing this expression with the low-pressure limit, we have an additional term $$c(\mathbf{r};\rho)$$. We can interpret it as the free energy cost, in units of $$k_BT$$, of adding a molecule at $$\mathbf{r}$$ due to its interaction with the other molecules. For example, this cost is high in a crowded region and can be negative when attractive interactions dominate.
+
+Since this additional term itself depends on the density, we obtain a fixed-point equation. We can solve it iteratively as follows.
+
+1. Initialize the density using the low-pressure approximation.
+2. Compute the crowding cost at every point.
+3. Update the density with the formula, taking only a small step.
+4. Repeat until the density stops changing.
+
+{% include animation.liquid path="assets/img/blog/ads_relax.webp" still="assets/img/blog/ads_relax-still.webp" alt="Left: a teal density curve in the tube moves step by step onto the purple Monte Carlo histogram. Right: the number of beads inside, which starts far too high, drops, and settles on the Monte Carlo value of 4.9 after 74 steps." caption="Classical DFT in the tube. The teal curve starts from the shortcut without crowding, which is far off the chart, and is then corrected step by step. After 74 steps it lies on the Monte Carlo average (purple), including the dips and the ripples. Right: the number of beads inside, which is the area under the teal curve." %}
+
+Here, each iteration updates the density function itself. After 74 iterations, the integral of the density gives 4.888 beads, compared to 4.886 obtained from a long Monte Carlo simulation.
+
+### What is the functional?
+
+The loop runs only if we can compute the cost, and for this we need $$F_{\text{crowd}}$$. The other part of $$\Omega$$ is known exactly. Everything difficult sits in $$F_{\text{crowd}}$$, which papers call the **excess free energy functional**. The theory says that it exists, and that it does not depend on the walls. It does not tell us what it is. For beads on a line, <span id="cite-percus1976"></span>[Percus (1976)](#ref-percus1976) found the exact form, and this is why the teal curve above lands on the Monte Carlo result.
+
+For realistic three-dimensional molecular systems, we generally do not have access to the exact functional. Hence, even if the above iteration converges, the resulting density can differ systematically from the true equilibrium density. This distinction becomes important when using classical DFT calculations as training data.
 
 ### Two routes to one density
 
@@ -172,13 +179,13 @@ Each panel has a partner in the tube. Panel (a) is the row of beads that changes
 
 The uptake can be read from either route, by counting molecules or by integrating the density. **The density is the common language of the two methods.** We will use it to compare them, and later to train a model on both.
 
-## Where Each One Struggles
+## Comparison of GCMC and Classical DFT
 
-Now take both methods to methane in MOF-5. I wrote a small program for each. They use the same crystal, the same energies and the same room temperature. The functional is a textbook one: hard spheres, plus an average attraction between the molecules.
+Let us now consider methane adsorption in MOF-5. I implemented both methods using the same crystal structure, interaction parameters, and temperature. For classical DFT, I used a hard-sphere functional with a mean-field approximation for the attractive interactions between methane molecules.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_isotherm.svg" class="img-fluid" zoomable=true alt="Left: methane isotherms in MOF-5. Without crowding the uptake rises almost in a straight line; classical DFT bends and reaches 131 molecules at 100 bar; Monte Carlo reaches 116. Right: the fraction of accepted insertions falls from 33 percent in an empty cell to 5 percent at 116 molecules." caption="Methane in MOF-5 at 298 K. Left: the isotherm from the shortcut without crowding, from classical DFT with a simple functional, and from Monte Carlo. Right: the fraction of insertions that Monte Carlo accepts, which falls as the cell fills." %}
 
-All three agree at 1 bar, where the molecules rarely meet. After that they separate. The shortcut keeps climbing almost in a straight line, because its molecules never get in each other's way.
+At 1 bar, the three methods give similar estimates since the interactions between methane molecules are negligible. As we increase the pressure, the low-pressure approximation continues to predict an almost linear increase in uptake.
 
 **Monte Carlo becomes slow.** In an empty cell, one insertion in three is accepted. At 100 bar it is one in twenty, because most random positions are already taken. The answer is still right, but each useful sample costs more. For larger molecules or tighter pores, almost every insertion fails, and special moves are needed. The statistical error here is below 0.2 molecules at every pressure, because methane is small and the pores of MOF-5 are wide.
 
@@ -190,13 +197,35 @@ Now look at *where* the molecules are.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_slices.svg" class="img-fluid" zoomable=true alt="Six maps of methane density in MOF-5, at 1 bar and 65 bar, from the shortcut, classical DFT and Monte Carlo. At 1 bar all three look alike. At 65 bar the shortcut is much too dark, while classical DFT and Monte Carlo show the same pattern with 120 and 101 molecules." caption="The density of methane in one cell of MOF-5, averaged through the cell from front to back. Dark means many molecules. The white holes are the metal clusters, where no methane fits. The number in each map is the uptake. Top: 1 bar. Bottom: 65 bar." %}
 
-At 1 bar the methane sits in dark spots around the metal clusters, and all three maps look the same. At 65 bar the shortcut keeps piling molecules into those spots. Classical DFT and Monte Carlo instead fill the spots and move on to the rest of the pore.
+At 1 bar, all three methods predict high densities near the metal clusters. At 65 bar, the low-pressure approximation continues to increase the density at these sites. In contrast, both classical DFT and GCMC predict that additional molecules occupy other regions of the pore as these sites become saturated.
 
-Compare the last two maps at 65 bar. They show nearly the same pattern, and the correlation between the two densities is 0.995. The totals are 120 and 101. **In this example, classical DFT gets the picture right and the total wrong.** Keep this in mind for the last section.
+Compare the last two maps at 65 bar. They show nearly the same pattern, and the correlation between the two densities is 0.995. The totals are 120 and 101. **In this example, classical DFT gets the picture right and the total wrong.** This suggests how to train a model on both.
+
+## What Should a Model Predict?
+
+If we would like to screen a large number of materials, a natural approach is to train a regression model to predict the uptake given the structure of a material and the adsorption conditions. How much information do we lose by using only the uptake as supervision?
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/ads_twins.svg" class="img-fluid" zoomable=true alt="Two tubes at the same pressure hold 2.1 beads each. In the first the beads gather at the walls, in the second they gather in the middle. Their isotherms lie almost on top of each other." caption="Two tubes with different walls. Left: in tube 1 the beads gather at the ends, and in tube 2 they gather in the middle. Right: their isotherms are almost the same at every pressure." %}
+
+In the first tube, the beads are attracted to the two ends, whereas in the second tube, they are attracted to the center. Despite this difference, the maximum discrepancy between their isotherms is only 0.09 beads. Hence, two materials with almost identical uptake can have very different adsorption sites.
+
+The alternative is to predict the density $$\rho(\mathbf{r})$$ and integrate it. This has three attractions:
+
+- **It is a richer label.** One simulation gives one uptake, but a value of the density at every point of the cell.
+- **It is mostly local.** The density at a point depends mainly on the nearby atoms and the nearby gas. The uptake depends on the whole cell.
+- **It can be inspected.** The map shows which part of the pore holds the gas.
+
+Note that $$\langle N\rangle$$ is the integral of the density. If we normalize the density to integrate to one, as we typically do in generative modeling, we lose precisely the quantity we would like to predict. We therefore need to learn both the spatial distribution and its normalization.
+
+Which of the two simulation methods should we use to generate the training data? We can reduce the sampling error of GCMC by running longer simulations, which can be computationally expensive. Classical DFT is typically cheaper, but increasing the number of iterations does not resolve the error due to the approximate functional.
+
+An observation from the previous section is that even when classical DFT overestimates the uptake, it can still identify the relevant adsorption sites. This suggests pretraining a model on a large number of classical DFT calculations and fine-tuning it on a smaller GCMC dataset. In our recent work on [MADField](/blog/2026/madfield-adsorption/) ([Kim et al., 2026](https://arxiv.org/abs/2606.21284)), we used this approach to predict density fields and integrated them to screen materials for methane storage.
+
+Of course, both approaches depend on the choice of the potential energy function and typically assume a rigid, defect-free crystal. Even if we perfectly reproduce the GCMC results, we still inherit these assumptions.
 
 ## What the Experiment Reports
 
-One more detail matters before comparing a simulation with a measurement. The simulation counts every molecule in the cell. This is the **absolute uptake**. An experiment usually cannot do that. It measures how much *more* gas the sample holds than the same open space would hold without any attraction. This is the **excess uptake** (<span id="cite-myers2002"></span>[Myers and Monson, 2002](#ref-myers2002)):
+In the end, a prediction has to be compared with a measurement, and here one more detail matters. The simulation counts every molecule in the cell, and so does a model trained on it. This is the **absolute uptake**. An experiment usually cannot do that. It measures how much *more* gas the sample holds than the same open space would hold without any attraction. This is the **excess uptake** (<span id="cite-myers2002"></span>[Myers and Monson, 2002](#ref-myers2002)):
 
 $$N_{\text{excess}} = \langle N\rangle - \rho_{\text{gas}}\,V_{\text{open}}$$
 
@@ -210,36 +239,11 @@ A model trained on one of these numbers should not be scored on the other. At 10
 
 A second derived number is the **working capacity**: the uptake when the tank is full minus the uptake when it counts as empty. For methane the usual pressures are 65 and 5.8 bar. For MOF-5 our isotherm gives about 85 molecules per cell, or roughly 184 cm³ of gas (at standard conditions) per cm³ of crystal.
 
-## What Should a Model Predict?
-
-A program that screens materials needs the uptake of a very large number of crystals, so there is a clear use for a model that predicts it quickly. The obvious design is a regression from crystal to uptake. The two tubes below show what that design cannot see.
-
-{% include figure.liquid loading="lazy" path="assets/img/blog/ads_twins.svg" class="img-fluid" zoomable=true alt="Two tubes at the same pressure hold 2.1 beads each. In the first the beads gather at the walls, in the second they gather in the middle. Their isotherms lie almost on top of each other." caption="Two tubes with different walls. Left: in tube 1 the beads gather at the ends, and in tube 2 they gather in the middle. Right: their isotherms are almost the same at every pressure." %}
-
-The first tube attracts beads to its ends, and the second attracts them to its middle. Their isotherms never differ by more than 0.09 beads. Someone who sees only the uptake cannot tell them apart, although the beads are in different places.
-
-The alternative is to predict the density $$\rho(\mathbf{r})$$ and integrate it. This has three attractions:
-
-- **It is a richer label.** One simulation gives one uptake, but a value of the density at every point of the cell.
-- **It is mostly local.** The density at a point depends mainly on the nearby atoms and the nearby gas. The uptake depends on the whole cell.
-- **It can be inspected.** The map shows which part of the pore holds the gas.
-
-There is one difference from the densities that most generative models learn. A probability density integrates to one. This one integrates to $$\langle N\rangle$$, which is the very number we want. The model must therefore learn the total as well as the shape, and it must not normalize the total away.
-
-Which labels should it learn from? The two methods complement each other. Monte Carlo labels are trusted but expensive, and their noise shrinks if we pay for more moves. Classical DFT labels are cheaper but slightly wrong, and more computing does not fix them.
-
-The maps above suggest how to combine them. If the cheap method gets the pattern right and the total wrong, a model can learn the pattern from many cheap labels, and learn the correction from a few expensive ones. This is what our group did in [MADField](/blog/2026/madfield-adsorption/) ([Kim et al., 2026](https://arxiv.org/abs/2606.21284)): it learns density fields from a large set of classical DFT results and a smaller set of GCMC results, and integrates them to rank materials for methane storage.
-
-Both kinds of label share a limit. They answer the question for the energy function that we chose, usually in a crystal that is perfect and rigid. A model that matches GCMC perfectly inherits all of these assumptions.
-
 ## Summary
 
-- Pressure sets how fast molecules arrive in the pore. The uptake is the average count at which arrivals and departures balance.
-- When the gas is thin, each molecule sees only the walls, and one simple formula gives the density. Crowding is what makes the problem hard.
-- GCMC inserts, deletes and moves molecules. It is correct for the chosen energies, but insertions fail more often as the pore fills.
-- Classical DFT solves for the average density in a loop. It has no sampling noise, but its functional is approximate, and more computing does not remove that bias.
-- Uptake is the integral of the density. Two materials can share an isotherm and hold the gas in different places.
-- A simulation counts all the gas in the pore. An experiment usually reports only the excess over the same open space without attraction, so the two numbers differ.
+In this post, we considered how to compute the uptake of a gas in a porous material at a given temperature and pressure. In the low-pressure limit, we only need to evaluate the interaction between a single molecule and the adsorbent. At higher pressures, we also need to account for interactions among the adsorbate molecules.
+
+GCMC accounts for these interactions by sampling configurations with a varying number of molecules, although inserting a molecule becomes increasingly difficult at high densities. Classical DFT directly optimizes the density using an approximate functional. The density obtained from either method gives us both the adsorption sites and, upon integration, the absolute uptake. When comparing with experimental measurements of excess uptake, we need to subtract the contribution of the bulk gas occupying the accessible volume.
 
 ## Appendix
 
@@ -272,11 +276,15 @@ $$F_{\text{crowd}}[\rho] = -\int \rho(x)\,\ln\left(1-\int_{x-1}^{x}\rho(y)\,dy\r
 
 The inner integral is the chance that the space just before $$x$$ is taken. It shows why the functional must look at a neighborhood: a version that uses only the density at the point $$x$$ gives 4.32 beads instead of 4.89 for the movie.
 
+<div class="table-responsive" markdown="1">
+
 | Pressure | Exact | Classical DFT | Monte Carlo | No crowding | Insertions accepted |
 |---|---:|---:|---:|---:|---:|
 | Low | 0.683 | 0.683 | 0.682 | 0.82 | 41% |
 | Medium | 3.242 | 3.242 | 3.240 | 9.67 | 38% |
 | High | 5.675 | 5.673 | 5.671 | 98.8 | 7% |
+
+</div>
 
 ### Methane in MOF-5
 
@@ -290,6 +298,8 @@ The inner integral is the chance that the space just before $$x$$ is taken. It s
 
 The numbers behind the isotherm figure, in molecules per cell:
 
+<div class="table-responsive" markdown="1">
+
 | Pressure | No crowding | Classical DFT | Monte Carlo | Insertions accepted |
 |---:|---:|---:|---:|---:|
 | 1 bar | 2.7 | 2.8 | 2.7 | 33% |
@@ -297,6 +307,8 @@ The numbers behind the isotherm figure, in molecules per cell:
 | 35 bar | 88.6 | 96.5 | 74.6 | 13% |
 | 65 bar | 155 | 120 | 101 | 7% |
 | 100 bar | 224 | 131 | 116 | 5% |
+
+</div>
 
 ### PC-SAFT in one paragraph
 

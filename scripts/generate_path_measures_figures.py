@@ -9,6 +9,7 @@ Colors: teal forward, amber reverse, blue controlled, purple target, rose poor m
 Each animation also writes NAME-still.webp, used for reduced motion and print.
 """
 
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -198,6 +199,39 @@ def path_ensembles():
     save(fig, "pm_path_ensembles")
 
 
+def bridge():
+    """Why intermediates help: the first and last bowl directly, and the same pair in six steps."""
+    rng = np.random.default_rng(4)
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.6), layout="constrained")
+    x = np.linspace(-3.4, 6.4, 600)
+    pdf = lambda c: np.exp(-0.5 * (x - c) ** 2) / np.sqrt(2 * np.pi)
+    ess = lambda d: np.exp(-d ** 2)                    # E[w]^2 / E[w^2] for unit Gaussians a distance d apart
+    beads = rng.standard_normal(60)
+    past = 0.5 * (1 - math.erf(model.L / 2 / np.sqrt(2)))
+    print(f"P(x > L/2 | p_0) = {past:.3f} (drawn: {(beads > model.L / 2).mean():.3f}); "
+          f"effective fraction direct {ess(model.L):.1e}, per step {ess(model.L / 6):.2f}")
+    top = 0.4
+    for ax, centers, title in ((axes[0], [0, model.L], "(a) in one jump"),
+                               (axes[1], np.linspace(0, model.L, 7), "(b) in six steps")):
+        for i, c in enumerate(centers):
+            ends = i in (0, len(centers) - 1)
+            color = F if i == 0 else bfs.PURPLE if ends else bfs.MUTED
+            if ends:
+                ax.fill_between(x, pdf(c), color=color, alpha=0.20, lw=0)
+            ax.plot(x, pdf(c), color=color, lw=2.0 if ends else 1.0, alpha=1 if ends else 0.6, zorder=3 if ends else 2)
+        ax.text(0 - 1.15, top * 0.80, r"$p_0$", color=F, ha="right", fontsize=12)
+        ax.text(model.L + 1.15, top * 0.80, r"$p_K$", color=bfs.PURPLE_STRONG, ha="left", fontsize=12)
+        ax.set(xlim=(-3.4, 6.4), ylim=(-0.045, top * 1.12), xticks=[0, model.L], title=title, xlabel="position")
+        ax.set_xticklabels(["$0$", "$L$"])
+        bare(ax)
+        ax.spines["bottom"].set_position(("data", -0.045))
+    y = -0.021 + 0.012 * rng.uniform(-1, 1, len(beads))
+    far = beads > model.L / 2
+    axes[0].scatter(beads[~far], y[~far], s=13, color=F, alpha=0.55, lw=0, zorder=4)
+    axes[0].scatter(beads[far], y[far], s=22, color=bfs.ROSE, lw=0, zorder=5)
+    save(fig, "pm_bridge")
+
+
 def shift_relax():
     fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.35), layout="constrained")
     x = np.linspace(-2.4, 4.0, 300)
@@ -344,7 +378,7 @@ def diffusion():
     animate("pm_diffusion_films", frames, [600] + [70] * (count - 2) + [2200], count - 1)
 
 
-FIGURES = dict(paths=path_ensembles, shift=shift_relax, work=work, diffusion=diffusion)
+FIGURES = dict(paths=path_ensembles, bridge=bridge, shift=shift_relax, work=work, diffusion=diffusion)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

@@ -23,33 +23,39 @@ related_posts: false
 <em>Note: This post introduces Generative Flow Networks (GFlowNets) for ML researchers who already think in terms of probability distributions and sampling. It follows the probabilistic view from a KAIST talk in June 2024 and uses RL mainly as notation for sequential construction. For the original framing, see Emmanuel Bengio's <a href="https://youtu.be/H2w-TrAzrBA">Introduction to GFlowNets</a> and Yoshua Bengio's GFlowNet Tutorial.</em>
 </p>
 
-## A second way to build the same object
+## Introduction
 
-Suppose we want to sample three objects with weights 4, 2, and 1. We could put seven tickets in a box, four labeled $$x_1$$, two labeled $$x_2$$, and one labeled $$x_3$$. Draw one ticket uniformly and we are done.
+Suppose that we would like to generate a molecule that binds to a target protein. Given a reward function $$R(x)$$ that quantifies how well a molecule $$x$$ binds to the protein, a natural approach would be to train a policy that maximizes the expected reward using reinforcement learning (RL).
 
-Now suppose we have to build the object one piece at a time. Our first choice takes us to A or B. From A we can finish at $$x_1$$ or $$x_2$$. From B we can only finish at $$x_3$$. How often should we choose A?
+One issue with this formulation is that a policy generating a single molecule with the highest reward is already optimal. In practice, the reward function we use is often a proxy for the property we are interested in. Even if we could find the global optimum of this reward function, the corresponding molecule may perform poorly in an experiment. Hence, we would like to generate a diverse set of high-reward candidates for experimental validation.
+
+How can we formulate this problem? One approach is to assign a positive weight to each molecule based on its reward and sample molecules with probabilities proportional to their weights.
+
+## Sampling objects with multiple construction orders
+
+In many applications, we construct an object sequentially, e.g., by adding one atom at a time to a molecule. An interesting issue arises when there are multiple ways of constructing the same object. Let us consider a simple example.
+
+Suppose that we have three objects $$x_1$$, $$x_2$$, and $$x_3$$ with weights 4, 2, and 1, respectively. We can sample from the desired distribution by preparing seven tickets, four for $$x_1$$, two for $$x_2$$, and one for $$x_3$$, and sampling a ticket uniformly at random.
+
+Now suppose that we can only sample an object by following the graph below. Starting from the initial state, we can move to either A or B. From A, we can generate $$x_1$$ or $$x_2$$, whereas from B, we can only generate $$x_3$$. With what probability should we move to A?
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gfn_tree.svg" alt="Six tickets pass through A and one passes through B." class="img-fluid mx-auto d-block" zoomable=true caption="Each ticket has only one route to its destination. The numbers on the branches count tickets. Divide each count by the total leaving its node to get a forward probability." %}
 
-Six of the seven tickets require A. Once we get there, four of those six lead to $$x_1$$. Multiplying the two probabilities gives $$(6/7)(4/6)=4/7$$, as required.
+Since six out of the seven tickets correspond to objects reachable through A, we should choose A with probability 6/7. Conditioned on choosing A, we should generate $$x_1$$ with probability 4/6. Hence, the marginal probability of generating $$x_1$$ is $$(6/7)(4/6)=4/7$$, as desired.
 
-Now add one edge. From B we can also finish at $$x_2$$. Nothing about the objects or their weights has changed. But if we give each *path* the weight of its final object, the four paths get weights 4, 2, 2, and 1. We would sample $$x_2$$ with probability $$4/9$$ instead of $$2/7$$. We have inadvertently rewarded it for being easy to build in more than one way.
+What happens if we add an edge from B to $$x_2$$? The target distribution over the three objects remains the same. However, if we assign to each trajectory the weight of its terminal object, we now have four trajectories with weights 4, 2, 2, and 1. Consequently, the marginal probability of generating $$x_2$$ becomes $$4/9$$ instead of $$2/7$$, simply because there are two ways of generating it.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gfn_seven.svg" alt="Seven units split into five at A and two at B. Each sends one unit to the middle object." class="img-fluid mx-auto d-block" zoomable=true caption="Read from left to right. Line widths show flow. The two routes to the middle object carry one ticket each. The numbers at the right count tickets arriving at each object." %}
 
-Give one of the two middle tickets to each route. Now five tickets go through A and two through B. At A we choose the middle object with probability $$1/5$$, and at B with probability $$1/2$$. Adding the two ways of reaching it gives
+To resolve this issue, we can distribute the two tickets corresponding to the middle object over the two trajectories, one for each trajectory. Now, five tickets correspond to A and two tickets correspond to B. Conditioned on A and B, the probabilities of generating the middle object are $$1/5$$ and $$1/2$$, respectively. Marginalizing over the two trajectories, we obtain
 
 $$
 p(x_2)=\frac57\frac15+\frac27\frac12=\frac27.
 $$
 
-This is the idea behind a **generative flow network**, or GFlowNet (<span id="cite-bengio2021"></span>[Bengio et al., 2021](#ref-bengio2021)). It learns local choices that deliver the right total probability to each object. In a large problem we may be able to score a single finished object cheaply while having no hope of listing all the tickets.
+This is the main idea behind **Generative Flow Networks** (GFlowNets, <span id="cite-bengio2021"></span>[Bengio et al., 2021](#ref-bengio2021)). We would like to learn the local transition probabilities such that the resulting marginal distribution over the terminal objects coincides with the target distribution. Of course, in the molecular generation example, we cannot explicitly enumerate all possible molecules and assign tickets to them. How do we train the model in this case?
 
-Suppose you want to generate a molecule that binds to a target protein. You have a reward function $$R(x)$$ that scores how well molecule $$x$$ binds. The standard RL approach maximizes expected reward, but that tends to converge to one high-reward molecule and ignore other good candidates.
-
-In scientific discovery, diversity is essential. Proxy reward functions are imprecise; the top-scoring molecule under the proxy may fail experimentally. The safer strategy is to cast a wide net: generate many diverse candidates that score well, then filter them in the lab.
-
-Here $$R(x)$$ denotes a **log reward**, so the positive target weight is $$w(x)=\exp R(x)$$. Log rewards 4 and 2 give a probability ratio $$e^4/e^2\approx 7.4$$. This differs from assigning positive weights 4 and 2, which gives a ratio of 2. The distinction matters in the worked examples above.
+From here on, $$R(x)$$ denotes a **log reward**, so the positive target weight is $$w(x)=\exp R(x)$$. Log rewards 4 and 2 give a probability ratio $$e^4/e^2\approx 7.4$$. This differs from assigning positive weights 4 and 2, which gives a ratio of 2. The distinction matters in the worked examples above.
 
 ## Part I: The Goal
 
@@ -64,7 +70,7 @@ GFlowNet is a generative framework for sampling combinatorial objects from an en
 > where $$R(x)$$ is the log reward (or negative energy), $$\mathcal{X}$$ is a finite set of objects, and $$Z$$ is the partition function — a normalizing constant that ensures the probabilities sum to one.
 {: .block-definition }
 
-We can evaluate $$R(x)$$ for any given object $$x$$, for example by running a docking simulation, but we cannot enumerate all objects to compute $$Z$$. Unlike VAEs or diffusion models, the model learns directly from the reward function, not from a dataset of samples from $$p^*(x)$$.
+In the above example, we can evaluate $$R(x)$$ for a given molecule $$x$$ by running a docking simulation. However, computing the normalization constant $$Z$$ requires summing over all possible molecules, which is intractable. Also, unlike the usual setting of training VAEs or diffusion models, we are only given access to the reward function and do not assume a dataset of samples from $$p^*(x)$$.
 
 ### Amortized Sampling
 
@@ -76,9 +82,9 @@ Unlike an MCMC chain, the learned policy does not automatically preserve the tar
 
 ### Why Not RL?
 
-In the ticket example, an unregularized reward maximizer can always choose the four-ticket object. That is optimal for expected reward. It would also give us the wrong answer if we used those samples to estimate an expectation under the seven-ticket distribution.
+Recall that in our toy example, the optimal policy for maximizing the expected reward can simply generate the first object with probability one. This is problematic if we would like to use the generated samples to estimate an expectation under the target distribution.
 
-Maximum entropy RL comes closer — it augments the reward with an entropy bonus that encourages the policy to spread probability mass across trajectories. GFlowNets turn out to be equivalent to MaxEnt RL with a specific reward shaping, but they target a distribution over terminal *objects* rather than trajectories. We derive the correction in Part V.
+How about maximum entropy RL? Adding an entropy regularizer encourages the policy to generate diverse trajectories. However, as we saw in the previous example, the distribution over the terminal objects also depends on how many trajectories lead to each object. In Part V, we will see how a particular choice of reward shaping makes maximum entropy RL equivalent to the GFlowNet formulation.
 
 ## Part II: GFlowNet Basics
 
@@ -114,13 +120,15 @@ where $$\mathcal{T}(x)$$ is the set of all trajectories that terminate at $$x$$.
 
 ### The Key Difficulty
 
-We want $$p_\mathrm{F}(x) \approx p^*(x)$$ for every object $$x$$, but computing $$p_\mathrm{F}(x)$$ requires summing over all trajectories $$\mathcal{T}(x)$$. For a molecule with 20 atoms, the number of construction orders can be astronomically large, making this sum intractable.
+We would like to have $$p_\mathrm{F}(x) \approx p^*(x)$$ for every object $$x$$. However, even evaluating $$p_\mathrm{F}(x)$$ for a single object requires marginalizing over $$\mathcal{T}(x)$$. For example, consider how many different orders we could use to construct a molecule consisting of 20 atoms.
 
-GFlowNets sidestep this by replacing object-level matching with trajectory-level matching. Instead of asking whether the probability of each object $$x$$ matches $$p^*(x)$$, we ask whether each trajectory under the forward policy matches a target trajectory distribution. If trajectory probabilities match, object probabilities match automatically: $$p_\mathrm{F}(x) = \sum_\tau p_\mathrm{F}(\tau)$$, so matching each trajectory also matches the sum.
+The key observation is that we can impose a sufficient condition for matching the two distributions. If we can construct a target distribution over trajectories whose marginal distribution over $$x$$ is $$p^*(x)$$, it suffices to match the probability of each individual trajectory. Summing both sides over the trajectories in $$\mathcal{T}(x)$$ then gives the desired equality for each object.
+
+How do we construct such a target distribution over trajectories?
 
 ### Backward Policy
 
-To define a target distribution over trajectories, we need a way to decompose each terminal object $$x$$ into a trajectory. The backward policy $$p_\mathrm{B}(s_{t-1} \mid s_t)$$ does this: given a state, it assigns probabilities to its parent states in the DAG. Starting from a terminal state $$x$$ and repeatedly sampling parents, we trace a path back to the initial state $$s_0$$ — a trajectory in reverse.
+To define a target distribution over trajectories, we need a way to decompose each terminal object $$x$$ into a trajectory. The backward policy $$p_\mathrm{B}(s_{t-1} \mid s_t)$$ does this: given a state, it assigns probabilities to its parent states in the DAG. In the ticket example, it decides how the two tickets of the middle object are divided between A and B. Starting from a terminal state $$x$$ and repeatedly sampling parents, we trace a path back to the initial state $$s_0$$ — a trajectory in reverse.
 
 For a set of ten distinct elements assembled in any order, a backward policy can remove one element uniformly at each step. Each of the $$10!$$ possible histories then has probability $$1/10!$$. For a general graph, the histories need not be equally likely. What matters is that their probabilities sum to one.
 
@@ -140,13 +148,15 @@ $$
 
 ### Two ways to divide the tickets
 
-We can check the result without fitting a model. Give three quarters of the middle object's weight to A and one quarter to B. The two routes now carry 1.5 and 0.5 units. The probability of taking A rises to $$5.5/7$$, but the middle object still gets $$2/7$$. **The distribution over construction histories changed. The distribution over objects stayed fixed.**
+Recall that we arbitrarily assigned one ticket to each of the two trajectories leading to the middle object. In general, the reward determines the total probability assigned to an object, and the backward policy determines how we distribute this probability over its trajectories. We can either fix this policy, e.g., to be uniform over the parents, or learn it jointly with the forward policy.
 
-The first and second branches A and B in the opening example are labeled $$s_1$$ and $$s_2$$ in the following diagrams. The tree has one history per object. Adding the second route to $$x_2$$ lets us choose the split. Here we return to the uniform backward policy.
+Let's check this with the opening example. In the following diagrams, the branches A and B are labeled $$s_1$$ and $$s_2$$. The tree has one history per object, so the backward policy has nothing to decide. Adding the second route to $$x_2$$ lets us choose the split, and we first take the uniform one.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_example_tree.svg" alt="The tree sends six sevenths through s₁ and one seventh through s₂." class="img-fluid mx-auto d-block" zoomable=true caption="Each terminal has a unique history. Its positive weight w(x) counts tickets. Six tickets pass through s₁, and four of those six end at x₁, giving the branch probability 2/3." %}
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_example_shared.svg" alt="A second route to x₂ changes the first split to five sevenths and two sevenths." class="img-fluid mx-auto d-block" zoomable=true caption="Give one of the two tickets for x₂ to each parent. The lower branch now carries 2/7 of the probability. The three terminal weights stay fixed." %}
+
+Now choose a different split. Give three quarters of the middle object's weight to $$s_1$$ and one quarter to $$s_2$$. The two routes now carry 1.5 and 0.5 units. The probability of taking $$s_1$$ rises to $$5.5/7$$, but the middle object still gets $$2/7$$. **The distribution over construction histories changed. The distribution over objects stayed fixed.**
 
 ### Flows
 
@@ -236,7 +246,7 @@ An alternative to the balance conditions is flow matching (not to be confused wi
 
 For a sampled trajectory, the TB residual is computable without enumerating the terminal distribution or estimating its normalizer separately. Its gradient is backpropagation through the log-probabilities on that trajectory. Replayed trajectories can therefore support off-policy updates without a REINFORCE estimator for each TB regression step.
 
-A computable loss is not an easy optimization problem. The policy, normalizer, and possibly backward policy must be learned together. Low loss on replayed paths says little about high-weight regions the sampler has never visited. Training needs adequate support and exploration as well as a useful balance objective.
+However, the fact that we can evaluate the loss on a given trajectory does not imply that we can easily minimize it. We need to jointly learn the forward policy, the normalization constant, and possibly the backward policy. In particular, we can achieve a small loss on all the trajectories in a replay buffer even when we have never visited a region with high target probability. This motivates the discussion on exploration below.
 
 ---
 
@@ -281,21 +291,17 @@ For discovery applications, two useful measures are:
 
 These do not establish reward-proportional sampling. Where enumeration or a trusted reference is available, also compare empirical terminal frequencies with the normalized target weights, at a matched reward-evaluation budget.
 
-A good GFlowNet achieves high reward *and* high diversity. A model that finds one excellent molecule and generates it repeatedly has failed; downstream experimental validation needs many distinct candidates.
-
-For example, a sampler returning the three objects equally often covers every mode. Its probability of the rarest object is nevertheless $$1/3$$, more than twice the desired $$1/7$$.
+For the molecular generation example, we would like to obtain many distinct high-reward candidates for experimental validation. However, even if a sampler achieves both high reward and high diversity, does it necessarily sample from the target distribution? In our toy example, a uniform sampler covers all three objects, but it generates the least likely object with probability $$1/3$$, more than twice its target probability of $$1/7$$.
 
 ## Part V: Connections to Existing Frameworks
 
-GFlowNets sit at the intersection of maximum-entropy RL, variational inference, and path-space generative modeling. Their target differs from standard RL: standard RL usually wants a high-reward action sequence, while GFlowNets want a distribution over terminal objects, with probability proportional to $$\exp R(x)$$.
+So far, we have derived the training objectives of GFlowNets starting from the requirement that the probability of generating a terminal object should be proportional to $$\exp R(x)$$. In this section, we will see how we can arrive at similar objectives starting from maximum entropy RL, variational inference, and generative modeling on the space of trajectories.
 
 ### Maximum-Entropy RL
 
-Suppose we maximize expected log reward plus the entropy of the forward path distribution. The optimum assigns each path probability proportional to its terminal weight. Indeed, if $$q(\tau)\propto w(x)$$, this objective equals a constant minus the KL divergence from $$p_\mathrm{F}$$ to $$q$$. We are back to the biased answer $$4/9$$.
+Suppose we maximize expected log reward plus the entropy of the forward path distribution. The optimum assigns each path probability proportional to its terminal weight. Indeed, if $$q(\tau)\propto w(x)$$, this objective equals a constant minus the KL divergence from $$p_\mathrm{F}$$ to $$q$$. We are back to the biased answer $$4/9$$, because the uncorrected path distribution counts the middle object twice.
 
-The uncorrected path distribution counts the middle object twice. With a uniform backward policy, each of its two paths receives an additive correction of $$-\log 2$$, halving its weight.
-
-The RL connection becomes precise once the backward policy is fixed. The backward policy lifts the terminal target over objects into a target over complete trajectories:
+The backward policy supplies the missing correction, and the RL connection becomes precise once it is fixed. The backward policy lifts the terminal target over objects into a target over complete trajectories:
 
 $$q_\mathrm{B}(\tau) = \frac{\exp R(x)}{Z} \prod_{t=1}^{T} p_\mathrm{B}(s_{t-1} \mid s_t)$$
 
@@ -303,7 +309,7 @@ where $$\tau = (s_0, \ldots, s_T = x)$$. The forward policy should match this pa
 
 $$r(s_{t-1}, s_t) = \log p_\mathrm{B}(s_{t-1} \mid s_t).$$
 
-Backward-policy probabilities define the dense reward shaping over construction paths. Tiapkin et al. make this entropy-regularized RL equivalence explicit (<span id="cite-tiapkin2024"></span>[Tiapkin et al., 2024](#ref-tiapkin2024)), and Deleu et al. develop the same control view for multi-path discrete inference (<span id="cite-deleu2024control"></span>[Deleu et al., 2024](#ref-deleu2024control)).
+In the ticket example with a uniform backward policy, each of the two paths to the middle object receives an additive correction of $$-\log 2$$, which halves its weight. In general, backward-policy probabilities define the dense reward shaping over construction paths. Tiapkin et al. make this entropy-regularized RL equivalence explicit (<span id="cite-tiapkin2024"></span>[Tiapkin et al., 2024](#ref-tiapkin2024)), and Deleu et al. develop the same control view for multi-path discrete inference (<span id="cite-deleu2024control"></span>[Deleu et al., 2024](#ref-deleu2024control)).
 
 Learning $$p_\mathrm{B}$$ changes the optimization problem. With fixed $$p_\mathrm{B}$$, the shaped reward is fixed. With learned $$p_\mathrm{B}$$, the dense reward changes during training.
 
@@ -359,11 +365,11 @@ In my view, yes, with two practical innovations that make it work for constructi
 
 ---
 
-## Closing
+## Conclusion
 
-GFlowNets address a specific gap: amortized sampling from energy-based distributions over combinatorial objects when we have access to the energy function but no dataset. Train a constructive policy once, sample forever. The flow-matching objectives reduce what sounds like a hard RL problem to something closer to regression.
+In this post, we considered the problem of amortized sampling from an energy-based distribution over combinatorial objects given access to the energy function. The main difficulty was that evaluating the probability of a single object requires marginalizing over all possible construction orders. By introducing a backward policy, we obtained regression objectives that we can evaluate on individual trajectories. Once trained, we can repeatedly sample from the learned forward policy.
 
-The caveat is validation. Proxy rewards, docking scores, and learned oracles are useful for method development, but they do not replace experimental feedback. GFlowNets are best viewed as a tool for the candidate-generation step, not as a full discovery pipeline.
+Coming back to the molecular generation example, there are two separate questions. How well does the learned policy sample from the distribution specified by the reward function? Also, how well does the reward function, e.g., a docking score, reflect the property we would like to optimize? Even a perfect sampler would leave the second question open, which is why we still need experimental validation of the generated candidates.
 
 ---
 

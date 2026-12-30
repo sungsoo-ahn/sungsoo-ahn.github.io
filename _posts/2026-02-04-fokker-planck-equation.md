@@ -2,7 +2,7 @@
 layout: post
 title: "The Fokker-Planck Equation"
 date: 2026-02-04
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 description: "How a noisy process for one particle becomes an equation for the whole density, and how that equation yields the probability-flow ODE and the reverse-time SDE."
 post_type: tutorial
 selected: true
@@ -25,9 +25,11 @@ related_posts: false
 
 ## Introduction
 
-A diffusion model adds noise to one sample at a time. What we want to control, though, is a distribution: the data distribution at one end, a Gaussian at the other, and everything in between. If each particle follows a stochastic differential equation (SDE), how does the density of all particles move?
+In diffusion models, we typically specify how to perturb a single data point, e.g., by adding a small amount of Gaussian noise at each time step. Given this procedure, how can we characterize the *distribution* of the perturbed data at an arbitrary time?
 
-The Fokker-Planck equation answers this question. It also does practical work. Two results behind score-based generative modeling (<span id="cite-song2021"></span>[Song et al., 2021](#ref-song2021)) follow from it in a few lines: the probability-flow ODE, which samples without noise, and the reverse-time SDE, which turns noise back into data. This post derives the equation, checks it on an example we can solve exactly, and then derives both results.
+When the forward process is given by a stochastic differential equation (SDE), the corresponding equation for the marginal density is called the **Fokker-Planck equation**. If you have read the paper on score-based generative modeling (<span id="cite-song2021"></span>[Song et al., 2021](#ref-song2021)), you might have encountered this equation in the derivation of the probability-flow ODE.
+
+In this post, I will explain where the Fokker-Planck equation comes from and how we can use it to derive both the probability-flow ODE and the reverse-time SDE. We will also consider a simple example for which we can compute the marginal density analytically.
 
 ## From Paths to Densities
 
@@ -40,15 +42,11 @@ Consider a process in $$\mathbb{R}^D$$ that starts from a random point and is pu
 > The drift $$\mathbf{f}: \mathbb{R}^D \times [0,T] \to \mathbb{R}^D$$ is a velocity, the diffusion coefficient $$g: [0,T] \to \mathbb{R}$$ sets the noise strength, and $$\mathbf{w}(t)$$ is a $$D$$-dimensional Brownian motion.
 {: .block-definition }
 
-Over a short time $$\Delta t$$, the particle takes the approximate (Euler-Maruyama) step
-
-$$\mathbf{x}_{t+\Delta t} = \mathbf{x}_t + \mathbf{f}(\mathbf{x}_t, t)\,\Delta t + g(t)\sqrt{\Delta t}\;\mathbf{z}, \qquad \mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$$
-
-The drift moves the particle by an amount proportional to $$\Delta t$$, while the typical kick is proportional to $$\sqrt{\Delta t}$$. This difference in scale will explain the form of the equation.
-
-Each path is random, but the density $$p_t(\mathbf{x})$$ of $$\mathbf{x}(t)$$ is not. It evolves deterministically:
+Given an initial point, we obtain different trajectories depending on the realization of the Brownian motion. In particular, at each time step, the particle moves by $$\mathbf{f}\,dt$$ due to the drift and by $$g\,d\mathbf{w}$$ due to the noise. Now suppose that we independently simulate a large number of trajectories from the same initial distribution. How would the histogram of their positions change over time?
 
 {% include animation.liquid path="assets/img/blog/fp_paths_movie.webp" still="assets/img/blog/fp_paths_movie-still.webp" alt="Three-dimensional view in which a density curve sweeps forward in time while rough sample paths grow on the floor behind it. Two separate peaks at time zero merge into one bell curve." caption="Paths and density for the same SDE. Each thread on the floor is one random path, colored by the mode it starts in. The moving curve is the exact density \(p_t(x)\), which leaves a copy behind at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
+
+As we increase the number of samples and decrease the bin size appropriately, the histogram approximates the marginal density $$p_t(\mathbf{x})$$. Interestingly, the evolution of this density is deterministic and is given by
 
 > **Fokker-Planck equation.** The density of $$\mathbf{x}(t)$$ satisfies
 >
@@ -61,9 +59,9 @@ We assume that $$g$$ depends only on time, as in standard diffusion models. If i
 
 ## Building Intuition for the Fokker-Planck Equation
 
-The equation can look intimidating at first: a divergence, a Laplacian, and a factor of $$\frac{1}{2}$$ that seems to come from nowhere. The idea behind it is much simpler. Picture a large crowd of particles, each one drifting and jittering on its own. If we want to know how crowded a place will be a moment from now, we only need to count who walks in and who walks out.
+Why is it that the drift involves a first-order derivative, whereas the diffusion involves a second-order derivative? Also, where does the factor of $$\frac{1}{2}$$ come from?
 
-The whole equation follows from this count. We will build it up one question at a time: how does flow change the density, how much flow do the drift and the noise each create, and why does the noise end up as a second derivative? One dimension and a few pictures are enough for most of it. The careful derivation comes in the next section.
+To see this, let us consider the one-dimensional case. Suppose that we keep track of the number of particles in each bin of the histogram. To update this number, it suffices to count the particles entering and leaving the bin.
 
 ### Probability is conserved
 
@@ -77,15 +75,23 @@ In $$D$$ dimensions, this becomes the **continuity equation** $$\partial_t p_t =
 
 ### Where the flux comes from
 
-Stand at a point $$x$$ on the line and count the particles that cross it during a short time $$\Delta t$$. Movement to the right counts as positive.
+We can approximate the displacement of each particle over a short time interval $$\Delta t$$ by discretizing the SDE using the Euler-Maruyama method.
 
-**Drift: everyone moves together.** The drift shifts every nearby particle by $$f\,\Delta t$$. If $$f > 0$$, the particles that cross $$x$$ are exactly those within a distance $$f\,\Delta t$$ to its left. That strip holds probability $$p_t(x)\,f\,\Delta t$$. Dividing by $$\Delta t$$ gives the drift flux:
+$$\mathbf{x}_{t+\Delta t} = \mathbf{x}_t + \mathbf{f}(\mathbf{x}_t, t)\,\Delta t + g(t)\sqrt{\Delta t}\;\mathbf{z}, \qquad \mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$$
+
+The drift moves the particle by an amount proportional to $$\Delta t$$, while the typical kick is proportional to $$\sqrt{\Delta t}$$. This difference in scale will explain the form of the equation.
+
+For simplicity, let us consider how much probability crosses a point $$x$$ in one dimension, taking the positive direction to be from left to right.
+
+**Drift.** Locally, we can approximate the drift by a constant. Hence, each particle moves by $$f\,\Delta t$$. If $$f > 0$$, the particles that cross $$x$$ are exactly those within a distance $$f\,\Delta t$$ to its left. That strip holds probability $$p_t(x)\,f\,\Delta t$$. Dividing by $$\Delta t$$ gives the drift flux:
 
 $$J_{\text{drift}} = f\,p_t$$
 
 More particles cross when they move faster or when they are packed more densely.
 
-**Noise: half go each way.** Simplify the noise to a kick of fixed size $$\sigma = g\sqrt{\Delta t}$$, to the left or right with equal chance. Now particles cross in both directions. Those within $$\sigma$$ to the left of $$x$$ cross if they are kicked right, which half of them are. Those within $$\sigma$$ to the right cross if they are kicked left, again half of them. The strips have the same width, but their average densities are about $$p_t(x - \frac{\sigma}{2})$$ and $$p_t(x + \frac{\sigma}{2})$$. The net crossing is the difference:
+**Diffusion.** For now, let us replace the Gaussian noise with a random variable taking two values, plus or minus $$\sigma = g\sqrt{\Delta t}$$, with equal probability. This choice preserves the mean and variance of the noise.
+
+Among the particles within distance $$\sigma$$ to the left of $$x$$, half of them will cross $$x$$ on average. The same argument applies to the particles on the right. Approximating the density in each interval by its midpoint value, i.e., $$p_t(x - \frac{\sigma}{2})$$ and $$p_t(x + \frac{\sigma}{2})$$, respectively, the net probability crossing $$x$$ is approximately
 
 $$\frac{\sigma}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr) - \frac{\sigma}{2}\,p_t\Bigl(x + \frac{\sigma}{2}\Bigr) \approx -\frac{\sigma^2}{2}\,\frac{\partial p_t}{\partial x}$$
 
@@ -95,7 +101,7 @@ $$J_{\text{diffusion}} = -\frac{g^2}{2}\,\frac{\partial p_t}{\partial x}$$
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_crossing.svg" alt="Two panels of particles under a density that decreases to the right, with a vertical line at x. Left: all particles move right and the six in a thin strip cross the line. Right: particles move left or right in equal numbers; seven cross to the right and three cross to the left." class="img-fluid rounded" zoomable=true caption="Counting the particles that cross \(x\). Colored particles cross; gray ones do not. Arrows show direction only. (a) Drift moves every particle by \(f\Delta t\), so the whole strip of that width crosses. (b) Noise moves each particle by \(\sigma\), left or right. Half of each strip crosses, but the left strip holds more particles, so seven cross to the right and three to the left. The net flow is to the right, toward lower density." %}
 
-No particle knows where the density is low. Each one is as likely to move left as right, and probability still flows downhill, only because more particles start on the crowded side. Where the density is flat, the two crossings cancel and the diffusion flux is zero, even though every particle keeps moving.
+Here, we assumed that each particle moves to the left or to the right with the same probability. Then why is there a nonzero flux? Simply because there are more particles on one side of the boundary than on the other. In particular, if the density is locally constant, the two contributions cancel out.
 
 The factor $$\frac{1}{2}$$ appears because only half of each strip moves toward $$x$$. The factor $$g^2$$ appears because the kick size enters twice: larger kicks reach particles from farther away, and they also compare densities that are farther apart. Each of these contributes $$g\sqrt{\Delta t}$$, so their product is proportional to $$\Delta t$$, the same order as the drift.
 
@@ -107,10 +113,9 @@ This is the Fokker-Planck equation, because the divergence of the gradient $$\na
 
 ### From slope to curvature
 
-The diffusion flux depends on the slope of the density, a first derivative. The Fokker-Planck equation contains the Laplacian, a second derivative. The step between them is conservation. A flux only carries probability through an interval. The density inside changes when the flux at one end differs from the flux at the other.
+We have just seen that the flux due to diffusion is proportional to the first derivative of the density. Why do we need to differentiate it once more? Recall that we are interested in the change in the probability *inside* an interval, which depends on the difference between the fluxes at its two boundaries.
 
-- **A constant slope cancels.** Probability flows downhill, but it leaves as fast as it arrives. The density stays the same.
-- **Curvature survives.** At a peak, the density slopes down on both sides, so probability flows out on both sides and the density falls. In a valley, it flows in from both sides and the density rises.
+For example, if the density is linear in the interval and its neighborhood, the fluxes at the two boundaries are identical. On the other hand, around a local maximum, probability flows out through both boundaries, decreasing the density. The opposite happens around a local minimum.
 
 We can check this with the count above. Take an interval of width $$\sigma$$ centered at $$x$$. The net crossing is $$\frac{\sigma}{2}\,[p_t(x-\sigma) - p_t(x)]$$ at the left end and $$\frac{\sigma}{2}\,[p_t(x) - p_t(x+\sigma)]$$ at the right end. Inflow minus outflow, divided by the width $$\sigma$$, is
 
@@ -172,13 +177,9 @@ The new density is a local average of the old one. In one dimension, with $$\eps
 
 $$\begin{aligned} \mathbb{E}\bigl[q(x - \epsilon)\bigr] = q(x) &- \underbrace{\mathbb{E}[\epsilon]}_{0}\,q' + \frac{1}{2}\underbrace{\mathbb{E}[\epsilon^2]}_{g^2 \Delta t}\,q'' \\ &- \frac{1}{6}\underbrace{\mathbb{E}[\epsilon^3]}_{0}\,q^{(3)} + \frac{1}{24}\underbrace{\mathbb{E}[\epsilon^4]}_{3 g^4 \Delta t^2}\,q^{(4)} - \cdots \end{aligned}$$
 
-This expansion explains why the noise contributes exactly two spatial derivatives:
+We can now see the role of the scaling of the noise. Although its magnitude is of order $$\sqrt{\Delta t}$$, the first-order term vanishes in expectation since the noise has zero mean. The second-order term is proportional to the variance $$g^2\,\Delta t$$ and hence contributes to the time derivative after dividing by $$\Delta t$$.
 
-- **The first derivative cancels.** A typical kick has size $$\sqrt{\Delta t}$$, which is much larger than $$\Delta t$$. If kicks did not average to zero, their effect would diverge after dividing by $$\Delta t$$.
-- **The second derivative survives.** The squared kick has mean $$g^2\,\Delta t$$, the same order as the time step.
-- **Higher derivatives vanish.** Odd moments are zero by symmetry, and even moments from the fourth onward are $$\mathcal{O}(\Delta t^2)$$.
-
-The first two points are the slope and curvature argument again. The linear part of the density averages out, and the quadratic part does not. The third point is new: it shows that nothing beyond curvature matters in the limit.
+How about the higher-order terms? The odd moments of a Gaussian with zero mean vanish, and the fourth and higher even moments are of order $$O(\Delta t^2)$$ or smaller. Hence, only the second-order term contributes in the limit. This is precisely the dependence on the curvature of the density that we observed in the previous section.
 
 In $$D$$ dimensions, the coordinates of $$\boldsymbol{\epsilon}$$ are independent, so $$\mathbb{E}[\epsilon_i \epsilon_j] = g^2\,\Delta t\,\delta_{ij}$$. Only the diagonal of the Hessian remains, and its sum is the Laplacian:
 
@@ -192,9 +193,9 @@ $$p_{t+\Delta t} - p_t = -\Delta t\;\nabla \cdot (\mathbf{f}\,p_t) + \frac{g^2(t
 
 Dividing by $$\Delta t$$ and letting $$\Delta t \to 0$$ gives the Fokker-Planck equation.
 
-## A Solution We Can Check
+## Example of the Ornstein-Uhlenbeck Process
 
-Take the one-dimensional Ornstein-Uhlenbeck process, a time-rescaled version of the constant-rate forward process used in diffusion models:
+The derivation was heuristic, so let us test its result on an example where everything can be computed. Take the one-dimensional Ornstein-Uhlenbeck process, a time-rescaled version of the constant-rate forward process used in diffusion models:
 
 $$dx = -x\,dt + \sqrt{2}\,dw$$
 
@@ -212,17 +213,17 @@ Matching powers of $$r$$ leaves two ordinary differential equations, $$\dot m = 
 
 $$m(t) = m_0\,e^{-t}, \qquad v(t) = 1 + (v_0 - 1)\,e^{-2t}$$
 
-The mean decays to zero and the variance approaches one, whatever the starting point. The process forgets its initial condition and converges to $$\mathcal{N}(0,1)$$.
+As expected, the mean and variance converge to 0 and 1, respectively, regardless of their initial values. Hence, the limiting distribution is $$\mathcal{N}(0,1)$$.
 
-The Fokker-Planck equation is linear in $$p$$, so a mixture of solutions is also a solution. An equal mixture of Gaussians started at $$\pm 1.7$$ with standard deviation $$0.3$$ therefore has a closed-form density at every time. It is a small stand-in for a data distribution with two modes, and it is the example in the opening figure and the interval figure. (The figure of the two fluxes used the same SDE in the plane, with three Gaussians.) We can compare the exact density with a direct simulation:
+The Fokker-Planck equation is linear in $$p$$, so a mixture of solutions is also a solution. An equal mixture of Gaussians started at $$\pm 1.7$$ with standard deviation $$0.3$$ therefore has a closed-form density at every time. This is how I computed the densities in the first two examples. For the two-dimensional example, I used a mixture of three Gaussians. The figure below compares the analytical solution with the histogram obtained by simulating the SDE.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_simulation_check.svg" alt="Histograms of simulated particles at three times, with the exact density curve closely following each histogram." class="img-fluid rounded" zoomable=true caption="Exact Fokker-Planck solution (curve) against a histogram of 100,000 particles simulated with Euler-Maruyama (time step 0.005). The particles never see the density equation, yet their histogram follows its solution." %}
 
-## What It Gives Diffusion Models
+## Application to Diffusion Models
 
 ### The probability-flow ODE
 
-The diffusion flux can be written as density times velocity. Where $$p_t > 0$$, we have $$\nabla p_t = p_t\,\nabla \log p_t$$, so the total flux becomes
+Can we construct a deterministic process with the same marginal densities as the SDE? Recall that the flux of a deterministic process is the product of its density and velocity. Using the identity $$\nabla p_t = p_t\,\nabla \log p_t$$ for $$p_t > 0$$, we can express the flux of the SDE in the same form.
 
 $$\mathbf{J}_t = \mathbf{f}\,p_t - \frac{g^2}{2}\,\nabla p_t = \Bigl[\mathbf{f} - \frac{g^2}{2}\,\nabla \log p_t\Bigr]\,p_t$$
 
@@ -237,7 +238,7 @@ The Fokker-Planck equation is now a continuity equation with a single velocity f
 
 The only unknown is the score $$\nabla \log p_t$$. This is the quantity that a score network, or equivalently a DDPM noise predictor (<span id="cite-ho2020"></span>[Ho et al., 2020](#ref-ho2020)), learns to approximate. With it, we can integrate the ODE from $$T$$ to $$0$$ and turn noise into data. Flow matching (<span id="cite-lipman2023"></span>[Lipman et al., 2023](#ref-lipman2023)) starts from the same continuity equation but learns a velocity field directly, without needing an SDE.
 
-Equal marginals do not mean equal paths. ODE trajectories are smooth and cannot cross, while SDE paths are rough and cross freely. In our example, no ODE trajectory passes from one side of zero to the other, although many SDE paths do.
+Note that the equivalence holds at the level of the marginal distributions. For the symmetric Gaussian mixture we considered above, a sample starting on the left of the origin stays on the left throughout the ODE trajectory. In contrast, an SDE trajectory can cross the origin multiple times. We would observe the same histogram at any given time even though the individual trajectories are quite different.
 
 {% include animation.liquid path="assets/img/blog/fp_sde_vs_ode.webp" still="assets/img/blog/fp_sde_vs_ode-still.webp" alt="Two panels over the same shaded density, with ten particles moving forward in time. Left: jagged SDE paths that cross each other. Right: smooth probability-flow ODE paths that do not cross." caption="Ten trajectories from the same starting points, drawn over the same density \(p_t(x)\) (shading). Dots are colored by the mode they start in. (a) SDE paths are rough and switch sides. (b) Probability-flow ODE trajectories are smooth and never cross. Both processes have the same density at every time." %}
 
@@ -266,7 +267,7 @@ Our argument matches only the marginals. <span id="cite-anderson1982"></span>[An
 
 ## Appendix: Derivation via Itô Calculus {#ito-calculus}
 
-The main derivation discretized the SDE and expanded the density without controlling the errors. Itô calculus gives a cleaner argument. It works with the exact process and puts the derivatives on a smooth test function instead of the unknown density.
+In the main text, we made several assumptions on the density to justify the Taylor expansion and the interchange of the integral and the expansion. We can avoid differentiating the density altogether by considering the expectation of a smooth function of the sample. To compute how this expectation changes over time, we use Itô's lemma.
 
 We need one result, the chain rule for noisy paths. The post on [Itô calculus](/blog/2026/ito-calculus/) derives it with pictures, and <span id="cite-oksendal2003"></span>[Øksendal (2003)](#ref-oksendal2003) gives a proof.
 

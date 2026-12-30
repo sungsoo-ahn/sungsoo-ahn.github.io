@@ -19,19 +19,25 @@ published: true
 <em>Note: This post accompanies our <a href="https://arxiv.org/abs/2606.22866">paper</a>. We released the code for both the <a href="https://github.com/kiyoung98/HACO">HACO search</a> and the resulting <a href="https://github.com/kiyoung98/maskgxt">MaskGXT model</a>.</em>
 </p>
 
-## One formula, several crystals
+In our recent work, we developed a Human–AI Co-discovery system (HACO) and used it to search for a generative model for inorganic crystal structure prediction (CSP). Given a chemical composition, the goal of CSP is to predict the three-dimensional arrangement of the atoms forming a crystal.[^csp]
 
-Suppose a database contains two crystals with the same chemical formula. We give a generative model the formula and ask for ten samples. All ten match the first crystal beautifully. How well did the model do?
+One of the outcomes of this search was a masked generative model called **MaskGXT**. In this post, we would like to share how we arrived at this particular model and which parts of the algorithm were proposed by the AI agent and by us.
+
+## How do we evaluate a crystal structure prediction model?
+
+Suppose that there are two known crystal structures for a given chemical composition. We generate ten structures conditioned on this composition, and all ten structures accurately reproduce the first reference structure. Would we consider this a successful prediction?
 
 {% include figure.liquid loading="eager" path="assets/img/blog/maskgxt_patterns.svg" alt="Two arrays have equal numbers of purple and gold sites. One alternates in both directions and one forms rows." class="img-fluid mx-auto d-block" zoomable=true caption="Two toy periodic patterns with the same composition. Pick a purple site in the interior. In the left pattern all four neighbors along the grid are gold. In the right pattern two are purple. These are illustrations, not model samples." %}
 
-If we wanted one plausible structure, we could have stopped at the first sample. If we wanted to recover both known structures, nine more samples bought us nothing. Different crystalline forms of the same substance are called *polymorphs*. The possibility of missing one shaped both the model we ended up with and the way we searched for it.
+If our goal is to recover at least one of the reference structures, we have already achieved it with a single sample. However, a chemical composition may admit multiple crystal structures, called *polymorphs*. If we are interested in recovering as many polymorphs as possible, generating nine additional samples did not improve the coverage at all.
 
-In our crystal structure prediction (CSP) experiments[^csp], we used **match-everyone-to-reference** (METRe) to measure coverage of the known structures (<span id="cite-martirossyan2025"></span>[Martirossyan et al., 2025](#ref-martirossyan2025)). Once the first reference has a match, a closer copy of it cannot cover the second. This gives us a way to compare two generators even when both routinely produce a good first answer.
+To quantify this, we used **match-everyone-to-reference** (METRe), which evaluates the coverage of the reference structures (<span id="cite-martirossyan2025"></span>[Martirossyan et al., 2025](#ref-martirossyan2025)). In the above example, we would have to generate a sample matching the second reference structure to improve the coverage.
 
-## Where MaskGXT fits among crystal generators
+We observed the largest improvement on the *MP-20 polymorph split*, where all the structures associated with the same composition are assigned to the same subset. Consequently, the test set includes compositions with multiple reference structures. On this split, MaskGXT achieves a METRe of 79.06%, compared to 70.87% for the strongest baseline we evaluated.
 
-CSP is already a crowded and technically mature benchmark. Learned crystal
+## Generative models for crystal structure prediction
+
+Learned crystal
 generation has moved from early diffusion-based models such as CDVAE
 (<span id="cite-xie2022"></span>[Xie et al., 2022](#ref-xie2022)) and DiffCSP
 (<span id="cite-jiao2023"></span>[Jiao et al., 2023](#ref-jiao2023)), to
@@ -47,9 +53,13 @@ Wyckoff Transformer (<span id="cite-kazeev2025"></span>[Kazeev et al., 2025](#re
 SymmCD (<span id="cite-levy2025"></span>[Levy et al., 2025](#ref-levy2025)),
 and CrystalFormer (<span id="cite-cao2025"></span>[Cao et al., 2025](#ref-cao2025)).
 
-Related approaches include <span id="cite-luo2025"></span>[CrystalFlow](#ref-luo2025) for flow-based generation and <span id="cite-zhu2024"></span>[WyCryst](#ref-zhu2024) and <span id="cite-kelvinius2025"></span>[WyckoffDiff](#ref-kelvinius2025) for representations built around symmetry. In contrast to the broader materials generation problem studied in <span id="cite-zeni2025"></span>[MatterGen](#ref-zeni2025), here the composition is given. We wanted to know which generative modeling ideas would transfer to this particular conditional problem.
+Related approaches include <span id="cite-luo2025"></span>[CrystalFlow](#ref-luo2025) for flow-based generation and <span id="cite-zhu2024"></span>[WyCryst](#ref-zhu2024) and <span id="cite-kelvinius2025"></span>[WyckoffDiff](#ref-kelvinius2025) for representations built around symmetry. In contrast to the broader materials generation problem studied in <span id="cite-zeni2025"></span>[MatterGen](#ref-zeni2025), here the composition is given.
+
+Many of these approaches adapt a generative modeling technique originally developed for a different domain to account for the structure of crystals. Given the recent progress in generative modeling, we were curious whether there were other approaches that could be successfully applied to CSP.
 
 ## Searching for a generator
+
+In practice, testing even a single idea requires deciding how to represent the crystal, implementing the model, training it, and evaluating the generated structures. It is difficult for us to go through this process for every potentially relevant paper in generative modeling. This motivated us to explore to what extent we could automate this process using an AI agent.
 
 Recent AI-for-science systems already show that language-model agents can help
 with scientific search. FunSearch
@@ -63,17 +73,17 @@ Google's AI co-scientist (<span id="cite-gottweis2025"></span>[Gottweis et al., 
 pushed toward hypothesis generation, code-level experimentation, and automated
 research workflows.
 
-Our Human–AI Co-discovery system (HACO) searched over methods for generating crystals. There were two very different kinds of samples in this project. A crystal generator produced atomic arrangements. The search agent proposed programs, each of which trained and evaluated a crystal generator.
+In HACO, we asked the agent to search over generative modeling approaches from different domains and adapt them to CSP. It is worth distinguishing the two search spaces here. Given a composition, a generative model samples crystal structures. Given the CSP task, the agent proposes programs that train and evaluate such generative models.
 
 {% include video.liquid path="assets/video/maskgxt_agent_anim.mp4" class="img-fluid rounded z-depth-1 mx-auto d-block" poster="/assets/img/blog/maskgxt_agent.png" autoplay=true loop=true muted=true controls=true caption="<strong>The HACO loop.</strong> A tree-structured search organizes candidate CSP methods; each node is a complete generative model. The tree grows as idea, draft, debug, and improve operators are applied, while human input enters only sparsely as high-level mechanisms or objectives." %}
 
-We organized the programs into a tree. A child might repair a failed run or change the way its parent represented a crystal. Within a search stage, we trained the candidates under a common budget and compared their validation METRe. A promising idea that failed to train within that budget gave us little to build on.
+We organized the candidate programs into a search tree, where each child modifies the program of its parent, e.g., by fixing an implementation error or changing the representation of a crystal. Within each stage of the search, we allocated a common training budget and evaluated each candidate using the validation METRe. Hence, the search also depended on how well each method performed under this limited budget.
 
-The search explored fourteen families of methods. Autoregressive models were straightforward to implement but tended to miss polymorphs. Several continuous approaches were unstable or too expensive under the search budget. A branch borrowed from image generation kept improving.
+The search explored fourteen families of methods, including autoregressive transformers from language modeling, masked generative transformers from vision, and state-space interpolants from sequence modeling. Autoregressive models were straightforward to implement but tended to miss polymorphs. Several continuous approaches were unstable or too expensive under the search budget. The masked generative branch, borrowed from image generation, was not an obvious choice at the start. It kept improving, and eventually became MaskGXT.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/maskgxt_trajectory.png" alt="Validation METRe rises along a roughly five-hundred-trial search, with agent changes and human interventions annotated." class="img-fluid rounded z-depth-1 mx-auto d-block" zoomable=true caption="<strong>The research trajectory toward MaskGXT.</strong> Validation METRe against the number of trials; the black step line is the running best. The three shaded bands are the search stages, with the per-candidate budget escalating from 2h to 12h training and then 30m of sampling tuning." %}
 
-The black curve records the best validation score so far. A long flat stretch can hide many distinct failures. The tree below lets you inspect those branches alongside the one we kept.
+The black curve indicates the best validation score obtained up to each iteration. Even when this value remains constant, the agent may be exploring several different approaches. You can inspect the corresponding programs in the search tree below.
 
 <div class="row justify-content-center my-4">
   <div class="col-12">
@@ -94,7 +104,7 @@ The black curve records the best validation score so far. A long flat stretch ca
 
 ## What can we mask in a crystal?
 
-MaskGIT (<span id="cite-chang2022"></span>[Chang et al., 2022](#ref-chang2022)) learns to reconstruct missing image tokens from the visible ones. The agent proposed using the same idea for crystals. The first difficulty is deciding what plays the role of an image token.
+How can we apply a masked generative model originally developed for images to crystals? In MaskGIT (<span id="cite-chang2022"></span>[Chang et al., 2022](#ref-chang2022)), the model predicts a subset of masked image tokens conditioned on the remaining tokens. To apply the same idea to CSP, we first need to decide how to tokenize a crystal.
 
 A crystal repeats in space. We describe one unit cell by its lengths and angles and specify atom positions as fractions of the cell vectors. Along one axis, coordinates 0.99 and 0.01 are only 0.02 apart across the cell boundary. A model that treats the first and last coordinate bins as unrelated loses that information.
 
@@ -114,11 +124,13 @@ coverage through space-group-stratified sampling, and an objective to recover
 sub-bin coordinate precision. The agent then implemented these ideas, tested
 them, and kept the versions that improved validation METRe.
 
-One human suggestion addressed the opening problem directly. If one space group is much more probable than the others, repeated independent draws can spend most of the sampling budget on it. We spread samples across likely space groups instead.[^iid] Two polymorphs can share a space group, so this alone cannot guarantee coverage.
+Hence, the agent identified masked generation as a promising approach and implemented most of the variants, while we provided domain-specific suggestions and high-level objectives at several stages of the search.
 
-## What did the extra samples buy?
+One of our suggestions was motivated by the polymorph coverage problem discussed in the introduction. When the predicted probability of a particular space group is high, independent sampling may allocate most of the samples to this space group. We proposed to distribute the samples across several likely space groups.[^iid] Note that different polymorphs can have the same space group, so sampling distinct space groups alone does not guarantee that we recover all the polymorphs.
 
-On the MP-20 polymorph split, removing space-group stratification lowered METRe from **79.06% to 75.50%**. The unfiltered MP-20 match rate barely moved, from 73.76% to 73.79% in the same comparison ([Table 5 in the paper](https://arxiv.org/html/2606.22866v1#S5.T5)). Judging this change by standard match rate alone would have given us little reason to keep it.
+## Effect of space group stratified sampling
+
+How much does this modification actually help? Removing space group stratified sampling decreases METRe on the MP-20 polymorph split from **79.06% to 75.50%**. Interestingly, the unfiltered match rate on MP-20 changes from 73.76% to 73.79% ([Table 5 in the paper](https://arxiv.org/html/2606.22866v1#S5.T5)). Had we evaluated the method using only the standard match rate, we would have concluded that this modification has little effect.
 
 In the full comparison, <span id="cite-veljkovic2026"></span>[Crystalite](#ref-veljkovic2026), the strongest evaluated baseline on that polymorph split, reached 70.87% METRe. The panels below also report geometric error. For coverage-adjusted error (cRMSE), an unmatched reference incurs the matching tolerance, so a model cannot improve its score simply by missing the harder cases.
 
@@ -152,7 +164,7 @@ In the full comparison, <span id="cite-veljkovic2026"></span>[Crystalite](#ref-v
   <figcaption class="caption"><strong>MaskGXT benchmark results.</strong> Panels reproduce the paper’s filtered standard-CSP and held-out METRe comparisons. Higher MR and METRe are better; lower RMSE and cRMSE are better. Purple marks MaskGXT. It leads the evaluated match-rate and METRe columns, but Crystalite has lower MPTS-52 RMSE. Values are rounded for display. <a href="/assets/img/blog/maskgxt_results_bars.svg">Combined chart.</a></figcaption>
 </figure>
 
-The explorer shows samples from the held-out polymorph split. For a composition with several references, look for the first sample that adds a new match. That is the sample our opening generator never produced.
+The interactive visualization below shows the generated structures for compositions in the held-out polymorph split. For a composition with multiple reference structures, you can check how many samples we need to generate before we recover a second polymorph.
 
 <div class="row justify-content-center my-4">
   <div class="col-12">
@@ -171,32 +183,15 @@ The explorer shows samples from the held-out polymorph split. For a composition 
   </div>
 </div>
 
-The same distinction mattered one level up in HACO. The agent could implement hundreds of variants, but the validation score determined which variants became parents of the next round. Choosing what counted as progress was one of the most consequential decisions we made in the search.
+This example also illustrates why the choice of the evaluation metric matters for algorithm discovery. In HACO, the validation score determines which programs we further develop. An improvement that is difficult to observe with the chosen metric is therefore unlikely to be explored in subsequent iterations.
 
-## What the search depended on
+## Discussion
 
-MaskGXT does not settle whether current systems can do science autonomously. It
-shows a narrower result: if the design space is searchable, the evaluation loop
-is cheap enough, and the metric points in the right direction, an AI
-co-scientist can help find a real algorithm rather than only write code around
-one.
+To what extent can we generalize our experience with HACO to other scientific problems? We think that one of the main reasons we could apply this approach to CSP was the availability of a relatively inexpensive and informative evaluation procedure.
 
-CSP had the right ingredients for this kind of loop: fixed data, executable
-models, training runs measured in hours, and validation METRe, a metric close
-enough to final performance to discard weak branches and keep improving the
-MaskGIT lineage. For less mature domains, the first hard problem may be the
-evaluation protocol: cheap surrogates, small-scale experiments, predictive
-scaling laws, or proxy tasks that are faithful enough to guide repeated search.
-Without that pressure signal, an agent can generate many plausible ideas without
-learning which ones matter.
+Given a fixed dataset, we could train a candidate model in a few hours and evaluate it using the validation METRe. This was sufficient to identify the masked generative model as a promising direction and further improve it. For other scientific problems, designing such an evaluation procedure may itself be a challenging research problem. For example, we may need to develop a small-scale experiment, a proxy task, or a scaling law that is predictive of the final performance.
 
-As implementation and search get cheaper, the human role shifts toward designing
-the loop: choosing the problem, constructing the metric, supplying missing domain
-mechanisms, catching misleading evidence, and deciding when the objective should
-change. The next bottleneck is attention. A single run can produce hundreds of
-hypotheses, code variants, logs, plots, and failures, so useful systems will need
-a compact research state that tracks what was tried, why it failed, and which
-decisions still require human judgment.
+Another issue is the amount of information generated by the agent. Even for a single project, it is difficult to go through hundreds of hypotheses, implementations, training logs, and failed experiments. An interesting direction would be to develop a system that summarizes which ideas have been tested and why they failed, so that researchers can decide when to provide additional domain knowledge, revisit the evaluation metric, or modify the objective of the search.
 
 ## References
 

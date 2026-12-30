@@ -2,7 +2,7 @@
 layout: post
 title: "From Jarzynski's Equality to Diffusion Models"
 date: 2026-03-14
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 description: "How path measures connect Jarzynski's equality, free-energy estimation, annealed importance sampling, diffusion models, and GFlowNets."
 post_type: technical-note
 selected: true
@@ -25,23 +25,23 @@ related_posts: false
 
 ## Introduction
 
-Here are two films of the same experiment. Beads jitter in a bowl, and the bowl slides to the right. One film is shown as it was recorded. The other was recorded with the bowl sliding to the left, and is shown backward. Which is which?
+Consider the following two simulations. In the first simulation, we move a bowl containing a number of particles to the right. In the second simulation, we move the bowl to the left and play the resulting trajectory backward. Hence, in both animations below, the bowl moves to the right. Can you tell which one corresponds to the first simulation?
 
 {% include animation.liquid path="assets/img/blog/pm_which_way.webp" still="assets/img/blog/pm_which_way-still.webp" alt="Two looping films side by side. In both, a translucent bowl holding small beads slides to the right. In film A the beads trail behind on the left wall. In film B they sit ahead on the right wall." caption="Film A and film B. Each bead moves randomly and independently of the others. One of the films is played backward." %}
 
-You can probably tell. This post is about turning that judgment into a number. For any recorded path, we compare its probability under the forward process with its probability under the reversed one:
+One way to formulate this problem is to consider binary classification. Given a trajectory, we would like to infer which of the two processes generated it. Assuming that we select either process with equal probability, the optimal classifier only needs the following log likelihood ratio.
 
 $$\ln \frac{\mathcal{P}_F[\text{path}]}{\mathcal{P}_R[\text{path}]}$$
 
-Physicists studied this ratio in the 1990s, because it relates the work spent on a system to its free energy. Machine learning uses the same ratio. Annealed importance sampling (AIS) averages it to estimate a normalizing constant. A diffusion model is trained to make it disappear: noising is a film, generation is a second film, and training succeeds when nobody can tell the second one from the first played backward.
+Interestingly, the same calculation appears in several seemingly unrelated problems. In the 1990s, researchers in non-equilibrium statistical mechanics used this ratio to relate the work done on a system to the free energy difference between two equilibrium states. In annealed importance sampling (AIS), we use the corresponding importance weight to estimate a ratio of normalization constants. In diffusion models, we learn a generative process by minimizing a discrepancy between two distributions over trajectories.
 
-We start with the beads, derive the ratio in a few lines, and read off Jarzynski's equality, the second law, and Crooks' theorem. Then we follow the same ratio into diffusion models, learned samplers, and GFlowNets.
+In this post, I will first explain the relation between the above classification problem and the problem of estimating free energy differences. We will then derive Jarzynski's equality, the second law of thermodynamics, and Crooks' theorem using the same calculation. Finally, I will discuss how this calculation is related to diffusion models, learned samplers, and GFlowNets.
 
 ## Building Intuition: Which Way Is the Film Playing?
 
-Film B is the one played backward. The clue is where the beads sit. When the bowl moves, the beads need time to respond, so they trail behind the bottom of the bowl. In film B they run ahead of it, as if they knew where the bowl was going. Played backward, a lag looks like foresight.
+Film B corresponds to the second simulation. Notice that in film A, the particles tend to be on the left of the center of the bowl. This is quite natural since it takes some time for the particles to follow the movement of the bowl. For the same reason, when we move the bowl to the left, the particles tend to be on the right. Reversing the order of the frames preserves this spatial relationship.
 
-To turn the clue into a number, we need a precise bead. Let the bowl be a quadratic potential whose center $$\mathbf{c}(t)$$ moves a distance $$L$$ in time $$T$$, and let the bead slide downhill while being kicked by noise:
+To make this observation precise, let us model the bowl as a quadratic potential whose center $$\mathbf{c}(t)$$ moves by a distance $$L$$ over a time interval of length $$T$$. We simulate each particle according to the following stochastic differential equation.
 
 > **Bead in a moving bowl.** With $$U(\mathbf{x},t) = \frac{1}{2}\lVert\mathbf{x}-\mathbf{c}(t)\rVert^2$$ and inverse temperature $$\beta$$,
 >
@@ -52,14 +52,14 @@ To turn the clue into a number, we need a precise bead. Let the bowl be a quadra
 
 ### From films to distributions
 
-How is a film related to a distribution that changes over time? There are two distributions to follow, and it helps to keep them apart.
+Before discussing distributions over trajectories, let us distinguish two distributions over the position of a particle at a given time.
 
 - **The bowl sets a target.** If the bowl stopped at time $$t$$ and we waited, the beads would settle into $$p_t \propto e^{-\beta U(\cdot,t)}$$. Moving the bowl therefore moves a distribution, from $$p_0$$ to $$p_T$$.
 - **The beads have their own distribution.** Freeze the film at time $$t$$. With many beads, the picture shows a density $$\rho_t$$. It chases the target but does not have to match it.
 
 {% include animation.liquid path="assets/img/blog/pm_film_distributions.webp" still="assets/img/blog/pm_film_distributions-still.webp" alt="Films A and B with density curves below each. In film A the filled bead density starts on top of the dashed bowl density and falls behind it. In film B it starts ahead of the dashed curve and meets it at the end." caption="Each frame of a film is a distribution. The dashed curve \(p_t\) is where the beads would settle in the current bowl. The filled curve \(\rho_t\) is the exact density of the beads, and the dots are the beads in the picture. Film A starts at equilibrium and falls behind. Film B starts ahead and ends at equilibrium." %}
 
-Both films show the same moving target. They differ in where the beads match it. Film A matches at the first frame, because we let the beads settle before moving the bowl. Film B matches at the last frame, because that is where its recording began.
+In particular, the two simulations have the same instantaneous equilibrium distribution at each time when viewed in the order shown above. However, we initialize each simulation at equilibrium. Hence, the initial frame of film A and the *final* frame of film B correspond to equilibrium samples.
 
 So a film contains three levels of information:
 
@@ -69,11 +69,11 @@ So a film contains three levels of information:
 | All beads, one frame | a density $$\rho_t$$ |
 | All beads, all frames | a path distribution $$\mathcal{P}$$ |
 
-The symbols $$\mathcal{P}_F$$ and $$\mathcal{P}_R$$ stand for the last row: film A and film B with infinitely many beads. A path distribution determines the density at every frame. It also records how each bead gets from one frame to the next, which the densities alone do not tell us.
+We use $$\mathcal{P}_F$$ and $$\mathcal{P}_R$$ to denote the distributions over trajectories in films A and B, respectively. By marginalizing a trajectory distribution at a given time, we obtain the distribution of the corresponding frame. The converse does not hold in general since the marginals do not specify the dependence between consecutive frames.
 
 This is also how to read a diffusion model. Each frame of the noising film is a noisier version of the data distribution, from $$p_{\text{data}}$$ in the first frame to nearly Gaussian noise in the last.
 
-### Speed gives the direction away
+### Effect of the speed of the protocol
 
 How far $$\rho_t$$ falls behind depends on how fast the bowl moves. Here are both path distributions at two speeds:
 
@@ -83,17 +83,17 @@ If the bowl moves slowly, the beads stay close to equilibrium at every moment, a
 
 ### Wasted work
 
-Making the beads catch up has a cost, and the cost can be measured. Each time the bowl moves, it changes the energy of the bead sitting in it. The sum of these changes over a run is the **work** $$W$$. A trailing bead sits on the back wall, so moving the bowl lifts it, and the work is positive.
+How can we quantify the extent to which a particle lags behind the center? Suppose we move the bowl by a small amount while fixing the position of the particle. If the particle is to the left of the center and we move the bowl to the right, its potential energy increases. Summing these changes in the potential energy along a trajectory gives the **work** $$W$$ done on the particle.
 
-Not all work is wasted. If the bowl also ended up higher by $$h$$, every run would cost an extra $$h$$, even if we moved it very gently. We call the unavoidable part $$\Delta F$$. The rest, $$W - \Delta F$$, is **wasted work**: we pay it only because we move too fast for the beads to keep up. Our bowl changes position but not height or shape, so $$\Delta F = 0$$ and all of its work is wasted.
+For example, if we additionally increase the potential by a constant $$h$$, the work increases by $$h$$ for every trajectory, regardless of how slowly we move the bowl. To account for such a change, we subtract the equilibrium free energy difference $$\Delta F$$ from the work. We will refer to $$W - \Delta F$$ as the **wasted work**. In our example, translating the bowl changes neither its shape nor its height, so $$\Delta F = 0$$.
 
-We can now attach a meter to each film and add up the wasted work as the film plays:
+The following figure shows the accumulated wasted work along each trajectory.
 
 {% include animation.liquid path="assets/img/blog/pm_wasted_work.webp" still="assets/img/blog/pm_wasted_work-still.webp" alt="Films A and B with a running plot of wasted work below each. In film A the beads trail behind the bowl and the average wasted work climbs to about plus 3.3. In film B the beads run ahead and it sinks to about minus 3.7." caption="Wasted work read off each film as it plays. Thin lines are the 36 beads shown above, and the thick line is their average. In film A, the bowl keeps lifting beads that trail behind, so the meter climbs. In film B, the beads run ahead and the bowl moves in under them, so the meter sinks. A few beads mislead us: their lines end on the wrong side of zero." %}
 
-Film B seems to give energy back: its wasted work is negative. A single bead can do this by luck, but it is rare for a real run, and that is why the film looks wrong. The real run behind film B did waste work. Playing it backward flips the sign.
+Note that the sign of the work changes when we reverse a trajectory together with the protocol. This explains the negative average in film B. Even in film A, we occasionally observe a trajectory with negative wasted work due to the randomness in the dynamics.
 
-So the final reading of the meter tells us which way the film is playing. In the next section we will see that this is exact. The reading, in units of $$1/\beta$$, *is* the evidence we asked for in the introduction:
+How is this quantity related to the classification problem in the introduction? As we will derive below, the log likelihood ratio is precisely the wasted work in units of $$1/\beta$$.
 
 $$\ln \frac{\mathcal{P}_F}{\mathcal{P}_R} = \beta\,(W - \Delta F)$$
 
@@ -107,13 +107,48 @@ $$\langle W \rangle = \frac{L^2}{T^2}\bigl(T - 1 + e^{-T}\bigr)$$
 
 The fast bowl ($$T=1$$) costs $$3.31$$ on average, and a path with that much work is forward with probability $$0.96$$. The slow bowl ($$T=20$$) costs only $$0.43$$, and we are close to guessing.
 
+## The Free Energy Problem
+
+In the previous example, we could immediately conclude that $$\Delta F$$ was zero since translating the potential does not change its normalization constant. For a general molecular system, computing this difference is itself an important problem.
+
+### Comparing two states
+
+Let $$\mathbf{x}$$ be the positions of all atoms in a system, and $$U(\mathbf{x})$$ its potential energy. In equilibrium, the positions follow the Boltzmann distribution
+
+$$p(\mathbf{x}) = \frac{e^{-\beta U(\mathbf{x})}}{Z}, \qquad Z = \int e^{-\beta U(\mathbf{x})}\,d\mathbf{x}$$
+
+From an ML perspective, this is an energy-based model with an intractable normalization constant $$Z$$. Each thermodynamic state specifies a distribution over molecular configurations. Its **free energy** is defined as $$F = -\beta^{-1}\ln Z$$. In practice, we are often interested in the difference between the free energies of two states.
+
+> **Free energy difference.** For two states A and B,
+>
+> $$\Delta F = F_B - F_A = -\frac{1}{\beta}\ln\frac{Z_B}{Z_A}$$
+{: .block-definition }
+
+If $$\Delta F$$ is negative, B is the more stable state. For a protein, A and B can be the unfolded and the folded shapes. For a drug, they can be the molecule in water and the molecule bound to its target. For a crystal, they can be two ways to pack the same molecule. The computational problem is always the same: find the ratio of two normalizers when neither of them can be computed.
+
+### Why one jump is not enough
+
+The ratio can be written as an average over samples from A alone (<span id="cite-zwanzig1954"></span>[Zwanzig, 1954](#ref-zwanzig1954)):
+
+$$\frac{Z_B}{Z_A} = \left\langle e^{-\beta\,(U_B(\mathbf{x}) - U_A(\mathbf{x}))}\right\rangle_A$$
+
+This is the standard importance sampling identity, called *free energy perturbation* in statistical mechanics. The issue is the variance of the estimator when the two distributions have little overlap. To illustrate this, let A and B be the equilibrium distributions corresponding to the initial and final positions of the bowl, respectively.
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/pm_bridge.svg" alt="Left: a teal bell curve at 0 and a purple bell curve at L with little overlap. Dots below the axis are samples from the teal curve, and only four of sixty, in rose, reach the purple one. Right: the same two curves with five thin curves between them, each overlapping strongly with the next." class="img-fluid rounded" zoomable=true caption="(a) Where the bead settles in the first bowl (\(p_0\), teal) and in the last one (\(p_K\), purple). Dots are 60 samples from \(p_0\), and the rose ones lie where \(p_K\) is larger. (b) The same two distributions with five positions of the bowl in between. Each curve overlaps strongly with the next one." %}
+
+In panel (a), the region where the density of B is larger than that of A contains only 7% of the samples from A but accounts for 93% of the expectation. Even in this one-dimensional example, the estimate depends heavily on a small fraction of the samples. This issue can be significantly worse for high-dimensional molecular systems.
+
+A natural idea is to introduce a sequence of intermediate distributions such that two consecutive distributions have sufficient overlap, as illustrated in panel (b). In our example, this amounts to gradually moving the center of the bowl from its initial position to its final position.
+
+However, as we saw in film A, the distribution of the samples at the final time generally differs from $$p_K$$. Can we still use these samples to estimate the ratio of normalization constants? The idea of AIS is to apply importance sampling to the entire trajectory.
+
 ## The Path Ratio
 
-We now derive the ratio in discrete time, where a path is a list of states $$\mathbf{x}_0, \ldots, \mathbf{x}_K$$ and its probability is a product. The result holds for any sequence of distributions, not only for bowls.
+We now derive the ratio in discrete time, where the joint density of a trajectory $$\mathbf{x}_0, \ldots, \mathbf{x}_K$$ factorizes into the initial density and the transition densities. The result holds for any sequence of distributions, not only for bowls.
 
 ### The setup
 
-Take unnormalized densities $$\hat{p}_0, \ldots, \hat{p}_K$$ with normalizers $$Z_k$$, so that $$p_k = \hat{p}_k / Z_k$$. For the beads, $$\hat{p}_k = e^{-\beta U_k}$$, where $$U_k$$ is the bowl at step $$k$$. Draw $$\mathbf{x}_0 \sim p_0$$ and repeat two moves:
+Take a sequence of unnormalized densities $$\hat{p}_0, \ldots, \hat{p}_K$$ that leads from A to B, with normalizers $$Z_k$$, so that $$p_k = \hat{p}_k / Z_k$$. For the beads, $$\hat{p}_k = e^{-\beta U_k}$$, where $$U_k$$ is the bowl at step $$k$$. Draw $$\mathbf{x}_0 \sim p_0$$ and repeat two moves:
 
 1. **Shift.** Replace $$\hat{p}_k$$ by $$\hat{p}_{k+1}$$ while the state stays at $$\mathbf{x}_k$$.
 2. **Relax.** Draw $$\mathbf{x}_{k+1} \sim T_{k+1}(\cdot \mid \mathbf{x}_k)$$, where the kernel $$T_{k+1}$$ leaves $$p_{k+1}$$ invariant.
@@ -128,7 +163,7 @@ $$p_k(\mathbf{x})\,T_k(\mathbf{y}\mid\mathbf{x}) = p_k(\mathbf{y})\,\tilde{T}_k(
 
 In words, a movie of a system in equilibrium looks the same forward under $$T_k$$ and backward under $$\tilde{T}_k$$. When $$T_k$$ satisfies detailed balance, the two kernels are equal.
 
-### Relaxation leaves no evidence of its own
+### Computing the likelihood ratio
 
 The two path probabilities are
 
@@ -145,7 +180,7 @@ Now collect the terms at each state. The state $$\mathbf{x}_k$$ appears once in 
 
 $$\frac{\mathcal{P}_F}{\mathcal{P}_R} = \prod_{k=0}^{K-1}\frac{p_{k}(\mathbf{x}_k)}{p_{k+1}(\mathbf{x}_k)}$$
 
-Only the shifts remain. This is the main calculation of the post, and it agrees with the films: a bead relaxing in a fixed bowl at equilibrium gives no clue about direction, while moving the bowl does. Pulling out the normalizers gives the following.
+Note that we are left with the ratios corresponding to the changes in the target distribution at fixed particle positions. In particular, if we keep the bowl fixed and simulate the dynamics at equilibrium, we cannot distinguish the two processes. Separating the normalization constants, we obtain
 
 > **Path ratio.** Let $$w = \prod_{k=0}^{K-1} \hat{p}_{k+1}(\mathbf{x}_k)/\hat{p}_k(\mathbf{x}_k)$$. Then
 >
@@ -160,7 +195,7 @@ For $$\hat{p}_k = e^{-\beta U_k}$$, the logarithm of $$w$$ is a sum of energy ch
 
 $$W = \sum_{k=0}^{K-1}\bigl[U_{k+1}(\mathbf{x}_k) - U_k(\mathbf{x}_k)\bigr], \qquad w = e^{-\beta W}$$
 
-The logarithm of a normalizer also has a name, the **free energy** $$F_k = -\beta^{-1}\ln Z_k$$. A difference $$\Delta F = F_K - F_0$$ tells us, for example, how strongly a drug binds or which crystal form is stable. With these two definitions, the path ratio becomes $$\ln(\mathcal{P}_F/\mathcal{P}_R) = \beta(W-\Delta F)$$, as promised.
+The ratio of normalizers is the free energy difference, $$Z_K/Z_0 = e^{-\beta\Delta F}$$. Inserting both, the path ratio becomes $$\ln(\mathcal{P}_F/\mathcal{P}_R) = \beta(W-\Delta F)$$, as promised.
 
 In physics, the wasted work $$W - \Delta F$$ is called the **dissipated work**. The path ratio says that dissipation and evidence for the direction of time are the same thing.
 
@@ -174,8 +209,6 @@ Write $$r = \mathcal{P}_F/\mathcal{P}_R$$ for the path ratio, so that $$\ln r = 
 | Average $$\ln r$$ | a KL is never negative | Second law: $$\langle W\rangle_F \ge \Delta F$$ |
 | Group paths by $$W$$ | $$r$$ depends only on $$W$$ | Crooks: $$\frac{P_F(W)}{P_R(-W)} = e^{\beta(W-\Delta F)}$$ |
 
-We take them one at a time.
-
 ### Average the ratio: Jarzynski's equality
 
 Averaging $$\mathcal{P}_R/\mathcal{P}_F$$ over forward paths gives the total probability of $$\mathcal{P}_R$$, which is one. Therefore the average weight is the ratio of normalizers:
@@ -185,7 +218,7 @@ Averaging $$\mathcal{P}_R/\mathcal{P}_F$$ over forward paths gives the total pro
 > $$\langle w \rangle_F = \frac{Z_K}{Z_0} \quad\Longleftrightarrow\quad \langle e^{-\beta W}\rangle_F = e^{-\beta \Delta F}$$
 {: .block-lemma }
 
-The right side is due to <span id="cite-jarzynski1997"></span>[Jarzynski (1997)](#ref-jarzynski1997). It is surprising as physics: a property of equilibrium comes out of runs that may be arbitrarily far from equilibrium. We need an exact draw from $$p_0$$, invariant kernels, and a forward process that can reach every path the reversed one can. We do not need slow motion.
+The equality on the right is due to <span id="cite-jarzynski1997"></span>[Jarzynski (1997)](#ref-jarzynski1997). What I find interesting about this result is that we can estimate an equilibrium quantity using trajectories that can be arbitrarily far from equilibrium. In the discrete setting above, we need an exact sample from $$p_0$$, transition kernels that leave the corresponding distributions invariant, and support of the forward path distribution covering that of the reversed process.
 
 The weights also repair the lag. The last frame of film A shows $$\rho_T$$, not the target $$p_T$$. If each bead counts in proportion to its weight $$w$$, the last frame becomes an exact picture of $$p_T$$, because reweighting $$\mathcal{P}_F$$ by $$w$$ gives $$\mathcal{P}_R$$, and film B does end at the target.
 
@@ -199,7 +232,7 @@ This is the second law of thermodynamics, $$\langle W\rangle_F \ge \Delta F$$, w
 
 $$\ln\frac{Z_K}{Z_0} - \langle \ln w\rangle_F = \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_R)$$
 
-Here $$\langle\ln w\rangle_F$$ is an evidence lower bound (ELBO), and its gap is the average evidence that gives away the direction of the film. The fast bowl has a gap of $$3.31$$ nats and the slow one $$0.43$$.
+Here, $$\langle\ln w\rangle_F$$ is an evidence lower bound (ELBO). The gap is exactly the KL divergence between the two path distributions, i.e., the expected log likelihood ratio in our classification problem. For example, the gaps for the fast and slow protocols are 3.31 and 0.43 nats, respectively.
 
 ### Sort paths by work: Crooks' theorem
 
@@ -218,13 +251,13 @@ The two distributions cross exactly at $$W = \Delta F$$, where the film gives no
 
 Jarzynski's equality is exact, but the average can be dominated by runs we almost never see. Crooks' theorem shows which ones. Multiplying $$P_F(W)$$ by the normalized weight $$e^{-\beta(W-\Delta F)}$$ gives $$P_R(-W)$$, the amber curve. The runs that carry the average are the forward runs that look like typical reversed films. For the fast bowl, only about one run in 200 does at least that well.
 
-The extreme case is $$K=1$$: a single shift with no relaxation. The weight is then $$\hat{p}_1(\mathbf{x}_0)/\hat{p}_0(\mathbf{x}_0)$$, and the equality becomes ordinary importance sampling, known in physics as free energy perturbation (<span id="cite-zwanzig1954"></span>[Zwanzig, 1954](#ref-zwanzig1954)). Samples from $$p_0$$ must land where $$p_1$$ has its mass, and in high dimension they rarely do. Intermediate distributions help because each shift is small and the relaxations in between let the state follow.
+The extreme case is $$K=1$$, a single shift with no relaxation. This is the one jump from before, where the samples rarely land where they are needed. Intermediate distributions help because each shift is small and the relaxations in between let the state follow. But the overlap problem has not disappeared. It has moved from configurations to paths: now the forward paths must overlap with the reversed ones.
 
 There are three ways to do better. We can move slowly, which costs time. We can record both films and find where the work distributions cross. The best way to do so amounts to the logistic regression from earlier, with $$\Delta F$$ as the unknown bias (<span id="cite-shirts2003"></span>[Shirts et al., 2003](#ref-shirts2003)). Or we can change the dynamics so that the films agree, which is where learning comes in.
 
 ## Diffusion Models: Learning the Reversed Film
 
-So far both processes were given and we measured the ratio. In a diffusion model, only one process is given. The forward process turns data into noise,
+How does this discussion relate to diffusion models? So far, we specified both the forward and reverse processes. In a diffusion model, we typically specify the forward process and learn the reverse process. The forward process gradually perturbs a data point with noise,
 
 $$d\mathbf{x} = \mathbf{f}(\mathbf{x},t)\,dt + g(t)\,d\mathbf{w}, \qquad \mathbf{x}(0)\sim p_0 = p_{\text{data}}$$
 
@@ -266,7 +299,7 @@ This is how a regression on scores becomes a bound on the likelihood (<span id="
 
 Two remarks connect this to practice. The true score is unknown, but denoising score matching replaces it with the score of $$p(\mathbf{x}_t\mid\mathbf{x}_0)$$, which changes the loss only by a constant. Also, the bound requires the weight $$g^2/2$$. The simplified loss of DDPM (<span id="cite-ho2020"></span>[Ho et al., 2020](#ref-ho2020)) uses a different weight over time. It has the same ideal solution, but it is no longer this KL.
 
-### Where the weight went
+### Importance weights and the ELBO
 
 The ELBO of a diffusion model is the ELBO from the previous section. Fix a data point $$\mathbf{x}_0$$ and define the weight
 
@@ -274,7 +307,7 @@ $$w = \frac{\mathcal{P}_\theta(\mathbf{x}_0,\ldots,\mathbf{x}_K)}{\mathcal{P}_F(
 
 Its average over noising paths is the model likelihood $$p_\theta(\mathbf{x}_0)$$, just as the average of $$e^{-\beta W}$$ was a ratio of normalizers. The average of $$\ln w$$ is a lower bound on $$\ln p_\theta(\mathbf{x}_0)$$, just as the average work was a bound on $$\Delta F$$. Noising plays the part of the moving bowl, and the learned process plays the part of the bowl moved back. The gap in the bound was the dissipated work. Here it is the path KL for the given $$\mathbf{x}_0$$.
 
-The analogy has a limit. In a diffusion model, $$-\ln w$$ is not the work done by any physical protocol. The two fields share the ratio and what follows from it, not the thermodynamics.
+Note that the interpretation of $$-\ln w$$ as physical work was specific to the thermodynamic setting. The derivation of the bound only required the two distributions over trajectories.
 
 ## Learning Both Films: Samplers and GFlowNets
 
@@ -296,7 +329,7 @@ $$\ln w = \int_0^T \bigl[\partial_t\ln\hat{\pi}_t + \mathbf{u}\cdot\nabla\ln\pi_
 
 The first term is the work, and the other two are the correction for being pushed. If $$\mathbf{u}$$ transports the densities exactly, the continuity equation $$\partial_t\pi_t = -\nabla\cdot(\pi_t\mathbf{u})$$ makes the integrand equal to $$\partial_t\ln Z_t$$. The weight is then the same for every path, and a single run gives $$Z_T/Z_0$$. If $$\mathbf{u}$$ is imperfect, $$w$$ still has the right average, so errors in learning cost variance and not bias (up to the time discretization).
 
-### Three ways to make the films agree
+### Objectives for matching path distributions
 
 What loss should we train with? All of the common choices act on the log ratio $$\ln(\mathcal{P}_F/\mathcal{P}_R)$$, which we know up to the constant $$\ln Z$$:
 
@@ -314,7 +347,9 @@ Inside the logarithm is the path ratio once more. The reversed film starts from 
 
 ## Conclusion
 
-Record a random process, play it backward, and ask how easily the two can be told apart. For a driven physical system, the answer is the dissipated work. Its exponential average gives Jarzynski's equality, its mean gives the second law, and its distribution gives Crooks' theorem. For a diffusion model, the answer is the score matching loss. Physics is handed both films and measures the difference. Generative modeling adjusts one film, or both, until there is no difference left.
+We started with a binary classification problem of determining the direction of a trajectory. For a system driven out of equilibrium, the log likelihood ratio of the two path distributions is proportional to the dissipated work. By considering its exponential, its expectation, and its distribution, we obtained Jarzynski's equality, the second law, and Crooks' theorem, respectively.
+
+In generative modeling, we can ask the converse question. How should we parameterize and train one or both processes so that it becomes difficult to distinguish their trajectories? For diffusion models with a fixed forward process, the path-space KL divergence leads to a score matching objective. For GFlowNets, matching the two probabilities of each discrete trajectory gives the trajectory balance condition.
 
 ## Appendix: The Ratio in Continuous Time
 
