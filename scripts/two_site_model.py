@@ -87,3 +87,13 @@ if __name__ == "__main__":
         total = F - pull * q / 2
         print(f"pull {pull}: exact {exact[0][0]:.5f} at q={2 * (b * b - a * a):.3f}; "
               f"density search {total.min():.5f} at q={q[total.argmin()]:.3f}")
+
+
+def climb(top=10.6):
+    """Energies tried in the box movie, in units of E1, and the frames where the wave fits (plus the last frame)."""
+    energies, holds = [], []
+    for a, b, n in ((0.25, 1, 11), (1, 4, 17), (4, 9, 21), (9, top, 7)):
+        u = np.linspace(0, 1, n)
+        energies += list(a + (b - a) * u * u * (3 - 2 * u))[1 if energies else 0:]
+        holds.append(len(energies) - 1)
+    return energies, holds

@@ -27,19 +27,37 @@ related_posts: false
 
 Take two hydrogen atoms that are far apart and bring them slowly together. At first nothing happens. Then their electron clouds merge, the energy drops, and a bond forms. Push further and the energy shoots up, because the two nuclei repel each other.
 
-{% include animation.liquid path="assets/img/blog/qc_bond.webp" still="assets/img/blog/qc_bond-still.webp" alt="Left: two purple glass-like electron clouds, each with a rose nucleus inside, approach and merge into one egg-shaped cloud. Right: a dot moves along the energy curve, down into a well at 0.74 angstrom, up the steep wall, and back to the bottom." caption="Two hydrogen atoms form a molecule. Left: the electron density of the exact ground state, drawn as three nested surfaces of constant density around the nuclei (rose). Right: the energy relative to two separate atoms. The minimum is at 0.74 Å and lies 109 kcal/mol below zero. Both come from a calculation that is exact up to the finite basis (see the appendix)." %}
+{% include animation.liquid path="assets/img/blog/qc_bond.webp" still="assets/img/blog/qc_bond-still.webp" alt="Left: two purple glass-like electron clouds, each with a dark nucleus inside, approach and merge into one egg-shaped cloud. Right: a dot moves along the energy curve, down into a well at 0.74 angstrom, up the steep wall, and back to the bottom." caption="Two hydrogen atoms form a molecule. Left: the two protons (dark), their distance \(R\), and the cloud of the two electrons, drawn as three nested surfaces of constant density. Right: the energy at that distance, relative to two separate atoms. The minimum is at 0.74 Å and lies 109 kcal/mol below zero." %}
 
-The curve on the right contains much of the chemistry of H<sub>2</sub>. Its minimum gives the bond length, its depth gives the bond strength, its slope gives the force on the atoms, and its curvature at the bottom sets the vibrational frequency. For a larger molecule the curve becomes a surface over all atomic positions. This surface is what a machine-learning force field is trained to reproduce.
+On the left, the two dark dots are the protons, and $$R$$ is the distance between them. The purple cloud belongs to both electrons together. It shows where they are likely to be, and it is densest close to the protons.
+
+On the right, every point of the curve is one such molecule. Hold the protons at a distance $$R$$, let the electrons settle, and write down the energy. The dark dot marks the distance shown on the left. Zero is the energy of two separate atoms, so a negative value means that the atoms prefer to be together.
+
+This curve contains much of the chemistry of H<sub>2</sub>. Its minimum gives the bond length, its depth gives the bond strength, its slope gives the force on the atoms, and its curvature at the bottom sets the vibrational frequency. For a larger molecule the curve becomes a surface over all atomic positions. This surface is what a machine-learning force field is trained to reproduce.
 
 Quantum chemistry computes this surface from the positions and types of the atoms, without fitting to experiments on the molecule. **This post follows one molecule, H<sub>2</sub>, through the main ideas of the field.** We will compute the curve in three ways: exactly, with Hartree-Fock theory, and with density functional theory (DFT). Because the exact answer is known, we can see what each approximation gets wrong and why.
 
 If you know about parameterized models, loss functions, and marginal distributions, you already have most of the tools.
 
+## The Two Electrons of H<sub>2</sub>
+
+Each hydrogen atom brings one proton and one electron. The molecule therefore has four particles: two protons with charge $$+1$$, and two electrons with charge $$-1$$. The protons alone would fly apart. The electrons hold them together, and most of this post is about what these two electrons do.
+
+**An electron is a point, and the cloud is a probability.** If we measure where an electron is, we find it at one place and never spread out. If we prepare the same molecule again and measure again, we find it somewhere else. The cloud in the first figure collects these places over many measurements. At the bond length, the outermost surface holds 1.6 of the two electrons on average, the middle one 1.0, and the innermost one 0.3. The rest is found farther out.
+
+**The electrons do not belong to an atom.** Before the bond forms, there is one electron at each proton. In the molecule, each electron is found near the left proton half of the time and near the right proton the other half. We also cannot tell the two apart. When we write "electron 1" and "electron 2", these are names in our notation and not marks on the particles.
+
+**The electrons avoid each other.** Both are pulled to the same two protons, but their charges repel. In H<sub>2</sub> they are 1.15 Å apart on average, which is more than the 0.74 Å between the protons. The cloud does not show this, because it only records where electrons are and not where the other one was at that moment.
+
+**Each electron has a spin.** It is a second property besides the position, and when we measure it, it takes one of two values, up or down. In H<sub>2</sub> the two electrons have opposite spins. We will see later that the bond depends on this.
+
+In the pictures of the molecule, protons are dark, and a rose bead is an electron found at one place.
+
 ## The Equation Behind the Curve
 
 Consider $$N$$ electrons at positions $$\mathbf{r}_i \in \mathbb{R}^3$$ and $$M$$ nuclei at positions $$\mathbf{R}_A \in \mathbb{R}^3$$. A proton is 1836 times heavier than an electron, and other nuclei are heavier still. Nuclei therefore move much more slowly, and the electrons have time to adjust to every new arrangement. The **Born-Oppenheimer approximation** uses this to split the problem in two: hold the nuclei fixed, solve for the electrons, and repeat for other nuclear positions.
 
-For fixed nuclei, the electrons are described by a wavefunction $$\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N)$$. It assigns a number to every arrangement of all the electrons, and $$\lvert\Psi\rvert^2$$ is the joint probability density of finding them there.[^spin] The possible states of definite energy solve an eigenvalue problem:
+For fixed nuclei, the electrons are described by a wavefunction $$\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N)$$. It assigns a number to every arrangement of all the electrons, and $$\lvert\Psi\rvert^2$$ is the joint probability density of finding them there.[^spin] For H<sub>2</sub> it is a function $$\Psi(\mathbf{r}_1, \mathbf{r}_2)$$ of six numbers, three for each electron. The possible states of definite energy solve an eigenvalue problem:
 
 > **Electronic Schrödinger equation.** For fixed nuclei with charges $$Z_A$$,
 >
@@ -60,7 +78,7 @@ This sum is the **potential energy surface**. Without the second term there woul
 
 ### A companion: one electron in a box
 
-Before we solve this equation for a molecule, it helps to see it work in the smallest possible case. Put one electron on a line between two walls, at $$x = 0$$ and $$x = L$$. There are no nuclei and no other electrons, so inside the box only the kinetic term is left:
+The electrons of H<sub>2</sub> are confined. They can move, but the pull of the two protons keeps them close. Before we solve the equation for both of them, it helps to see what confinement does to a single one. Put one electron on a line between two walls, at $$x = 0$$ and $$x = L$$. There are no nuclei and no other electrons, so inside the box only the kinetic term is left:
 
 $$-\frac{1}{2}\,\psi''(x) = E\,\psi(x), \qquad \psi(0) = \psi(L) = 0$$
 
@@ -70,17 +88,37 @@ Read the equation as $$\psi'' = -2E\,\psi$$. Where $$\psi$$ is positive it bends
 
 Now the right wall matters. We can pick any $$E$$ and draw the wave, but most waves arrive at the wall with the wrong height:
 
-{% include animation.liquid path="assets/img/blog/qc_box.webp" still="assets/img/blog/qc_box-still.webp" alt="Left: a wave between two walls oscillates faster as its energy rises. It is kept only when it is zero at the right wall, which happens with one, two, and three half-waves. Right: the height of the wave at the right wall swings back and forth with energy and crosses zero at E1, 4E1, and 9E1." caption="Turning up the energy of an electron in a box. Left: the wave that starts at zero on the left wall, drawn at the height of its energy. Right: its value at the right wall. A wave is allowed only when this value is zero, which happens at \(E_1\), \(4E_1\), \(9E_1\), and so on." %}
+{% include animation.liquid path="assets/img/blog/qc_box.webp" still="assets/img/blog/qc_box-still.webp" alt="Left: a satin ribbon shaped like a wave between two walls oscillates faster as its energy rises. It is kept only when it is zero at the right wall, which happens with one, two, and three half-waves. Right: the height of the wave at the right wall swings back and forth with energy and crosses zero at E1, 4E1, and 9E1." caption="Turning up the energy of an electron in a box. Left: the wave that starts at zero on the left wall. It is drawn at the height of its energy, as a ribbon only to make it easier to see. Right: the height of the wave at the right wall, for all energies tried so far. The wave is allowed only when this height is zero, which happens at \(E_1\), \(4E_1\), \(9E_1\), and so on." %}
+
+In the left panel, the rose wave is a candidate for the wavefunction $$\psi(x)$$ of our electron at one energy. It rises in the plot as we turn the energy up, and it oscillates faster. The rose dot is where it meets the right wall. The right panel records the height of this dot. Each time the dot crosses zero, the wave fits, and we keep it.
 
 A wave fits only if a whole number of half-waves spans the box, $$\sqrt{2E}\,L = n\pi$$. This gives
 
 $$E_n = \frac{n^2\pi^2}{2L^2} = n^2 E_1, \qquad n = 1, 2, 3, \ldots$$
 
-This is what the eigenvalue problem means. The equation can be solved only for special values of $$E$$, and those are the energies the electron can have. The ground state is $$n = 1$$, a single arch. Its square $$\lvert\psi\rvert^2$$ is largest in the middle, so that is where we are most likely to find the electron.
+This is what the eigenvalue problem means. The equation can be solved only for special values of $$E$$, and those are the energies the electron can have. The ground state is $$n = 1$$, a single arch. Note that the wave is not the path of the electron. The electron does not travel along the curve. The square $$\lvert\psi\rvert^2$$ says how likely we are to find it at each $$x$$. For a single arch this is largest in the middle. The electron is in the middle half of the box 82% of the time.
 
-The ground-state energy is not zero. An electron in a box can never be fully at rest, and in a box half as wide its energy is four times larger.
+The ground-state energy is not zero. An electron in a box can never be fully at rest, and in a box half as wide its energy is four times larger. The effect is not small. In a box of 2 Å, about the size of our molecule, $$E_1$$ is 217 kcal/mol, twice the bond energy of H<sub>2</sub>.
 
-Molecules follow the same equation with two complications. The walls are replaced by the pull of the nuclei, and there are many electrons that repel each other. The first complication is mild. The second is what the rest of this post is about.
+### From the box to H<sub>2</sub>
+
+Now remove the walls and put in the two protons of H<sub>2</sub>, at their distance of 0.74 Å. Take one of the two electrons away for the moment, so that the other one is alone with the protons. Its equation is the same, with the pull of the protons $$v_{\text{ext}}$$ in place of the walls:
+
+$$-\frac{1}{2}\nabla^2\psi(\mathbf{r}) + v_{\text{ext}}(\mathbf{r})\,\psi(\mathbf{r}) = E\,\psi(\mathbf{r})$$
+
+Where is this electron? The figure shows its two lowest states, next to those of the box:
+
+{% include animation.liquid path="assets/img/blog/qc_wells.webp" still="assets/img/blog/qc_wells-still.webp" alt="Four surfaces that sway gently while rose beads collect on them. Left column: the two lowest waves in a box, a single arch below and a wave with a hill and a valley above. Right column: the two lowest states of one electron around two protons, a hill with two peaks marked H below, and a peak and a pit marked H above. The beads gather on the hills and in the valleys and avoid the line where the wave is zero." caption="The two lowest states of one electron. The height of each surface is the wave \(\psi\), and the arrow orders the states by energy. (a) In a box. (b) Around the two protons of H<sub>2</sub> (H), in a plane through both, with energies in hartree. Each rose bead is one measurement of the electron, drawn from \(|\psi|^2\)." %}
+
+Look at the lower row first. In the box, the lowest state is a single arch. Around the protons it is also a single hill, with a small peak at each proton because the pull is strongest there. The beads show what this means for the electron. We find it most often near the protons and between them, where it is pulled by both at once.
+
+In the upper row, the wave is positive on one side and negative on the other. The sign does not matter for finding the electron, since only the square counts, so the beads collect on the hill and in the valley alike. But halfway between them the wave is zero, and there the electron is almost never found. In the molecule, this empty region lies between the protons, just where an electron would hold them together best.
+
+There are two differences. The waves in (b) fade out slowly instead of stopping at a wall. And the energies in (b) are negative, because zero now means that the electron is far away from the protons.
+
+These two states will stay with us. Both electrons of H<sub>2</sub> will go into the purple one, and the teal one is the next place available.
+
+Now put the second electron back. If both electrons were in the purple state and ignored each other, the total energy would be $$2 \times (-1.28)$$, plus $$0.71$$ for the repulsion of the protons, or $$-1.85$$ hartree. The true energy of H<sub>2</sub> is $$-1.17$$ hartree. The repulsion between the electrons costs the difference of 0.68 hartree, which is four times the bond energy. Handling this repulsion is what the rest of this post is about.
 
 ### Why the cloud has a size
 
@@ -90,13 +128,17 @@ $$\begin{aligned} \langle \hat{T} \rangle &= -\frac{1}{2}\sum_i \int \Psi^*\,\na
 
 In ML terms, kinetic energy is a smoothness penalty. A wavefunction that is squeezed into a small region must rise and fall steeply, so confinement costs energy. This is the $$1/L^2$$ we saw in the box.
 
-One hydrogen atom shows the consequence. Try the wavefunction $$\psi(\mathbf{r}) \propto e^{-\lVert\mathbf{r}\rVert/s}$$, where the length $$s$$ sets the size of the cloud. Since $$\lvert\nabla\psi\rvert = \lvert\psi\rvert/s$$, the kinetic energy is $$1/(2s^2)$$. The average attraction to the nucleus is $$-\langle 1/\lVert\mathbf{r}\rVert\rangle = -1/s$$. Together,
+The smallest piece of our molecule shows the consequence. Pull the atoms of H<sub>2</sub> far apart, as at the start of the first animation, and each of them is one proton with one electron. Try the wavefunction $$\psi(\mathbf{r}) \propto e^{-\lVert\mathbf{r}\rVert/s}$$, where the length $$s$$ sets the size of the cloud. Since $$\lvert\nabla\psi\rvert = \lvert\psi\rvert/s$$, the kinetic energy is $$1/(2s^2)$$. The average attraction to the nucleus is $$-\langle 1/\lVert\mathbf{r}\rVert\rangle = -1/s$$. Together,
 
 $$E(s) = \frac{1}{2s^2} - \frac{1}{s}$$
 
-{% include animation.liquid path="assets/img/blog/qc_atom.webp" still="assets/img/blog/qc_atom-still.webp" alt="Left: a cloud of purple dots around a nucleus shrinks to a tight ball and then relaxes to a medium size. Right: the kinetic energy rises steeply as the cloud shrinks, the attraction falls, and their sum has a minimum at size one." caption="Squeezing a hydrogen atom. Each dot is a possible position of the single electron, sampled from \(|\psi|^2\). A large cloud wastes attraction, and a small cloud costs too much kinetic energy. The total is lowest at \(s = 1\) bohr, where \(E = -\frac{1}{2}\) hartree." %}
+{% include animation.liquid path="assets/img/blog/qc_atom.webp" still="assets/img/blog/qc_atom-still.webp" alt="Left: a cloud of rose dots around a nucleus shrinks to a tight ball and then relaxes to a medium size. Right: the kinetic energy rises steeply as the cloud shrinks, the attraction falls, and their sum has a minimum at size one." caption="One of the two atoms of H<sub>2</sub>, squeezed. Left: its single electron, measured 900 times. Each rose dot is one result, drawn from \(|\psi|^2\). The circle has radius \(s\). Right: the energy at this size. A large cloud wastes attraction, and a small cloud costs too much kinetic energy. The total is lowest at \(s = 1\) bohr, where \(E = -\frac{1}{2}\) hartree." %}
+
+The atom has only one electron, so the dots are not 900 electrons. They are the places where we find this one electron when we prepare the atom and measure 900 times. The circle on the left and the three dots on the right move together. The circle is the size $$s$$ that we try, and the dots are the kinetic energy, the attraction, and their sum at this size.
 
 Attraction pulls the electron in, but only as $$1/s$$, while the kinetic cost grows as $$1/s^2$$. The kinetic term always wins at small sizes. This is why atoms do not collapse. Setting $$E'(s) = 0$$ gives $$s = 1$$ and $$E = -\frac{1}{2}$$, which happens to be the exact answer for hydrogen, because the true ground state has this exponential form.
+
+This number explains the zero line of the first figure. Two separate atoms have the energy $$2 \times (-\frac{1}{2}) = -1$$ hartree. The molecule has $$-1.174$$ hartree at the bottom of the well. The difference of 0.174 hartree is the 109 kcal/mol of the bond.
 
 ### Energy as a loss function
 
@@ -131,7 +173,7 @@ This is the Hartree product. The joint probability $$\lvert\Psi\rvert^2$$ factor
 
 ### Antisymmetry and spin
 
-A plain product breaks a rule. Every electron carries a spin, up or down, in addition to its position. Write $$\mathbf{x} = (\mathbf{r}, \sigma)$$ for both together. Electrons are identical fermions, which means that exchanging any two of them must flip the sign of the wavefunction:
+A plain product breaks a rule. Recall that every electron carries a spin, up or down, in addition to its position. Write $$\mathbf{x} = (\mathbf{r}, \sigma)$$ for both together. Electrons are identical fermions, which means that exchanging any two of them must flip the sign of the wavefunction:
 
 $$\Psi(\ldots, \mathbf{x}_i, \ldots, \mathbf{x}_j, \ldots) = -\Psi(\ldots, \mathbf{x}_j, \ldots, \mathbf{x}_i, \ldots)$$
 
@@ -144,27 +186,41 @@ If two electrons had the same position and spin, the swap would change nothing, 
 
 If two columns are equal, the determinant is zero. This is the **Pauli exclusion principle**: each spin orbital holds at most one electron, so each spatial orbital holds at most two, one for each spin.
 
-The box is a good place to see this, because the wavefunction of two electrons on a line can be drawn in full. Let $$\phi_1$$ and $$\phi_2$$ be the two lowest states of the box, and ignore the repulsion for now. The wavefunction $$\Psi(x_1, x_2)$$ is a surface over a square. A point of the square is not a place in the box. It says where both electrons are at once, and on the diagonal $$x_1 = x_2$$ they are at the same place.
+The box is a good place to see this, because the wavefunction of two electrons on a line can be drawn in full. For H<sub>2</sub> we would need six axes, three for each electron. In the box we need only two. Let $$\phi_1$$ and $$\phi_2$$ be the two lowest states of the box, the purple and the teal ribbon from before. They stand in for the purple and the teal state of H<sub>2</sub>. Ignore the repulsion for now.
+
+The wavefunction $$\Psi(x_1, x_2)$$ is a surface over a square. A point of the square is not a place in the box. It says where both electrons are at once: $$x_1$$ is the position of electron 1, and $$x_2$$ is the position of electron 2. On the diagonal $$x_1 = x_2$$ they are at the same place.
 
 The product $$\phi_1(x_1)\,\phi_2(x_2)$$ is not antisymmetric. For two electrons with the same spin, the determinant subtracts the copy with the electrons swapped:
 
 $$\Psi(x_1, x_2) = \frac{\phi_1(x_1)\,\phi_2(x_2) - \phi_2(x_1)\,\phi_1(x_2)}{\sqrt{2}}$$
 
-{% include animation.liquid path="assets/img/blog/qc_two.webp" still="assets/img/blog/qc_two-still.webp" alt="A colored surface over a square with axes x1 and x2. It starts with a rose hill and a blue valley cut across the diagonal. As the swapped copy is subtracted, the hill and the valley move to opposite sides of the diagonal, and the surface along the diagonal becomes flat at zero." caption="Two electrons with the same spin in a box. The height is \(\Psi(x_1, x_2)\), positive in rose and negative in blue. The surface starts as the product of the two lowest states. Subtracting the swapped copy pulls it to zero along the dark line, where both electrons would be at the same place." %}
+{% include animation.liquid path="assets/img/blog/qc_two.webp" still="assets/img/blog/qc_two-still.webp" alt="A colored surface over a square with axes x1 and x2. It starts with a rose hill and a blue valley cut across the diagonal. As the swapped copy is subtracted, the hill and the valley move to opposite sides of the diagonal, and the surface along the diagonal becomes flat at zero." caption="Two electrons with the same spin in a box. Each point of the square is one arrangement of both electrons. The height is \(\Psi(x_1, x_2)\), positive in rose and negative in blue. The surface starts as the product of the two lowest states. Subtracting the swapped copy pulls it to zero along the dark line, where both electrons would be at the same place." %}
 
-The result changes sign when we mirror it across the diagonal, and it is zero on the diagonal itself. The electrons avoid each other even though nothing in the equation pushes them apart.
+At the start, the dark line runs over the hill, so finding both electrons at the same place is quite likely. At the end it lies flat at zero. What remains is a hill and a valley on opposite sides. On the hill, electron 1 is on the right and electron 2 on the left. In the valley they have traded places, and the sign is flipped. In both cases there is one electron on each side. The electrons avoid each other even though nothing in the equation pushes them apart.
 
-The rule also has a price. Two electrons with opposite spins can both take the lowest state, for a total energy of $$2E_1$$. With the same spin, one of them has to move up to the second state, and the total is $$E_1 + 4E_1 = 5E_1$$.
+The rule also has a price. Two electrons with opposite spins can both take the lowest state, for a total energy of $$2E_1$$. With the same spin, one of them has to move up to the second state, and the total is $$E_1 + 4E_1 = 5E_1$$. The same happens to the two electrons of H<sub>2</sub>:
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/qc_filling.svg" class="img-fluid" zoomable=true alt="Two panels, each with the purple lowest state below and the teal second state above. Left: two rose arrows, one up and one down, sit on the purple level, and the molecule has energy minus 1.17 hartree. Right: one up arrow sits on the purple level and one up arrow on the teal level, with energy minus 0.78 hartree." caption="Where the two electrons of H<sub>2</sub> go. Each rose arrow is one electron, and its direction is the spin. (a) With opposite spins, both fit into the lowest state. (b) With the same spin, one electron has to take the second state. Below: the exact energy of the molecule at 0.74 Å, including all repulsion." %}
+
+Two separate atoms have $$-1$$ hartree. With opposite spins, both electrons take the purple state and spend much of their time between the protons. The energy drops to $$-1.17$$, and we get a bond. With the same spin, the second electron has to take the teal state, which is empty between the protons. The energy rises to $$-0.78$$, and the atoms push each other away.
 
 In H<sub>2</sub>, the two electrons have opposite spins and share one spatial orbital $$\phi$$. The determinant then separates into a product and a spin part:
 
 $$\Psi = \phi(\mathbf{r}_1)\,\phi(\mathbf{r}_2) \times \frac{\uparrow\downarrow - \downarrow\uparrow}{\sqrt{2}}$$
 
-The spin part carries the minus sign, and the positions are still independent. We can see what this means by holding one electron in place and asking where the other one is:
+The spin part carries the minus sign, and the positions are still independent.
 
-{% include animation.liquid path="assets/img/blog/qc_pair.webp" still="assets/img/blog/qc_pair-still.webp" alt="Three purple surfaces with a rose bead that circles around two nuclei. Left: two equal peaks that never change. Middle: a single tall peak that is always on the nucleus away from the bead. Right: two peaks, with the one away from the bead larger." caption="Where is electron 2, given electron 1? H<sub>2</sub> is stretched to 1.6 Å. The rose bead is electron 1, and the height is the probability density of electron 2 in the plane of the nuclei. Left: in the mean-field state, electron 2 ignores the bead. Middle: with equal spins, the determinant alone keeps them apart. Right: in the exact ground state, electrons with opposite spins also avoid each other, because they repel." %}
+We can check this in H<sub>2</sub> itself. The full wavefunction has six dimensions, so we look at one slice. Put electron 1 at a fixed place and ask where electron 2 is. In the box, this would mean fixing $$x_1$$ and walking across the surface along $$x_2$$. We stretch the bond to 1.6 Å, about twice its normal length, because the effect is then easier to see:
 
-The middle panel is antisymmetry at work, with no repulsion needed.[^triplet] The left panel is the weakness of the determinant. For opposite spins, one electron does not know where the other one is. The chance to find both electrons on the same side of the molecule is 50% on the left, like two coin flips. In the exact state on the right it is 25%.
+{% include animation.liquid path="assets/img/blog/qc_pair.webp" still="assets/img/blog/qc_pair-still.webp" alt="Three disks with two hydrogen atoms marked H and a rose bead that circles around them. The purple surface has peaks at the atoms. Left: two equal peaks that never change. Middle: a single tall peak that is always on the atom away from the bead. Right: two peaks, with the one away from the bead larger." caption="Where is electron 2 of H<sub>2</sub>, given electron 1? The disk is a plane through both protons (H). The rose bead is electron 1, which we place by hand. The height is the probability density of electron 2. Left: in the mean-field state, electron 2 ignores the bead. Middle: with equal spins, the determinant alone keeps them apart. Right: in the exact ground state, electrons with opposite spins also avoid each other, because they repel." %}
+
+Each peak sits on a proton, and a tall peak means that electron 2 is probably at that atom. Watch what the peaks do when the bead passes from one atom to the other.
+
+In the left panel they do not react. This is the weakness of the determinant: for opposite spins, one electron does not know where the other one is. The chance to find both electrons on the same side of the molecule is 50%, like two coin flips.
+
+In the middle panel electron 2 always moves to the other atom. This is antisymmetry at work, with no repulsion needed.[^triplet] It is the molecular version of the hill and the valley in the box. The chance to find both on the same side is only 7%.
+
+The right panel is the real ground state of the stretched molecule. The spins are opposite, so antisymmetry does not separate the electrons, but the repulsion does. The chance is 25%.
 
 ### The best single determinant
 
@@ -195,7 +251,7 @@ The difference between the exact energy and the Hartree-Fock energy is called th
 
 $$E_{\text{corr}} = E_{\text{exact}} - E_{\text{HF}} \leq 0$$
 
-It is negative because of the variational principle, and it is about $$-25$$ kcal/mol here. It comes from the avoidance in the right panel above, which a single determinant cannot express.
+It is negative because of the variational principle, and it is about $$-25$$ kcal/mol here. It comes from the avoidance in the right panel of the last figure, which a single determinant cannot express.
 
 Stretching the bond makes this much worse, and two lines of algebra show why. Far apart, the orbital is an even mixture of a left and a right atomic orbital, $$\phi = (L + R)/\sqrt{2}$$. Insert it into the product:
 
@@ -232,11 +288,21 @@ $$\begin{aligned} E_0 &= \min_{\Psi}\,\langle\Psi\mid\hat{H}\mid\Psi\rangle \\ &
 
 Here $$\Psi \to \rho$$ means that $$\Psi$$ has the density $$\rho$$. Nothing was approximated. We grouped the candidates by their density and minimized within each group before comparing groups. This argument is due to <span id="cite-levy1979"></span>[Levy (1979)](#ref-levy1979).
 
-We cannot draw all wavefunctions of H<sub>2</sub>, but we can draw them all for a toy version. Allow each electron only two places, the left atom and the right atom. A wavefunction with opposite spins then has three amplitudes: both electrons left, both right, or one on each. Their squares sum to one, so **every wavefunction is a point on a sphere**. (Opposite points differ only by an overall sign and describe the same state, so the front half is enough.)
+We cannot draw all wavefunctions of H<sub>2</sub>, but we can draw them all for a toy version. Keep the two atoms and the two electrons, and allow each electron only two places: on the left atom or on the right atom. The density is then a single number, the split of the two electrons between the atoms. It can be anything from 2 : 0 (both on the left) over 1 : 1 to 0 : 2.
 
-{% include animation.liquid path="assets/img/blog/qc_search.webp" still="assets/img/blog/qc_search-still.webp" alt="Left: a sphere colored from purple at low energy to amber at high energy, with thin lines of equal density. A rose bead slides along one line to its lowest point, and the lowest points of all lines form a teal path. Right: the energies of these points trace a bowl-shaped curve, which is then tilted so that its minimum moves to the right." caption="The two-step search in the two-site molecule. Color shows \(\langle\hat{T}+\hat{V}_{ee}\rangle\), low in purple and high in amber. All states on the dark line, including its second branch below, have the same density. First the bead finds the best state on its line. Repeating this for every density (teal) gives the curve \(F[\rho]\) on the right. The best density is its minimum. At the end the right nucleus pulls harder: the curve tilts and the minimum moves, but \(F\) stays the same." %}
+A wavefunction with opposite spins has three amplitudes: both electrons left, both right, or one on each. Their squares sum to one, so **every wavefunction is a point on a sphere**. (Opposite points differ only by an overall sign and describe the same state, so the front half is enough.)
 
-The sphere is the hard space and the curve is the easy one. In the real molecule the sphere has infinitely many dimensions, and the horizontal axis is a function in three dimensions, but the logic is the same. The end of the movie shows the most important property of $$F$$. It does not contain $$v_{\text{ext}}$$, so it does not know which molecule it is used for. The nuclei only tilt it.
+{% include animation.liquid path="assets/img/blog/qc_search.webp" still="assets/img/blog/qc_search-still.webp" alt="Left: a sphere colored from purple at low energy to amber at high energy, with thin lines of equal density, and below it two atoms with clouds whose sizes show the electrons on each. A rose bead slides along one line to its lowest point, and the lowest points of all lines form a teal path. Right: the energies of these points trace a bowl-shaped curve from 2 to 0 over 1 to 1 to 0 to 2, which is then tilted so that its minimum moves to the right." caption="The two-step search in a toy H<sub>2</sub>. Left: every point of the sphere is a wavefunction. Color shows \(\langle\hat{T}+\hat{V}_{ee}\rangle\), low in purple and high in amber. The rose bead is one of them, a joint state of both electrons. All wavefunctions on the dark line, including its second branch below, have the same density, and the two disks under the sphere show this density as electrons on each atom. Right: the energy against the density. The best wavefunction for each density (teal) gives the curve \(F[\rho]\)." %}
+
+The movie has three parts:
+
+First, the density is fixed at 1.85 electrons on the left atom and 0.15 on the right. Many wavefunctions have this density, namely all those on the dark line. The bead slides to the one with the lowest energy. This is the inner minimization, and on the right it gives one point of $$F[\rho]$$.
+
+Then this is repeated for every other density. The best wavefunctions form the teal path on the sphere, and their energies form the teal curve $$F[\rho]$$. The outer minimization only has to find the lowest point of this curve. It is at 1 : 1, one electron on each atom. This is the answer for H<sub>2</sub>, whose two protons pull equally hard.
+
+At the end we make the right nucleus pull harder, as in HeH<sup>+</sup>, a molecule that also has two electrons. The pull adds a straight tilt to the curve, and the minimum moves toward the right atom. The curve $$F$$ itself does not change.
+
+This last part shows the most important property of $$F$$. It does not contain $$v_{\text{ext}}$$, so it does not know which molecule it is used for. In the real H<sub>2</sub>, the sphere has infinitely many dimensions, and the horizontal axis is a function in three dimensions, but the logic is the same.
 
 > **Foundations of DFT** (<span id="cite-hohenberg1964"></span>[Hohenberg & Kohn, 1964](#ref-hohenberg1964); [Levy, 1979](#ref-levy1979)).
 >
@@ -292,7 +358,13 @@ The two conditions agree if we choose $$v_{\text{KS}} = v_{\text{ext}} + v_{\tex
 > The $$N/2$$ orbitals with the lowest $$\varepsilon_i$$ are filled with two electrons each.
 {: .block-definition }
 
-{% include figure.liquid loading="lazy" path="assets/img/blog/qc_potential.svg" class="img-fluid" zoomable=true alt="Left: along the bond, the potential of the nuclei has two deep wells, the repulsion from the density is a broad positive hill, and the exchange-correlation potential is a shallow negative dip. Right: their sum has two narrower wells, and the density sits on a horizontal line at the orbital energy." caption="The potential that the Kohn-Sham electrons feel in H<sub>2</sub>, along the line through both nuclei. (a) The nuclei attract, the average cloud pushes back, and exchange-correlation takes part of that push away. (b) The sum is a shallower version of the bare nuclei (faint). Both electrons occupy the lowest orbital in this potential. The rose line is its energy \(\varepsilon_1\), and the shape on top is their density (not to scale)." %}
+For H<sub>2</sub> there is one orbital with two electrons. This is the problem of one electron around two protons again, with a corrected potential. The correction stands for the other electron:
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/qc_potential.svg" class="img-fluid" zoomable=true alt="Left: along the bond, the potential of the nuclei has two deep wells, the repulsion from the density is a broad positive hill, and the exchange-correlation potential is a shallow negative dip. Right: their sum has two narrower wells, and the density sits on a horizontal line at the orbital energy." caption="The potential that an electron feels in Kohn-Sham H<sub>2</sub>, along the line through both protons (H). (a) The three parts of \(v_{\text{KS}}\). (b) Their sum (purple), next to the bare pull of the protons (faint blue). The rose line is the energy \(\varepsilon_1\) of the occupied orbital, and the shape on top is the density of the two electrons (not to scale)." %}
+
+Read the plot as a walk along the bond. The height is the potential energy of one electron placed at that point. It is the same for both electrons, because they share one orbital and differ only in spin. The blue curve in (a) is the pull of the protons. If it were the only one, we would be back at the single electron from before, with its purple and teal states. The amber curve is the push from the electron cloud, which is strongest in the middle of the molecule. The cloud contains both electrons, so it also includes the push of an electron on itself. The teal curve takes this part away again, together with the other corrections.
+
+At the midpoint of the bond the three values are $$-2.86$$, $$+1.93$$, and $$-0.70$$ hartree. Their sum is $$-1.63$$, which is the top of the small purple bump in (b). The wells are still at the protons, but they are narrower than without the second electron. The orbital energy therefore rises from $$-1.28$$ to $$-0.38$$ hartree. The density in rose has its peaks at the two protons, where the potential is lowest.
 
 The equations look like Hartree-Fock with $$-\hat{K}$$ replaced by $$v_{\text{xc}}$$, but the logic is different. **Hartree-Fock uses the exact Hamiltonian and restricts the wavefunction. Kohn-Sham DFT does not restrict the electrons and approximates part of the energy.** With the exact $$E_{\text{xc}}$$ it would give the exact energy and density. With an approximate one, the variational principle no longer protects us, and the energy can come out too low.
 
@@ -310,13 +382,13 @@ Higher rungs use richer inputs and usually cost more, but they are not guarantee
 
 ### The same molecule, three answers
 
-Now we can return to H<sub>2</sub>. Here is the curve from the introduction, next to the two approximations:
+Now we can return to the first figure. We repeat the same experiment with each method: hold the two protons at a distance $$R$$, solve for the electrons, and write down the energy. The purple curve is the one from the introduction:
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/qc_curves.svg" class="img-fluid" zoomable=true alt="Left: energy curves of the hydrogen molecule from 0.4 to 4 angstrom. All have a well near 0.74 angstrom. At large distance the exact curve goes to zero, PBE ends near 48, and Hartree-Fock ends near 131 kcal/mol. Right: near the minimum, PBE lies close to the exact curve and Hartree-Fock lies well above." caption="The energy of H<sub>2</sub> relative to two separate atoms, each computed with the same method. (a) Near the minimum all curves have the right shape. When the bond is stretched, both approximations fail to reach zero. (b) The depths are 109 (exact), 105 (PBE), and 84 kcal/mol (Hartree-Fock)." %}
 
-Near the bond length, DFT is off by about 4 kcal/mol where Hartree-Fock is off by 25, although both solve equations of nearly the same difficulty. This is why DFT became the workhorse of the field.
+Start in panel (b), at the bottom of the well. All three methods find almost the same bond length. They disagree about the depth, which is the energy needed to pull the atoms apart. DFT is off by about 4 kcal/mol where Hartree-Fock is off by 25, although both solve equations of nearly the same difficulty. This is why DFT became the workhorse of the field.
 
-At large distance both are wrong. Hartree-Fock fails for the reason we derived. PBE also describes the two electrons with one shared orbital, and it sees only the density. The density of two neutral atoms looks harmless. Nothing in it tells the functional that when one electron is on the left, the other must be on the right. This error is well studied (<span id="cite-cohen2008"></span>[Cohen et al., 2008](#ref-cohen2008)) and appears whenever bonds break.[^unrestricted] The exact functional would get it right.
+Now follow the curves in (a) to the right. At 4 Å we have two separate hydrogen atoms, so the energy should be zero. The purple curve gets there, and the other two stay far above it. Hartree-Fock fails for the reason we derived: half of the time it puts both electrons on the same atom. PBE also describes the two electrons with one shared orbital, and it sees only the density. The density of two neutral atoms looks harmless. Nothing in it tells the functional that when one electron is on the left, the other must be on the right. This error is well studied (<span id="cite-cohen2008"></span>[Cohen et al., 2008](#ref-cohen2008)) and appears whenever bonds break.[^unrestricted] The exact functional would get it right.
 
 A model trained on DFT data learns the teal curve and not the purple one. More data from the same functional does not remove this difference.
 
@@ -339,7 +411,13 @@ Insert this into the Kohn-Sham equations, multiply from the left by $$\chi_\nu$$
 > Here $$\hat{f}_{\text{KS}}$$ is the operator in the brackets of the Kohn-Sham equations, and $$\boldsymbol{\varepsilon}$$ is the diagonal matrix of orbital energies.
 {: .block-definition }
 
-{% include figure.liquid loading="lazy" path="assets/img/blog/qc_matrices.svg" class="img-fluid" zoomable=true alt="Left: a narrow and a wide bell-shaped function on each hydrogen atom add up to an orbital with two peaks. Right: heat maps with numbers for the four-by-four matrices F and S and the coefficient column C, arranged as an equation with orbital energy minus 0.38." caption="H<sub>2</sub> in a basis of four functions (6-31G). (a) A narrow (solid) and a wide (dashed) function on each atom, scaled by their coefficients, add up to the occupied orbital. (b) The equation for this orbital, with the actual numbers. \(\mathbf{S}\) is not the identity because the functions overlap." %}
+For H<sub>2</sub> this is small enough to print. We use four functions, a narrow and a wide one on each atom:
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/qc_matrices.svg" class="img-fluid" zoomable=true alt="Left: a narrow and a wide bell-shaped function on each hydrogen atom add up to an orbital with two peaks. Right: heat maps with numbers for the four-by-four matrices F and S and the coefficient column C, arranged as an equation with orbital energy minus 0.38." caption="H<sub>2</sub> in a basis of four functions (6-31G). (a) Teal functions sit on the left atom and amber ones on the right, narrow (solid) and wide (dashed). Scaled by their coefficients, they add up to the occupied orbital (purple). (b) The matrix equation for this orbital, with the actual numbers. The line next to each row shows which function it belongs to." %}
+
+Panel (a) is the sum $$\phi = \sum_\mu C_\mu \chi_\mu$$. The result is again the single hill with peaks at both protons. The four coefficients are the column $$\mathbf{C}$$ in panel (b): 0.33 for each narrow function and 0.27 for each wide one. They are the same for both atoms because the molecule is symmetric.
+
+The entries of $$\mathbf{S}$$ measure how much two functions overlap. The narrow and the wide function on the same atom overlap by 0.66, and the two narrow functions on different atoms by 0.45. The entries of $$\mathbf{F}$$ measure the energy between two functions. We can check the first row by hand. The left side gives $$-0.303$$. The right side gives $$0.795 \times (-0.381) = -0.303$$. The number $$-0.38$$ is the orbital energy $$\varepsilon_1$$, the rose line of the potential figure.
 
 The matrix $$\mathbf{F}$$ is called the **Fock matrix**, or the Hamiltonian matrix in the ML literature. Its lowest $$N/2$$ eigenvectors form the columns of the occupied block $$\mathbf{C}_{\text{occ}} \in \mathbb{R}^{K \times N/2}$$. They define the **density matrix** and the density:
 
@@ -353,9 +431,13 @@ We have a circle. The density determines $$\mathbf{F}$$ through $$v_{\text{H}}$$
 
 $$\mathbf{P} \;\longrightarrow\; \mathbf{F}(\mathbf{P}) \;\longrightarrow\; \mathbf{C}_{\text{occ}} \;\longrightarrow\; \text{new } \mathbf{P}$$
 
-{% include animation.liquid path="assets/img/blog/qc_scf.webp" still="assets/img/blog/qc_scf-still.webp" alt="Left: a surface with two peaks over the plane of the molecule. It starts tall and rose, drops and turns blue, rises again in pale rose, and settles in lavender. Right: the number of misplaced electrons falls in a straight line on a logarithmic scale." caption="The SCF loop for H<sub>2</sub> with PBE, starting from electrons that ignore each other. Height is the density in the plane of the nuclei. Color compares it with the converged density: rose is too much, blue is too little. Right: the number of electrons in the wrong place, \(\frac{1}{2}\int|\rho-\rho_{\text{final}}|\,d\mathbf{r}\). The motion between iterations is interpolated." %}
+We need a density to start from. For H<sub>2</sub>, take the state of one electron around the two protons, the purple one from the beginning, and put both electrons into it as if they did not repel. Then let the loop correct it:
 
-The loop overshoots, and the physics explains why. The first cloud is too tight. A tight cloud creates a strong repulsion, so the next solution spreads out too far. A wide cloud repels only weakly, so the following one contracts again. In H<sub>2</sub> each swing is about a third of the previous one, and the loop converges quickly.
+{% include animation.liquid path="assets/img/blog/qc_scf.webp" still="assets/img/blog/qc_scf-still.webp" alt="Left: a surface with two peaks over the plane of the molecule. It starts tall and rose, drops and turns blue, rises again in pale rose, and settles in lavender. Right: the number of misplaced electrons falls in a straight line on a logarithmic scale." caption="The SCF loop for H<sub>2</sub> with PBE. Left: the electron density in a plane through both protons (H). Height is the density, and color compares it with the final answer: rose is too much, blue is too little. Right: how many of the two electrons are in the wrong place, \(\frac{1}{2}\int|\rho-\rho_{\text{final}}|\,d\mathbf{r}\). The motion between iterations is interpolated." %}
+
+The two peaks are the electron cloud at the two protons, the same cloud that the glass surfaces showed in the first animation. At iteration 0 everything near the protons is rose. The start ignores the repulsion, so the cloud is too tight, and about 0.26 of the 2 electrons are in the wrong place. After one step the peaks are blue: now there is too little density. After six steps the color is gone, and less than 0.001 electrons are misplaced.
+
+The loop overshoots, and the physics explains why. A tight cloud creates a strong repulsion, so the next solution spreads out too far. A wide cloud repels only weakly, so the following one contracts again. In H<sub>2</sub> each swing is about a third of the previous one, and the loop converges quickly.
 
 In harder molecules the swings can grow instead. The standard cure is **damping**: move only part of the way to the new density, like taking a smaller learning rate. Common codes go further and extrapolate from several previous iterations. Even then, convergence is not guaranteed, and a converged solution is not always the one with the lowest energy.
 
@@ -409,7 +491,7 @@ The nuclear repulsion is added to obtain the potential energy surface.
 
 ### How the figures were computed
 
-All results for H<sub>2</sub> were computed with PySCF (<span id="cite-sun2020"></span>[Sun et al., 2020](#ref-sun2020)). The exact results use full configuration interaction, which has no error for two electrons besides the finite basis. Energies use the cc-pVQZ basis. At $$R = 0.741$$ Å they are $$-1.1738$$ (exact), $$-1.1335$$ (Hartree-Fock), and $$-1.1665$$ hartree (PBE). The surfaces in the first animation use cc-pVTZ and the density values 0.012, 0.06, and 0.18 electrons per cubic bohr. The potential figure uses LDA, whose $$v_{\text{xc}}$$ is smooth away from the nuclei, and the matrix figure uses PBE. The two box figures draw the exact formulas. The two-site molecule is the Hubbard dimer, a common test case for DFT (<span id="cite-carrascal2015"></span>[Carrascal et al., 2015](#ref-carrascal2015)), with hopping $$t = \frac{1}{2}$$ and on-site repulsion $$U = 1$$. The code is in the <a href="https://github.com/sungsoo-ahn/sungsoo-ahn.github.io/tree/main/scripts">site repository</a>.
+All results for H<sub>2</sub> were computed with PySCF (<span id="cite-sun2020"></span>[Sun et al., 2020](#ref-sun2020)). The exact results use full configuration interaction, which has no error for two electrons besides the finite basis. Energies use the cc-pVQZ basis. At $$R = 0.741$$ Å they are $$-1.1738$$ (exact), $$-1.1335$$ (Hartree-Fock), and $$-1.1665$$ hartree (PBE). The surfaces in the first animation use cc-pVTZ and the density values 0.012, 0.06, and 0.18 electrons per cubic bohr. The potential figure uses LDA, whose $$v_{\text{xc}}$$ is smooth away from the nuclei, and the matrix figure uses PBE. The box figures draw the exact formulas. The states of one electron around the two protons use aug-cc-pVQZ. The average distance between the two electrons was sampled from the exact wavefunction. The two-site molecule is the Hubbard dimer, a common test case for DFT (<span id="cite-carrascal2015"></span>[Carrascal et al., 2015](#ref-carrascal2015)), with hopping $$t = \frac{1}{2}$$ and on-site repulsion $$U = 1$$. The code is in the <a href="https://github.com/sungsoo-ahn/sungsoo-ahn.github.io/tree/main/scripts">site repository</a>.
 
 ---
 
@@ -429,7 +511,7 @@ All results for H<sub>2</sub> were computed with PySCF (<span id="cite-sun2020">
 
 ---
 
-[^spin]: Each electron also carries a spin, up or down. We leave it out of the notation until it matters, in the section on antisymmetry. $$\Psi$$ can be complex in general, but for a molecule without a magnetic field the ground state can be chosen real.
+[^spin]: We leave the spin out of the notation until it matters, in the section on antisymmetry. $$\Psi$$ can be complex in general, but for a molecule without a magnetic field the ground state can be chosen real.
 
 [^atomicunits]: Atomic units set $$\hbar = m_e = e = 4\pi\epsilon_0 = 1$$, which removes the constants from the equations. Energies are in hartree (1 hartree ≈ 27.2 eV ≈ 627.5 kcal/mol) and distances in bohr (1 bohr ≈ 0.529 Å).
 

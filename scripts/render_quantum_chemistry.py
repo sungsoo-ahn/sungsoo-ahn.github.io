@@ -2,7 +2,8 @@
 
     blender -b --factory-startup -P scripts/render_quantum_chemistry.py -- DATA_DIR KIND [FRAME ...]
 
-KIND is bond (density of H2 as shells), atom (hydrogen cloud squeezed), pair_hf, pair_same, pair_exact
+KIND is levels (waves in a box while the energy rises), state_box_0, state_box_1, state_h2_0, state_h2_1 (the two lowest
+states of one electron, with places where it is found), bond (density of H2 as shells), atom (hydrogen cloud squeezed), pair_hf, pair_same, pair_exact
 (density of electron 2 given electron 1), box (two electrons in a box), scf (density while the SCF loop runs), or sphere (all states of the
 two-site molecule). bond, pair, and scf read files written by quantum_chemistry_model.py; the rest is analytic.
 """
@@ -31,6 +32,7 @@ def linear(h):
 
 PURPLE, PALE, MID = linear("#7A53EC"), linear("#DDD0FC"), linear("#CDBBFA")
 ROSE, BLUE, AMBER, TEAL, INK = (linear(c) for c in ("#D23F63", "#3F55DC", "#F0A32B", "#1E9E8F", "#5B3A8C"))
+PROTON = linear("#2A1745")                         # protons are dark and electrons are rose in every scene
 
 
 def material(name, color, alpha=1.0, rough=0.3):
@@ -143,6 +145,47 @@ def sheet(x, y, mat):
     return X, Y, put
 
 
+def ribbon(half, depth, mat, n=240):
+    """A satin band that hangs between x = -half and half; returns a function that sets its heights and colors."""
+    x = np.linspace(-half, half, n)
+    verts = np.r_[np.c_[x, 0 * x - depth, 0 * x], np.c_[x, 0 * x + depth, 0 * x]]
+    i = np.arange(n - 1)
+    ob = mesh("ribbon", verts, np.stack([i, i + 1, i + 1 + n, i + n], -1), mat)
+    tone = ob.data.color_attributes.new("tone", "FLOAT_COLOR", "POINT")
+    edges = [tube(0.028, material("edge", INK, rough=0.3)) for _ in range(2)]
+
+    def put(z, rgb, line):
+        verts[:, 2] = np.r_[z, z]
+        ob.data.vertices.foreach_set("co", verts.ravel())
+        tone.data.foreach_set("color", np.c_[np.r_[rgb, rgb], np.ones(2 * n)].ravel())
+        ob.data.update()
+        for e, y in zip(edges, (-depth, depth)):
+            e.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*line, 1)
+            bend(e, np.c_[x, 0 * x + y, z])
+    return x, put
+
+
+def slab(x, half, z0, z1, thick=0.16):
+    """A solid wall."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, (z0 + z1) / 2))
+    ob = bpy.context.object
+    ob.scale = (thick, 2 * half, z1 - z0)
+    ob.data.materials.append(material("wall", linear("#C9BCE6"), rough=0.6))
+
+
+def beads(n, radius, color):
+    """n small balls that share one mesh, parked out of sight."""
+    proto = ball(radius, material("bead", color, rough=0.25), 16)
+    out = [proto]
+    for _ in range(n - 1):
+        c = proto.copy()
+        bpy.context.collection.objects.link(c)
+        out.append(c)
+    for ob in out:
+        ob.location = (0, 500, 0)
+    return out
+
+
 def sampler(x, y, X, Y):
     """Bilinear interpolation from the grid (x, y) to the sheet points."""
     fx, fy = (X - x[0]) / (x[1] - x[0]), (Y - y[0]) / (y[1] - y[0])
@@ -185,12 +228,20 @@ def view(target, direction, scale, size, energy=1200, soft=7, sun=(-7, -5, 10)):
 
 anchors = {}
 
+
+def mark(name, p):
+    """Remember where a point appears in the picture, so that Matplotlib can label it."""
+    bpy.context.view_layer.update()
+    v = world_to_camera_view(sc, camo, Vector(p))
+    anchors[name] = (v.x, v.y)
+
+
 if KIND == "bond":
     d = np.load(OUT / "bond.npz")
     frames = len(d["R"])
     skins = [film("s0", linear("#A98BF7"), 0.05, 0.55), film("s1", linear("#7F55EE"), 0.12, 0.75),
              film("s2", linear("#5A32D0"), 0.22, 0.9)]
-    nuclei = [ball(0.17, material("nucleus", ROSE, rough=0.2)) for _ in range(2)]
+    nuclei = [ball(0.17, material("nucleus", PROTON, rough=0.2)) for _ in range(2)]
     shells = []
     view((0, 0, 0), (0.12, -1, 0.35), 13.2, (900, 520), 1500, 9)
 
@@ -202,6 +253,87 @@ if KIND == "bond":
             shells.append(mesh(f"shell{k}", d[f"v{k}_{f}"], d[f"t{k}_{f}"], skin))
         for s, ob in zip((-1, 1), nuclei):
             ob.location = (s * d["R"][f] / 2, 0, 0)
+            mark(f"{'left' if s < 0 else 'right'}_{f}", (s * d["R"][f] / 2, 0, 0))
+
+elif KIND == "levels":
+    # One electron between two walls. Every wave is drawn at its energy; the ones that fit stay.
+    energies, holds = two.climb()
+    frames = len(energies)
+    HALF, DEPTH, STEP, SWELL = 3.0, 0.75, 0.62, 0.62
+    colors = (PURPLE, TEAL, linear("#D98A1C"))
+    satin = painted(rough=0.55)
+    x, put = ribbon(HALF, DEPTH, satin)
+    kept = []
+    for c in colors:
+        kept.append(ribbon(HALF, DEPTH, satin)[1])
+        kept[-1](0 * x + 500, np.ones((len(x), 3)), c)
+    for s in (-1, 1):
+        slab(s * (HALF + 0.08), DEPTH + 0.12, -0.25, 10.9 * STEP)
+    view((0, 0, 5.2 * STEP), (0.13, -1, 0.36), 8.6, (800, 740), 1500, 8, (-6, -9, 12))
+
+    def wave(e):
+        return np.sin(np.pi * np.sqrt(e) * (x + HALF) / (2 * HALF))
+
+    def shade(w, color):
+        k = (0.30 + 0.70 * np.abs(w) ** 0.8)[:, None]
+        return (1 - k) * (0.45 * color + 0.55) + k * color
+
+    def update(f):
+        e = energies[f]
+        for k, c in enumerate(colors):
+            if f >= holds[k]:
+                level = (k + 1) ** 2
+                kept[k](STEP * level + SWELL * wave(level), shade(wave(level), c), 0.55 * c)
+        show = f < holds[3] and f not in holds
+        put(STEP * e + SWELL * wave(e) if show else 0 * x + 500, shade(wave(e), ROSE), 0.55 * ROSE)
+        mark(f"end_{f}", (HALF, -DEPTH, STEP * e + SWELL * wave(e)[-1]))
+        for k in range(4):
+            mark(f"level{k}_{f}", (-HALF, -DEPTH, STEP * k * k))
+        mark(f"foot_{f}", (-HALF, -DEPTH, -0.25 ))
+        mark(f"far_{f}", (HALF, -DEPTH, -0.25))
+
+elif KIND.startswith("state"):
+    # One state of one electron. The camera sways while the electron is found at more and more places.
+    frames, n = 40, 190
+    _, where, k = KIND.split("_")
+    k = int(k)
+    rng = np.random.default_rng(3 + k)
+    color = (PURPLE, TEAL)[k]
+    dots = beads(n, 0.058, ROSE)
+    if where == "box":
+        HALF, DEPTH, TALL = 3.0, 0.95, (1.25, 0.95)[k]
+        x, put = ribbon(HALF, DEPTH, painted(rough=0.55))
+        w = np.sin((k + 1) * np.pi * (x + HALF) / (2 * HALF))
+        a = (0.15 + 0.85 * np.abs(w) ** 0.8)[:, None]
+        put(TALL * w, (1 - a) * (0.35 * color + 0.65) + a * color, 0.55 * color)
+        for s in (-1, 1):
+            slab(s * (HALF + 0.08), DEPTH + 0.12, -1.15 if k else -0.35, 1.3 if k else 1.55)
+        px = rng.choice(x, n, p=w ** 2 / (w ** 2).sum()) + rng.uniform(-0.5, 0.5, n) * (x[1] - x[0])
+        spots = np.c_[px, rng.uniform(-0.85, 0.85, n) * DEPTH, TALL * np.interp(px, x, w)]
+        mark_at = dict(left=(-HALF, -DEPTH, 0), right=(HALF, -DEPTH, 0))
+    else:
+        d = np.load(OUT / "wells.npz")
+        X, Y, put = sheet(3.5, 2.3, painted(0.26, signed=k == 1))
+        field, TALL = d["sheet"][k], (1.9, 1.3)[k]
+        z = sampler(d["X"], d["Y"], X, Y)(field) * TALL / field.max()
+        a = np.clip(np.abs(z) / 1.4, 0, 1)[:, None] ** 0.75
+        put(z, (1 - a) * (0.34 * color + 0.58) + a * color)
+        p = (field ** 2).ravel()
+        gx, gy = (g.ravel() for g in np.meshgrid(d["X"], d["Y"], indexing="ij"))
+        keep = (gx / 3.4) ** 2 + (gy / 2.2) ** 2 < 1
+        pick = rng.choice(len(p), n, p=p * keep / (p * keep).sum())
+        px = np.c_[gx[pick], gy[pick]] + rng.uniform(-0.015, 0.015, (n, 2))
+        spots = np.c_[px, sampler(d["X"], d["Y"], px[:, 0], px[:, 1])(field) * TALL / field.max()]
+        mark_at = {name: (s * d["R"] / 2, 0, (1 if s < 0 or k == 0 else -1) * TALL) for name, s in (("left", -1), ("right", 1))}
+
+    def update(f):
+        turn = 0.10 + (0.12 if where == "box" else 0.22) * np.sin(2 * np.pi * f / frames)
+        view((0, 0, 0.3 if k == 0 else 0.0), (np.sin(turn), -np.cos(turn), 0.5), 7.7, (760, 460), 1200, 6)
+        shown = 1 + int((n - 1) * min(f / 30, 1) ** 1.6) if f < frames else 0     # frame 40 is the empty state
+        for i, ob in enumerate(dots):
+            ob.location = spots[i] if i < shown else (0, 500, 0)
+        for name, p in mark_at.items():
+            mark(f"{name}_{f}", p)
 
 elif KIND == "atom":
     zeta = two.ZETAS
@@ -211,13 +343,13 @@ elif KIND == "atom":
     r = rng.gamma(3, 0.5, n)                    # radial density 4 r^2 exp(-2r) of the 1s orbital
     u = rng.normal(size=(n, 3))
     pts = r[:, None] * u / np.linalg.norm(u, axis=1, keepdims=True)
-    proto = ball(0.075, material("dot", PURPLE, rough=0.25), 16)
+    proto = ball(0.075, material("dot", ROSE, rough=0.25), 16)
     dots = [proto]
     for _ in range(n - 1):
         c = proto.copy()
         bpy.context.collection.objects.link(c)
         dots.append(c)
-    ball(0.16, material("nucleus", ROSE, rough=0.2))
+    ball(0.16, material("nucleus", PROTON, rough=0.2))
     view((0, 0, 0), (0.1, -1, 0.3), 9.4, (620, 620), 1500, 9)
 
     def update(f):
@@ -244,6 +376,8 @@ elif KIND.startswith("pair"):
         put(z, (1 - w) * PALE + w * PURPLE)
         here = np.argmin((X - first[f, 0]) ** 2 + (Y - first[f, 1]) ** 2)
         bead.location = (first[f, 0], first[f, 1], z[here] + 0.17)
+        for name, x in (("left", -d["R"] / 2), ("right", d["R"] / 2)):
+            mark(f"{name}_{f}", (x, 0, z[np.argmin((X - x) ** 2 + Y ** 2)]))
 
 elif KIND == "box":
     # Psi(x1, x2) over the square of configurations: the product of the two lowest states, then its antisymmetric part.
@@ -279,9 +413,8 @@ elif KIND == "box":
         ob.data.update()
         bend(diagonal, np.c_[(g - 0.5) * SIDE, (g - 0.5) * SIDE, TALL * psi(g, g, w) + 0.02])
         bpy.context.view_layer.update()
-        for name, p in dict(x1=(0, -h - 0.42, 0), x2=(h + 0.42, 0, 0), start=(-h, -h, 0), stop=(h, h, 0)).items():
-            v = world_to_camera_view(sc, camo, Vector(p))
-            anchors[f"{name}_{f}"] = (v.x, v.y)
+        for name, p in dict(x1=(0, -h - 0.42, 0), x2=(h + 0.42, 0, 0), front=(h, -h, 0), back=(-h, h, 0)).items():
+            mark(f"{name}_{f}", p)
 
 elif KIND == "scf":
     d = np.load(OUT / "scf.npz")
@@ -301,6 +434,8 @@ elif KIND == "scf":
         c = np.clip((rho - ref) / 0.025, -1, 1)
         w = (np.abs(c) ** 0.7)[:, None]
         put(5.2 * rho, (1 - w) * MID + w * np.where(c[:, None] > 0, ROSE, BLUE))
+        for name, x in (("left", -0.7005), ("right", 0.7005)):
+            mark(f"{name}_{f}", (x, 0, 5.2 * rho[np.argmin((X - x) ** 2 + Y ** 2)]))
 
 elif KIND == "sphere":
     # The sign of a state is irrelevant, so half of the sphere shows every state once.

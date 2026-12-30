@@ -1,6 +1,6 @@
 """Compute the H2 results shown in the quantum chemistry post.
 
-    python scripts/quantum_chemistry_model.py DATA_DIR [curves bond pair scf potential matrices ...]
+    python scripts/quantum_chemistry_model.py DATA_DIR [curves bond pair scf potential wells matrices electrons ...]
 
 Needs PySCF 2.9 (not in pyproject.toml: `uv pip install --only-binary pyscf pyscf==2.9.0`) and scikit-image.
 Full CI is exact within the basis for two electrons, so it serves as the reference. Atomic units throughout.
@@ -198,6 +198,54 @@ def potential(out):
     np.savez(out / "potential.npz", x=x, ext=vext, hartree=vh, xc=vxc, rho=rho, eps=ks.mo_energy[0])
 
 
+def wells(out):
+    """One electron around the two protons of H2: the box problem with the walls replaced by the nuclei."""
+    from scipy.linalg import eigh
+    mol = h2(RE, "aug-cc-pvqz")
+    e, C = eigh(scf.hf.get_hcore(mol), mol.intor("int1e_ovlp"))
+    x = np.linspace(-5, 5, 1001)
+    pts = np.c_[x, 0 * x, 0 * x]
+    phi = mol.eval_gto("GTOval", pts) @ C[:, :2]
+    phi *= np.sign(phi[430])                     # both positive on the left atom
+    print("wells: energies of one electron around the nuclei of H2", e[:4])
+    X, Y = np.linspace(-4.2, 4.2, 281), np.linspace(-2.6, 2.6, 175)
+    plane = np.stack([*np.meshgrid(X, Y, indexing="ij"), np.zeros((281, 175))], -1).reshape(-1, 3)
+    sheet = (mol.eval_gto("GTOval", plane) @ C[:, :2]).T.reshape(2, 281, 175)
+    sheet *= np.sign(sheet[:, 110, 87])[:, None, None]
+    np.savez(out / "wells.npz", x=x, v=-1 / np.abs(x - RE / 2) - 1 / np.abs(x + RE / 2), phi=phi, e=e[:2], X=X, Y=Y, sheet=sheet, R=RE)
+
+
+def electrons(out):
+    """What can be said about the two electrons of H2 at its bond length (numbers in the text)."""
+    mol = h2(RE)
+    e, mf, c = exact(mol)
+    C, n = mf.mo_coeff, len(c)
+    g = dft.gen_grid.Grids(mol)
+    g.level = 5
+    g.build()
+    rho = density(mol, C @ (2 * c @ c.T) @ C.T, g.coords)
+    print("electrons: inside the drawn surfaces", {v: round(float((rho * g.weights)[rho > v].sum()), 2) for v in (0.012, 0.06, 0.18)})
+    from pyscf import ao2mo
+    same = fci.direct_spin1.FCI(mol).kernel(C.T @ mf.get_hcore() @ C, ao2mo.kernel(mol, C), n, (2, 0))[0] + mol.energy_nuc()
+    print(f"electrons: energy with opposite spins {e:.3f}, with the same spin {same:.3f}")
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=(4000, 2, 3))
+
+    def weight(x):
+        a, b = (mol.eval_gto("GTOval", x[:, k]) @ C for k in (0, 1))
+        return np.einsum("pi,ij,pj->p", a, c, b, optimize=True) ** 2
+    w, far, side = weight(x), [], []
+    for step in range(700):
+        y = x + 0.55 * rng.normal(size=x.shape)
+        v = weight(y)
+        ok = rng.random(len(x)) * w < v
+        x[ok], w[ok] = y[ok], v[ok]
+        if step >= 200 and step % 5 == 0:
+            far.append(np.linalg.norm(x[:, 0] - x[:, 1], axis=1).mean())
+            side.append((x[:, 0, 0] * x[:, 1, 0] > 0).mean())
+    print(f"electrons: mean distance {np.mean(far) * BOHR:.3f} A, both on the same side {np.mean(side):.3f}")
+
+
 def matrices(out):
     mol = h2(RE, "6-31g")
     ks = dft.RKS(mol, xc="pbe").run(conv_tol=1e-12)
@@ -210,7 +258,8 @@ def matrices(out):
     np.savez(out / "matrices.npz", F=F, S=S, C=C, P=ks.make_rdm1(), eps=ks.mo_energy, x=x, ao=ao)
 
 
-JOBS = dict(curves=curves, bond=bond, pair=pair, scf=scf_loop, potential=potential, matrices=matrices)
+JOBS = dict(curves=curves, bond=bond, pair=pair, scf=scf_loop, potential=potential, wells=wells, matrices=matrices,
+            electrons=electrons)
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
