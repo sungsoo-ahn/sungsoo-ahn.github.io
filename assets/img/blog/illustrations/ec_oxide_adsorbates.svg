@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 384" width="720" height="384">
+<defs><radialGradient id="v" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#7A53EC"/><stop offset="1" stop-color="#7A53EC" stop-opacity=".53"/></radialGradient><radialGradient id="t" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#16877F"/><stop offset="1" stop-color="#16877F" stop-opacity=".53"/></radialGradient><radialGradient id="a" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EAA042"/><stop offset="1" stop-color="#EAA042" stop-opacity=".53"/></radialGradient><radialGradient id="p" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#B5A6D4"/><stop offset="1" stop-color="#B5A6D4" stop-opacity=".53"/></radialGradient><radialGradient id="r" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#DE5475"/><stop offset="1" stop-color="#DE5475" stop-opacity=".53"/></radialGradient><radialGradient id="h" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EFF3FF"/><stop offset="1" stop-color="#EFF3FF" stop-opacity=".53"/></radialGradient></defs>
+<style>text{font:600 22px Helvetica,Arial,sans-serif;text-anchor:middle}
+@media (prefers-reduced-motion:no-preference){.flow{animation:run 1.4s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-32}}</style>
+<rect width="100%" height="100%" fill="white"/>
+<text x="180" y="41" fill="#231533" style="font-size:24px">On a metal site</text>
+<circle cx="61.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="61.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="117.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="117.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="173.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="173.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="229.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="229.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="285.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="285.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="75.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="75.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="131.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="131.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="187.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="187.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="243.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="243.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="299.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="299.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="61.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="61.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="117.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="117.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="173.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="173.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="229.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="229.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="285.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="285.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="61.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="61.0" cy="155.0" r="19" fill="url(#r)"/>
+<circle cx="117.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="117.0" cy="155.0" r="19" fill="url(#r)"/>
+<circle cx="229.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="229.0" cy="155.0" r="19" fill="url(#r)"/>
+<circle cx="285.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="285.0" cy="155.0" r="19" fill="url(#r)"/>
+<path d="M173 170L173 190" stroke="#231533" stroke-width="5" stroke-linecap="round"/>
+<circle cx="173.0" cy="155.0" r="21" fill="#34254C"/>
+<circle cx="173.0" cy="155.0" r="21" fill="url(#a)"/>
+<circle cx="192.0" cy="133.0" r="12" fill="#34254C"/>
+<circle cx="192.0" cy="133.0" r="12" fill="url(#h)"/>
+<text x="180" y="352" fill="#5B3A8C" style="font-size:24px">OH on metal</text>
+<text x="540" y="41" fill="#231533" style="font-size:24px">On lattice oxygen</text>
+<circle cx="421.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="421.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="477.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="477.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="533.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="533.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="589.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="589.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="645.0" cy="200.0" r="28" fill="#34254C"/>
+<circle cx="645.0" cy="200.0" r="28" fill="url(#v)"/>
+<circle cx="435.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="435.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="491.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="491.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="547.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="547.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="603.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="603.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="659.6" cy="242.0" r="28" fill="#34254C"/>
+<circle cx="659.6" cy="242.0" r="28" fill="url(#r)"/>
+<circle cx="421.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="421.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="477.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="477.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="533.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="533.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="589.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="589.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="645.0" cy="284.0" r="28" fill="#34254C"/>
+<circle cx="645.0" cy="284.0" r="28" fill="url(#v)"/>
+<circle cx="421.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="421.0" cy="155.0" r="19" fill="url(#r)"/>
+<circle cx="477.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="477.0" cy="155.0" r="19" fill="url(#r)"/>
+<circle cx="533.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="533.0" cy="155.0" r="19" fill="url(#r)"/>
+<circle cx="589.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="589.0" cy="155.0" r="19" fill="url(#r)"/>
+<circle cx="645.0" cy="155.0" r="19" fill="#34254C"/>
+<circle cx="645.0" cy="155.0" r="19" fill="url(#r)"/>
+<path d="M533 129L533 149" stroke="#231533" stroke-width="5" stroke-linecap="round"/>
+<circle cx="533.0" cy="114.0" r="21" fill="#34254C"/>
+<circle cx="533.0" cy="114.0" r="21" fill="url(#a)"/>
+<text x="540" y="352" fill="#5B3A8C" style="font-size:24px">O–O pair</text>
+</svg>

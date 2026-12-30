@@ -64,7 +64,7 @@ Even at five GPU-minutes per cDFT calculation, 100,000 materials at a single pre
 
 The two calculations have different costs and different sources of error, but both can supply a density field. We trained MADField to predict that field given a framework, a gas, a temperature and a pressure. The cost of learning from many simulations up front is shared across subsequent predictions. This is what we mean by *amortized* in the name.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/madfield_rho.png" alt="A neural network produces a spatial methane-density prediction in one inference call." class="img-fluid rounded z-depth-1" zoomable=true caption="MADField predicts the converged equilibrium CH₄ density directly — the same field GCMC and cDFT reach by iterating, but in a single ~0.1 s inference call in the reported setup. This is a learned approximation to the simulation reference, not an exact converged solve. Reconstructed from our paper visualizations." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/illustrations/madfield_density_map.svg" alt="A pore, methane and conditions enter a network that predicts a spatial density grid." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="MADField estimates the equilibrium methane density in a single inference call, about 0.1 seconds in our reported setup. Darker cells indicate higher number density. The field is schematic and illustrates the output units. Our simulation references come from iterative calculations. <a href='/assets/img/blog/madfield_rho.png'>Original prediction example</a>." %}
 
 ## Why predict thousands of numbers to get one?
 
@@ -105,7 +105,7 @@ The solver still checks convergence against its original equations. Starting clo
 
 We could generate many more training examples with cDFT than with GCMC. We first trained on 280,000 cDFT calculations covering 4,000 MOFs and nine adsorbates. We then fine-tuned that model on a GCMC dataset 14.7 times smaller. We call the two models MADField-cDFT and MADField-GCMC.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/madfield_multifidelity.png" alt="A model is pretrained on cDFT density fields and fine-tuned on a smaller GCMC dataset." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Multi-fidelity training.</strong> MADField is pre-trained on a large, low-fidelity cDFT dataset, then fine-tuned on a small, high-fidelity GCMC dataset — combining cDFT's broad coverage with GCMC's accuracy. Adapted from our paper." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/illustrations/madfield_training.svg" alt="Weights learned from 280,000 cDFT calculations initialize fine-tuning with a smaller GCMC dataset." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="We transfer model weights from the broad cDFT training set to a GCMC dataset 14.7 times smaller. Both stages predict the same physical quantity. The grids illustrate the type of supervision and do not show measured errors. Based on our MADField paper. <a href='/assets/img/blog/madfield_multifidelity.png'>Original training diagram</a>." %}
 
 The distinction is easiest to see by asking two different questions. First, how close are the predicted working capacities to the GCMC values across the database? In the plots below, each point represents one framework. A point above the diagonal means we predicted too much deliverable methane.
 

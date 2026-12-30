@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" width="720" height="340">
+<defs><radialGradient id="v" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#7A53EC"/><stop offset="1" stop-color="#7A53EC" stop-opacity=".53"/></radialGradient><radialGradient id="t" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#16877F"/><stop offset="1" stop-color="#16877F" stop-opacity=".53"/></radialGradient><radialGradient id="a" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EAA042"/><stop offset="1" stop-color="#EAA042" stop-opacity=".53"/></radialGradient><radialGradient id="p" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#B5A6D4"/><stop offset="1" stop-color="#B5A6D4" stop-opacity=".53"/></radialGradient><radialGradient id="r" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#DE5475"/><stop offset="1" stop-color="#DE5475" stop-opacity=".53"/></radialGradient><radialGradient id="h" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EFF3FF"/><stop offset="1" stop-color="#EFF3FF" stop-opacity=".53"/></radialGradient></defs>
+<style>text{font:600 22px Helvetica,Arial,sans-serif;text-anchor:middle}
+@media (prefers-reduced-motion:no-preference){.flow{animation:run 1.4s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-32}}</style>
+<rect width="100%" height="100%" fill="white"/>
+<text x="90" y="49" fill="#231533" style="font-size:21px">O and H</text>
+<path d="M69 131L111 131" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="69.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="69.0" cy="131.0" r="18" fill="url(#r)"/>
+<text x="69" y="138" fill="#231533" style="font-size:19px">O</text>
+<circle cx="111.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="111.0" cy="131.0" r="18" fill="url(#h)"/>
+<text x="111" y="138" fill="#231533" style="font-size:19px">H</text>
+<path d="M48 244L132 244" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="48.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="48.0" cy="244.0" r="18" fill="url(#r)"/>
+<text x="48" y="251" fill="#231533" style="font-size:19px">O</text>
+<circle cx="90.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="90.0" cy="244.0" r="18" fill="url(#r)"/>
+<text x="90" y="251" fill="#231533" style="font-size:19px">O</text>
+<circle cx="132.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="132.0" cy="244.0" r="18" fill="url(#h)"/>
+<text x="132" y="251" fill="#231533" style="font-size:19px">H</text>
+<text x="270" y="49" fill="#231533" style="font-size:21px">One carbon</text>
+<path d="M249 131L291 131" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="249.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="249.0" cy="131.0" r="18" fill="url(#p)"/>
+<text x="249" y="138" fill="#231533" style="font-size:19px">C</text>
+<circle cx="291.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="291.0" cy="131.0" r="18" fill="url(#r)"/>
+<text x="291" y="138" fill="#231533" style="font-size:19px">O</text>
+<path d="M228 244L312 244" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="228.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="228.0" cy="244.0" r="18" fill="url(#r)"/>
+<text x="228" y="251" fill="#231533" style="font-size:19px">O</text>
+<circle cx="270.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="270.0" cy="244.0" r="18" fill="url(#p)"/>
+<text x="270" y="251" fill="#231533" style="font-size:19px">C</text>
+<circle cx="312.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="312.0" cy="244.0" r="18" fill="url(#r)"/>
+<text x="312" y="251" fill="#231533" style="font-size:19px">O</text>
+<text x="450" y="49" fill="#231533" style="font-size:21px">Two carbons</text>
+<path d="M429 131L471 131" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="429.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="429.0" cy="131.0" r="18" fill="url(#p)"/>
+<text x="429" y="138" fill="#231533" style="font-size:19px">C</text>
+<circle cx="471.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="471.0" cy="131.0" r="18" fill="url(#p)"/>
+<text x="471" y="138" fill="#231533" style="font-size:19px">C</text>
+<path d="M408 244L492 244" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="408.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="408.0" cy="244.0" r="18" fill="url(#p)"/>
+<text x="408" y="251" fill="#231533" style="font-size:19px">C</text>
+<circle cx="450.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="450.0" cy="244.0" r="18" fill="url(#p)"/>
+<text x="450" y="251" fill="#231533" style="font-size:19px">C</text>
+<circle cx="492.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="492.0" cy="244.0" r="18" fill="url(#r)"/>
+<text x="492" y="251" fill="#231533" style="font-size:19px">O</text>
+<text x="630" y="49" fill="#231533" style="font-size:21px">Nitrogen</text>
+<path d="M609 131L651 131" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="609.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="609.0" cy="131.0" r="18" fill="url(#t)"/>
+<text x="609" y="138" fill="#231533" style="font-size:19px">N</text>
+<circle cx="651.0" cy="131.0" r="18" fill="#34254C"/>
+<circle cx="651.0" cy="131.0" r="18" fill="url(#t)"/>
+<text x="651" y="138" fill="#231533" style="font-size:19px">N</text>
+<path d="M609 244L651 244" stroke="#665A75" stroke-width="6" stroke-linecap="round"/>
+<circle cx="609.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="609.0" cy="244.0" r="18" fill="url(#t)"/>
+<text x="609" y="251" fill="#231533" style="font-size:19px">N</text>
+<circle cx="651.0" cy="244.0" r="18" fill="#34254C"/>
+<circle cx="651.0" cy="244.0" r="18" fill="url(#r)"/>
+<text x="651" y="251" fill="#231533" style="font-size:19px">O</text>
+<text x="360" y="315" fill="#665A75" style="font-size:22px">Selected groups of atoms</text>
+</svg>

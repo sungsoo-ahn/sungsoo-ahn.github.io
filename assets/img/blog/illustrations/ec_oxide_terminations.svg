@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 369" width="720" height="369">
+<defs><radialGradient id="v" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#7A53EC"/><stop offset="1" stop-color="#7A53EC" stop-opacity=".53"/></radialGradient><radialGradient id="t" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#16877F"/><stop offset="1" stop-color="#16877F" stop-opacity=".53"/></radialGradient><radialGradient id="a" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EAA042"/><stop offset="1" stop-color="#EAA042" stop-opacity=".53"/></radialGradient><radialGradient id="p" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#B5A6D4"/><stop offset="1" stop-color="#B5A6D4" stop-opacity=".53"/></radialGradient><radialGradient id="r" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#DE5475"/><stop offset="1" stop-color="#DE5475" stop-opacity=".53"/></radialGradient><radialGradient id="h" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EFF3FF"/><stop offset="1" stop-color="#EFF3FF" stop-opacity=".53"/></radialGradient></defs>
+<style>text{font:600 22px Helvetica,Arial,sans-serif;text-anchor:middle}
+@media (prefers-reduced-motion:no-preference){.flow{animation:run 1.4s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-32}}</style>
+<rect width="100%" height="100%" fill="white"/>
+<text x="120" y="42" fill="#231533" style="font-size:22px">Metal exposed</text>
+<circle cx="40.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="40.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="90.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="90.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="140.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="140.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="190.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="190.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="53.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="53.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="103.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="103.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="153.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="153.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="203.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="203.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="40.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="40.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="90.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="90.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="140.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="140.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="190.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="190.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="53.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="53.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="103.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="103.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="153.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="153.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="203.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="203.0" cy="258.5" r="25" fill="url(#r)"/>
+<text x="360" y="42" fill="#231533" style="font-size:22px">Oxygen exposed</text>
+<circle cx="280.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="280.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="330.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="330.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="380.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="380.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="430.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="430.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="293.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="293.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="343.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="343.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="393.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="393.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="443.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="443.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="280.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="280.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="330.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="330.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="380.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="380.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="430.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="430.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="293.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="293.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="343.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="343.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="393.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="393.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="443.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="443.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="310.0" cy="105.0" r="20" fill="#34254C"/>
+<circle cx="310.0" cy="105.0" r="20" fill="url(#r)"/>
+<circle cx="360.0" cy="105.0" r="20" fill="#34254C"/>
+<circle cx="360.0" cy="105.0" r="20" fill="url(#r)"/>
+<circle cx="410.0" cy="105.0" r="20" fill="#34254C"/>
+<circle cx="410.0" cy="105.0" r="20" fill="url(#r)"/>
+<text x="600" y="42" fill="#231533" style="font-size:22px">One vacancy</text>
+<circle cx="520.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="520.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="570.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="570.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="620.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="620.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="670.0" cy="146.0" r="25" fill="#34254C"/>
+<circle cx="670.0" cy="146.0" r="25" fill="url(#v)"/>
+<circle cx="533.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="533.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="583.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="583.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="633.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="633.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="683.0" cy="183.5" r="25" fill="#34254C"/>
+<circle cx="683.0" cy="183.5" r="25" fill="url(#r)"/>
+<circle cx="520.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="520.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="570.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="570.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="620.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="620.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="670.0" cy="221.0" r="25" fill="#34254C"/>
+<circle cx="670.0" cy="221.0" r="25" fill="url(#v)"/>
+<circle cx="533.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="533.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="583.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="583.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="633.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="633.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="683.0" cy="258.5" r="25" fill="#34254C"/>
+<circle cx="683.0" cy="258.5" r="25" fill="url(#r)"/>
+<circle cx="550.0" cy="105.0" r="20" fill="#34254C"/>
+<circle cx="550.0" cy="105.0" r="20" fill="url(#r)"/>
+<circle cx="600" cy="105" r="19" fill="none" stroke="#C23D60" stroke-dasharray="5 4" stroke-width="3"/>
+<circle cx="650.0" cy="105.0" r="20" fill="#34254C"/>
+<circle cx="650.0" cy="105.0" r="20" fill="url(#r)"/>
+<text x="360" y="333" fill="#665A75" style="font-size:24px">Same crystal orientation</text>
+</svg>

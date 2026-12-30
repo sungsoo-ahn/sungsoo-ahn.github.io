@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 470" width="720" height="470">
+<defs><radialGradient id="v" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#7A53EC"/><stop offset="1" stop-color="#7A53EC" stop-opacity=".53"/></radialGradient><radialGradient id="t" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#16877F"/><stop offset="1" stop-color="#16877F" stop-opacity=".53"/></radialGradient><radialGradient id="a" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EAA042"/><stop offset="1" stop-color="#EAA042" stop-opacity=".53"/></radialGradient><radialGradient id="p" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#B5A6D4"/><stop offset="1" stop-color="#B5A6D4" stop-opacity=".53"/></radialGradient><radialGradient id="r" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#DE5475"/><stop offset="1" stop-color="#DE5475" stop-opacity=".53"/></radialGradient><radialGradient id="h" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EFF3FF"/><stop offset="1" stop-color="#EFF3FF" stop-opacity=".53"/></radialGradient></defs>
+<style>text{font:600 22px Helvetica,Arial,sans-serif;text-anchor:middle}
+@media (prefers-reduced-motion:no-preference){.flow{animation:run 1.4s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-32}}</style>
+<rect width="100%" height="100%" fill="white"/>
+<rect x="158" y="140" width="94" height="215" rx="14" fill="#F2EDFF"/>
+<text x="205" y="389" fill="#7A53EC" style="font-size:24px">Anode</text>
+<path d="M205 140L205 52" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<rect x="468" y="140" width="94" height="215" rx="14" fill="#E4F4F2"/>
+<text x="515" y="389" fill="#16877F" style="font-size:24px">Cathode</text>
+<path d="M515 140L515 52" stroke="#16877F" stroke-width="6" stroke-linecap="round"/>
+<path d="M205 52L296.0 52.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M205 52 L293.0 52.0" stroke="white" stroke-width="3"/>
+<path d="M308 52l-18.0 10.0l0.0 -20.0Z" fill="#7A53EC"/>
+<path d="M412 52L503.0 52.0" stroke="#16877F" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M412 52 L500.0 52.0" stroke="white" stroke-width="3"/>
+<path d="M515 52l-18.0 10.0l0.0 -20.0Z" fill="#16877F"/>
+<rect x="310" y="24" width="100" height="56" rx="14" fill="#231533"/>
+<text x="360" y="60" fill="#FFFFFF" style="font-size:24px">Load</text>
+<text x="360" y="113" fill="#5B3A8C" style="font-size:22px">Electrons through the wire</text>
+<rect x="321" y="140" width="78" height="215" rx="14" fill="#FFF4DC"/>
+<path d="M237 186L465.0 186.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M237 186 L462.0 186.0" stroke="white" stroke-width="3"/>
+<path d="M477 186l-18.0 10.0l0.0 -20.0Z" fill="#7A53EC"/>
+<rect x="334" y="169" width="52" height="34" rx="14" fill="#FFF4DC"/>
+<text x="360" y="194" fill="#5B3A8C" style="font-size:24px">H⁺</text>
+<path d="M237 248L465.0 248.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M237 248 L462.0 248.0" stroke="white" stroke-width="3"/>
+<path d="M477 248l-18.0 10.0l0.0 -20.0Z" fill="#7A53EC"/>
+<rect x="334" y="231" width="52" height="34" rx="14" fill="#FFF4DC"/>
+<text x="360" y="256" fill="#5B3A8C" style="font-size:24px">H⁺</text>
+<path d="M237 310L465.0 310.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M237 310 L462.0 310.0" stroke="white" stroke-width="3"/>
+<path d="M477 310l-18.0 10.0l0.0 -20.0Z" fill="#7A53EC"/>
+<rect x="334" y="293" width="52" height="34" rx="14" fill="#FFF4DC"/>
+<text x="360" y="318" fill="#5B3A8C" style="font-size:24px">H⁺</text>
+<text x="360" y="389" fill="#665A75" style="font-size:21px">Membrane</text>
+<path d="M35 238L155.0 238.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M35 238 L152.0 238.0" stroke="white" stroke-width="3"/>
+<path d="M167 238l-18.0 10.0l0.0 -20.0Z" fill="#7A53EC"/>
+<text x="101.0" y="218" fill="#231533" style="font-size:24px">H₂</text>
+<path d="M685 201L566.0 201.0" stroke="#16877F" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M685 201 L569.0 201.0" stroke="white" stroke-width="3"/>
+<path d="M554 201l18.0 -10.000000000000002l2.4492935982947065e-15 20.0Z" fill="#16877F"/>
+<text x="619.5" y="181" fill="#231533" style="font-size:24px">O₂</text>
+<path d="M554 294L673.0 294.0" stroke="#16877F" stroke-width="6" stroke-linecap="round"/>
+<path class="flow" stroke-dasharray="5 27" d="M554 294 L670.0 294.0" stroke="white" stroke-width="3"/>
+<path d="M685 294l-18.0 10.0l0.0 -20.0Z" fill="#16877F"/>
+<text x="619.5" y="274" fill="#231533" style="font-size:24px">H₂O</text>
+<text x="360" y="442" fill="#231533" style="font-size:28px">2H₂ + O₂ → 2H₂O</text>
+</svg>
