@@ -54,6 +54,16 @@ These local patterns are called *secondary structure*. Knowing that LCB1 has thr
 
 We could give a very good account of each of the four chains in hemoglobin and still know little about how they assemble. The same distinction appears in the opening animation, where we can move one protein relative to the other without disturbing a single helix.
 
+A *fold* describes how the elements of secondary structure are arranged and connected. Proteins with very different sequences can share a fold. A single chain can also contain several *domains*, compact regions that often fold largely independently.
+
+### Evolution and MSAs
+
+Related proteins across species, called homologs, share a common ancestor. Lining up homologous sequences produces a multiple sequence alignment (MSA), which reveals conservation: positions that remain fixed across millions of years of evolution can indicate a structural or functional constraint.
+
+{% include figure.liquid loading="eager" path="assets/img/blog/pd_msa_source.gif" alt="Aligned protein sequences with conserved columns highlighted and gaps marking insertions or deletions." class="img-fluid rounded z-depth-1" avoid_scaling=true zoomable=true caption="A multiple sequence alignment lines up homologous proteins across species. Conserved columns mark positions where evolution strongly constrained the allowed amino acids. From Wikimedia Commons (CC BY-SA 3.0)." %}
+
+MSAs also reveal coevolution — positions whose substitutions are statistically coupled. Such couplings can provide evidence of structural contacts, although phylogeny and indirect correlations also contribute. This was the key insight behind early contact prediction methods and a core input to AlphaFold2. For ML researchers, MSAs are the protein equivalent of a large unlabeled dataset: they encode structural constraints without explicit 3D labels.
+
 ## Why the helices stay together
 
 Look down the space between the three helices of LCB1. The ribbon drawing makes it look almost empty. Here is the same chain with some of its side chains drawn at their approximate atomic sizes.
@@ -70,6 +80,12 @@ The quantity we want to compare is the probability of the compact state against 
 
 The bottom of the funnel has some width. A folded protein still moves, and many slightly different arrangements count as the same fold. The single set of coordinates we draw for LCB1 leaves out both those fluctuations and the water around the chain.
 
+### Stability and aggregation
+
+For a reversible two-state transition, the melting temperature $$T_m$$ is the temperature at which folded and unfolded populations are equal. It describes a balance between populations under particular solution conditions. A different question is how readily separate chains stick together. A protein can have a stable folded state and still form aggregates.
+
+The ribbon hides another part of the story. At close range, weak van der Waals attractions contribute to packing, but overlapping atoms repel one another strongly. A side chain can rotate about several bonds, yet only a few arrangements occur frequently. These preferred arrangements are called *rotamers*. The backbone has its own restrictions. A Ramachandran plot shows which combinations of two backbone angles occur in known structures.
+
 Now look again at the amber groups. Some of them are on the *outside*. There is a reason to be careful about calling that surface exposed. We hid the other protein to get a good look at LCB1.
 
 ## Where one protein ends and the other begins
@@ -84,19 +100,45 @@ An antibody illustrates how little of a protein we may need to see to recognize 
 
 {% include figure.liquid loading="eager" path="assets/img/blog/pd_antibody.png" alt="A complete antibody with two heavy chains, two light chains, and binding loops at the ends of its two arms." class="img-fluid rounded mx-auto d-block" zoomable=true caption="A mouse antibody (PDB 1IGT) has two heavy chains (purple) and two light chains (pale). The loops in rose form much of the binding surface at each tip." %}
 
+For antibodies specifically, the target surface is called the epitope and the matching surface on the antibody is the paratope. Different antibodies can target different epitopes on the same target protein.
+
 A picture of two surfaces in contact can tell us which atoms are neighbors. How tightly the proteins bind depends also on what happens when they separate. Water can return to the interface, the side chains can rearrange, and the two proteins can translate and rotate independently. A picture of the bound state alone leaves out the other half of the comparison.
+
+### Affinity, specificity and function
+
+For a simple reversible association $$A+B\rightleftharpoons AB$$, the equilibrium dissociation constant is
+
+$$
+K_d=\frac{[A][B]}{[AB]}.
+$$
+
+Brackets denote equilibrium concentrations of the indicated species. When the free concentration of B equals $$K_d$$, the concentrations of A and AB are equal. Half the A molecules are bound. A smaller $$K_d$$ means tighter binding under these conditions. *Specificity* asks how that affinity compares across different partners.
+
+Binding can also shift the population of structures a protein adopts. This lets a change at one site affect a distant site, a phenomenon called allostery. Enzymes add another distinction. A substrate may bind tightly without reacting quickly. Catalysis depends on the free-energy barrier along the reaction path.
 
 ## Which way does the model run?
 
 In protein structure prediction, we are given a sequence and want to know its three-dimensional structure. In protein design, we often start with a property we want, and even the sequence is unknown. For LCB1 the starting point was a desired interaction with another protein. The three-helix bundle was part of the answer.
 
-Cao and colleagues used Rosetta-based calculations and experimental screening in 2020. The following ML models came later. It helps to distinguish them by asking which parts of the picture we give to the model.
+Cao and colleagues used Rosetta-based calculations (<span id="cite-leman2020"></span>[Leman et al., 2020](#ref-leman2020)) and experimental screening in 2020. The following ML models came later. It helps to distinguish them by asking which parts of the picture we give to the model.
 
 Suppose we erase the side chains from a drawing of a protein but keep the backbone. Which letters could have occupied those positions? This is **inverse folding**, the problem studied by ProteinMPNN (<span id="cite-dauparas2022"></span>[Dauparas et al., 2022](#ref-dauparas2022)). The word *inverse* can be misleading. Several sequences can be compatible with nearly the same backbone. A model that assigns probability to a different sequence from the one in the database may have found a perfectly plausible answer.
 
 Erase the backbone as well, and we have a different problem. Where should the chain run in three dimensions? A generative model such as RFdiffusion (<span id="cite-watson2023"></span>[Watson et al., 2023](#ref-watson2023)) can sample backbone shapes. Even the turns connecting the three helices, which we barely noticed in the ribbon drawing, are now part of what the model has to account for.
 
 Finally, suppose we have only the letters and ask for the structure again. This is the direction familiar from AlphaFold2 (<span id="cite-jumper2021"></span>[Jumper et al., 2021](#ref-jumper2021)). If the predicted backbone agrees with the one we started from, we have a useful measure of *self-consistency*. We can compute it without ever observing a molecule. That makes it especially important to say where the two structures in a comparison came from.
+
+{% include figure.liquid loading="eager" path="assets/img/blog/pd_alphafold_overview_source.jpg" alt="AlphaFold predictions compared with experimental structures above a diagram of the prediction architecture." class="img-fluid rounded z-depth-1" zoomable=true caption="AlphaFold predicts 3D structure from sequence and evolutionary context. The model combines MSA/template information with a structure module, then reports coordinates and confidence estimates. From Jumper et al. (2021), CC BY 4.0." %}
+
+### What does a confidence score measure?
+
+AlphaFold2 uses evolutionary information from related sequences. ESMFold (<span id="cite-lin2023"></span>[Lin et al., 2023](#ref-lin2023)) uses a protein language model and can predict a structure from one sequence without building an alignment at inference time. AlphaFold 3 (<span id="cite-abramson2024"></span>[Abramson et al., 2024](#ref-abramson2024)) extends structure prediction to complexes with other molecules, including nucleic acids and small molecules. Boltz-1 (<span id="cite-wohlwend2024"></span>[Wohlwend et al., 2024](#ref-wohlwend2024)) is another model for biomolecular complexes.
+
+Imagine two domains joined by a flexible linker. We might know the shape of each domain very well and still be unsure how they sit relative to one another. A per-residue confidence score such as pLDDT can be high throughout both domains. The predicted aligned error (PAE) asks how far off one residue may be when the structures are aligned on another. We could see small errors within either domain and large errors between them. The pTM and ipTM scores summarize confidence in the overall arrangement and the interfaces, respectively.
+
+"How well defined is that loop?" is a subtler one. A high crystallographic B-factor can reflect motion or disorder, while a low pLDDT indicates that the predictor is uncertain. The two are not interchangeable measures of flexibility.
+
+These scores express a model's uncertainty. A melting temperature, an equilibrium dissociation constant and a structural deviation answer three different experimental questions. The last of these brings us back to the opening figure.
 
 ## What the 1.27 Å measures
 
@@ -115,6 +157,10 @@ The authors got 1.27 Å **with the pale partners aligned**. That is the interest
 ## References
 
 - <span id="ref-cao2020"></span>Cao, L., et al. (2020). De novo design of picomolar SARS-CoV-2 miniprotein inhibitors. *Science, 370*(6515), 426-431. [DOI](https://doi.org/10.1126/science.abd9909). <a href="#cite-cao2020" class="reversefootnote" role="doc-backlink">↩</a>
-- <span id="ref-dauparas2022"></span>Dauparas, J., et al. (2022). Robust deep learning-based protein sequence design using ProteinMPNN. *Science, 378*(6615), 49-56. [DOI](https://doi.org/10.1126/science.add2187). <a href="#cite-dauparas2022" class="reversefootnote" role="doc-backlink">↩</a>
-- <span id="ref-watson2023"></span>Watson, J. L., et al. (2023). De novo design of protein structure and function with RFdiffusion. *Nature, 620*, 1089-1100. [DOI](https://doi.org/10.1038/s41586-023-06415-8). <a href="#cite-watson2023" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-leman2020"></span>Leman, J. K., et al. (2020). Macromolecular modeling and design in Rosetta: recent methods and frameworks. *Nature Methods, 17*, 665-680. [DOI](https://doi.org/10.1038/s41592-020-0848-2). <a href="#cite-leman2020" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-jumper2021"></span>Jumper, J., et al. (2021). Highly accurate protein structure prediction with AlphaFold. *Nature, 596*, 583-589. [DOI](https://doi.org/10.1038/s41586-021-03819-2). <a href="#cite-jumper2021" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-dauparas2022"></span>Dauparas, J., et al. (2022). Robust deep learning-based protein sequence design using ProteinMPNN. *Science, 378*(6615), 49-56. [DOI](https://doi.org/10.1126/science.add2187). <a href="#cite-dauparas2022" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-lin2023"></span>Lin, Z., et al. (2023). Evolutionary-scale prediction of atomic-level protein structure with a language model. *Science, 379*(6637), 1123-1130. [DOI](https://doi.org/10.1126/science.ade2574). <a href="#cite-lin2023" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-watson2023"></span>Watson, J. L., et al. (2023). De novo design of protein structure and function with RFdiffusion. *Nature, 620*, 1089-1100. [DOI](https://doi.org/10.1038/s41586-023-06415-8). <a href="#cite-watson2023" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-abramson2024"></span>Abramson, J., et al. (2024). Accurate structure prediction of biomolecular interactions with AlphaFold 3. *Nature, 630*, 493-500. [DOI](https://doi.org/10.1038/s41586-024-07487-w). <a href="#cite-abramson2024" class="reversefootnote" role="doc-backlink">↩</a>
+- <span id="ref-wohlwend2024"></span>Wohlwend, J., et al. (2024). Boltz-1: Democratizing Biomolecular Interaction Modeling. [bioRxiv](https://doi.org/10.1101/2024.11.19.624167). <a href="#cite-wohlwend2024" class="reversefootnote" role="doc-backlink">↩</a>
