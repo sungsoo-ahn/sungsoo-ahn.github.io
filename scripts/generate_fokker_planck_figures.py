@@ -67,14 +67,14 @@ def bare(ax):
     ax.set_yticks([])
 
 
-def animate(name, frames, durations, still):
+def animate(name, frames, durations, still, quality=72):
     """Write frames (PIL images) as a looping animated WebP plus a still (index or image)."""
     with tempfile.TemporaryDirectory() as tmp:
         cmd = ["img2webp", "-loop", "0"]
         for i, (im, d) in enumerate(zip(frames, durations)):
             path = Path(tmp) / f"{i:04d}.png"
             im.convert("RGB").save(path)
-            cmd += ["-lossy", "-q", "72", "-m", "4", "-d", str(d), str(path)]
+            cmd += ["-lossy", "-q", str(quality), "-m", "4", "-d", str(d), str(path)]
         subprocess.run([*cmd, "-o", str(OUT / f"{name}.webp")], check=True, capture_output=True)
     still = frames[still] if isinstance(still, int) else still
     still.convert("RGB").save(OUT / f"{name}-still.webp", quality=88)
