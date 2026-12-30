@@ -322,13 +322,28 @@ $$\varphi(x(T)) - \varphi(x(0)) = \sum_k \bigl[\varphi(x_{k+1}) - \varphi(x_k)\b
 
 **One step.** We cannot multiply out a general function, but we can use its Taylor expansion around the start of the step:
 
-$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi'(x_k)\,\Delta x_k}_{\text{along the tangent}} + \underbrace{\tfrac{1}{2}\,\varphi''(x_k)\,\Delta x_k^2}_{\text{bending}}$$
+$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi'(x_k)\,\Delta x_k}_{\text{first order}} + \underbrace{\tfrac{1}{2}\,\varphi''(x_k)\,\Delta x_k^2}_{\text{second order}}$$
 
-For $$\varphi = x^2$$, we have $$\varphi' = 2x$$ and $$\varphi'' = 2$$, and these are the two terms from above.
+The first-order part is the change along the tangent line. The second-order part is there because the curve bends away from its tangent. For $$\varphi = x^2$$, we have $$\varphi' = 2x$$ and $$\varphi'' = 2$$, and these are the two terms from above.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/ito_step.svg" alt="Two panels with the same upward-bending curve and its tangent line at the point x k. On the right kick, an arrow along the tangent and an arrow for the bending both point up. On the left kick, the tangent arrow points down and the bending arrow points up." class="img-fluid rounded" zoomable=true caption="One step on the graph of \(\varphi\). A kick moves the point sideways from \(x_k\) (dark dot) to \(x_{k+1}\) (open dot), and its height changes with the curve. The tangent line accounts for part of the change in height (amber). The curve bends away from its tangent, which adds the rest (teal). (a) On a kick to the right, both parts go up. (b) On a kick to the left, the tangent part goes down, but the bending part still goes up." %}
+**What cancels.** A kick to the right and a kick to the left are equally likely, so we compare the two. Take $$\varphi = x^2$$ again, start at $$x_k = 1$$, and let the kick be $$+1$$ or $$-1$$:
 
-The tangent part changes sign with the kick. The bending part does not, because the kick is squared. If the curve bends upward, every kick adds a little height, whichever way it goes.
+$$\begin{aligned}
+\text{right:}\quad 2^2 - 1^2 &= \phantom{-}3 = \underbrace{2}_{\text{first order}} + \underbrace{1}_{\text{second order}} \\
+\text{left:}\quad 0^2 - 1^2 &= -1 = \underbrace{-2}_{\text{first order}} + \underbrace{1}_{\text{second order}}
+\end{aligned}$$
+
+{% include figure.liquid loading="eager" path="assets/img/blog/ito_step.svg" alt="Left: the curve x squared with its tangent at one. A right kick raises the height by two along the tangent and one more to the curve. A left kick lowers it by two along the tangent and raises it by one to the curve. Right: the two first-order arrows point in opposite directions and sum to zero. The two second-order arrows both point up and sum to two." class="img-fluid rounded" zoomable=true caption="One step on the graph of \(\varphi = x^2\), from \(x_k = 1\) (dark dot). (a) A kick goes right to 2 or left to 0 (open dots). Amber arrows follow the tangent line, and teal arrows lead from the tangent to the curve. (b) The same four arrows, sorted by order. The two first-order arrows are equally long and point in opposite directions, so they cancel. The two second-order arrows both point up, so they add." %}
+
+Add the two kicks. The first-order parts cancel, $$2 - 2 = 0$$. The second-order parts do not, $$1 + 1 = 2$$. The reason is visible in the formula: $$\Delta x_k$$ changes sign with the direction of the kick, and $$\Delta x_k^2$$ does not.
+
+**What is left on average.** The average of two heights is the midpoint of the line that connects them. So we can read the average change from the figure: connect the end points of the left and right kicks, and look at the middle of the line, right above $$x_k$$.
+
+{% include figure.liquid loading="eager" path="assets/img/blog/ito_midpoint.svg" alt="Left: a line connects the heights minus one and three on the tangent, and its midpoint is the starting point at height one. Right: arrows lift both ends by one onto the curve, to heights zero and four. The midpoint of the new line is at height two, one above the starting point." class="img-fluid rounded" zoomable=true caption="The average of the two kicks is the midpoint (diamond) of the line that connects them. (a) With the first-order part alone, the kicks end on the tangent, at heights \(-1\) and 3. The midpoint is the starting point, at height 1. (b) The second-order part lifts both ends by 1 onto the curve, to heights 0 and 4. This lifts the whole line, so the midpoint moves up by 1 as well." %}
+
+In (a), both kicks stay on the tangent. The line that connects them passes through the starting point, so the average does not change: $$\frac{-1+3}{2} = 1$$. This is the cancellation again. In (b), the curve lifts both ends by the same amount, and the midpoint rises with them: $$\frac{0+4}{2} = 2$$. The average change is $$2 - 1 = 1$$, which is exactly the second-order part $$\tfrac{1}{2}\varphi''\,\Delta x_k^2$$.
+
+Along a path, only one of the two kicks happens in each step, so the first-order parts do not cancel exactly. They cancel on average. Their sum goes up and down at random, while the second-order parts of a curve that bends upward add up steadily.
 
 **Add up all steps.** With $$\Delta x_k = \Delta w_k$$, the two parts give two sums again:
 
@@ -346,13 +361,13 @@ Now let $$x$$ follow the full SDE, $$dx = f\,dt + g\,dw$$. Only the size of one 
 
 $$\Delta x_k \approx f\,\Delta t + g\,\Delta w_k$$
 
-In the tangent part, we simply insert this. In the bending part, we need its square:
+In the first-order part, we simply insert this. In the second-order part, we need its square:
 
 $$\Delta x_k^2 \approx \underbrace{g^2\,\Delta w_k^2}_{\text{size } \Delta t} + \underbrace{2fg\,\Delta t\,\Delta w_k}_{\text{size } \Delta t^{3/2}} + \underbrace{f^2\,\Delta t^2}_{\text{size } \Delta t^2}$$
 
 Anything smaller than $$\Delta t$$ vanishes when we add up the steps, so only the first term survives. As before, $$\Delta w_k^2$$ can be replaced by $$\Delta t$$. One step then changes $$\varphi$$ by
 
-$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi' f\,\Delta t + \varphi' g\,\Delta w_k}_{\text{along the tangent}} + \underbrace{\tfrac{1}{2}\,\varphi''\,g^2\,\Delta t}_{\text{bending}}$$
+$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi' f\,\Delta t + \varphi' g\,\Delta w_k}_{\text{first order}} + \underbrace{\tfrac{1}{2}\,\varphi''\,g^2\,\Delta t}_{\text{second order}}$$
 
 If $$\varphi$$ also depends directly on time, it gains the ordinary term $$\frac{\partial\varphi}{\partial t}\,\Delta t$$. Adding up all steps gives the result, which we write for a short time $$dt$$:
 
@@ -371,9 +386,9 @@ The new term is easy to miss in a single step, but not over many steps. Take $$d
 
 $$d(e^w) = e^w\,dw + \tfrac{1}{2}\,e^w\,dt$$
 
-We can add up the tangent parts $$e^{w_k}\,\Delta w_k$$ alone, as the ordinary chain rule suggests, and compare the total with the true value:
+We can add up the first-order parts $$e^{w_k}\,\Delta w_k$$ alone, as the ordinary chain rule suggests, and compare the total with the true value:
 
-{% include figure.liquid loading="eager" path="assets/img/blog/ito_gap.svg" alt="A jagged purple curve showing the true value and a jagged amber curve below it showing the sum of tangent parts. The shaded gap between them widens with time. White dots with teal outlines lie on the purple curve." class="img-fluid rounded" zoomable=true caption="One path of \(e^{w(t)}\), with 4,000 steps. Adding up only the tangent parts (amber) falls behind the true value (purple). The gap is the sum of the bending parts. Adding the new term from Itô's lemma to the amber curve gives the white dots, which lie on the purple curve." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/ito_gap.svg" alt="A jagged purple curve showing the true value and a jagged amber curve below it showing the sum of first-order parts. The shaded gap between them widens with time. White dots with teal outlines lie on the purple curve." class="img-fluid rounded" zoomable=true caption="One path of \(e^{w(t)}\), with 4,000 steps. Adding up only the first-order parts (amber) falls behind the true value (purple). The gap is the sum of the second-order parts. Adding the new term from Itô's lemma to the amber curve gives the white dots, which lie on the purple curve." %}
 
 The amber curve repeats every jolt of the purple one, because the noise term is correct. What it misses is a slow, steady gain. In one step, a kick of size $$\sqrt{\Delta t}$$ hides a correction of size $$\Delta t$$. Over many steps, the kicks largely cancel and the corrections do not.
 

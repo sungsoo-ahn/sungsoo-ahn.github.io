@@ -234,37 +234,95 @@ def split():
 
 
 def step():
-    """One step on the curve phi: a part along the tangent line and a part from the bending."""
-    slope, k, s = 0.80, 0.66, 1.0
-    phi = lambda z: 1.15 + slope * z + 0.5 * k * z**2
-    line = lambda z: 1.15 + slope * z
-    x = np.linspace(-1.2, 1.2, 200)
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.1), layout="constrained", sharey=True)
-    for ax, z, title in ((axes[0], s, "(a) Kick to the right"), (axes[1], -s, "(b) Kick to the left")):
-        ax.fill_between(x, phi(x), color=bfs.PURPLE_LIGHT, lw=0, alpha=0.8, zorder=-1)
-        ax.plot(x, phi(x), color=bfs.PURPLE, lw=2.2)
-        ax.plot(x, line(x), color=bfs.AMBER, lw=1.4, ls=(0, (4, 3)))
-        ax.plot([0, z], [phi(0), phi(0)], color=bfs.MUTED, lw=1, ls=(0, (2, 2)))
-        for p in (0, z):
-            ax.plot([p, p], [0, min(phi(0), line(p))], color=bfs.SPINE, lw=0.9, ls=(0, (3, 3)), zorder=0)
-        shift = 0 if z > 0 else 0.055                      # the arrows overlap on the left kick
-        arrow(ax, (z - shift, phi(0)), (z - shift, line(z)), bfs.AMBER, 2.6)
-        arrow(ax, (z + shift, line(z)), (z + shift, phi(z)), bfs.TEAL, 2.6)
-        ax.plot(0, phi(0), "o", color=bfs.TEXT, ms=6.5, zorder=7)
-        ax.plot(z, phi(z), "o", mfc="white", mec=bfs.TEXT, mew=1.6, ms=6.5, zorder=7)
-        side, ha = (1.27, "left") if z > 0 else (-1.27, "right")
-        ax.text(side, (phi(0) + line(z)) / 2 + (0 if z > 0 else 0.15), r"$\varphi'\,\Delta x$", color=bfs.AMBER, ha=ha, va="center", fontsize=13)
-        ax.text(side, (line(z) + phi(z)) / 2, r"$\frac{1}{2}\varphi''\,\Delta x^2$", color=bfs.TEAL, ha=ha, va="center", fontsize=13)
+    """Two opposite kicks on phi = x^2 from x_k = 1: the first-order parts cancel, the second-order parts add."""
+    phi = lambda z: z**2
+    line = lambda z: 1 + 2 * (z - 1)
+    first, second = line(2) - 1, phi(2) - line(2)
+    assert (first, second) == (2, 1) and (line(0) - 1, phi(0) - line(0)) == (-2, 1)
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(WIDTH, 3.55), layout="constrained", sharey=True, width_ratios=(1.12, 1))
+    x = np.linspace(-0.45, 2.1, 200)
+    ax.plot(x, phi(x), color=bfs.PURPLE, lw=2.2)
+    ax.plot([-0.2, 2.1], [line(-0.2), line(2.1)], color=bfs.AMBER, lw=1.4, ls=(0, (4, 3)))
+    ax.plot([0, 2], [1, 1], color=bfs.MUTED, lw=1, ls=(0, (2, 2)))
+    for z in (0, 1, 2):
+        ax.plot([z, z], [-1.95, min(1, line(z))], color=bfs.SPINE, lw=0.9, ls=(0, (3, 3)), zorder=0)
+    arrow(ax, (2, 1), (2, 3), bfs.AMBER, 2.6)
+    arrow(ax, (2, 3), (2, 4), bfs.TEAL, 2.6)
+    arrow(ax, (-0.05, 1), (-0.05, -1), bfs.AMBER, 2.6)                 # side by side, because they overlap
+    arrow(ax, (0.05, -1), (0.05, 0), bfs.TEAL, 2.6)
+    ax.plot(1, 1, "o", color=bfs.TEXT, ms=6.5, zorder=7)
+    ax.plot([0, 2], [0, 4], "o", mfc="white", mec=bfs.TEXT, mew=1.6, ms=6.5, zorder=7, ls="none")
+    for px, py, label, color, ha in ((2.12, 2, "$+2$", bfs.AMBER, "left"), (2.12, 3.5, "$+1$", bfs.TEAL, "left"),
+                                     (-0.17, 0.35, "$-2$", bfs.AMBER, "right"), (0.2, -1.06, "$+1$", bfs.TEAL, "left")):
+        ax.text(px, py, label, color=color, ha=ha, va="center", fontsize=13.5)
+    ax.text(1.42, 2.55, r"$\varphi=x^2$", color=bfs.PURPLE, ha="right", va="center", fontsize=13.5)
+    ax.text(1.36, 1.36, "tangent", color=bfs.AMBER, ha="left", va="center", fontsize=11.5)
+    bare(ax)
+    ax.margins(0)
+    ax.set(xlim=(-0.62, 2.55), ylim=(-1.95, 4.35))
+    ax.set_xticks([0, 1, 2], ["$0$\nleft kick", "$x_k=1$\nstart", "$2$\nright kick"])
+    ax.tick_params(axis="x", length=0)
+    ax.set_title("(a) Two possible kicks", loc="left")
+
+    # The same four arrows, sorted by order and drawn from a common zero.
+    for left, size, signs, color, name, term, total in (
+            (0, first, (1, -1), bfs.AMBER, "first order", r"$\varphi'\,\Delta x$", "$2-2=0$"),
+            (2.1, second, (1, 1), bfs.TEAL, "second order", r"$\frac{1}{2}\varphi''\,\Delta x^2$", "$1+1=2$")):
+        mid = left + 0.5
+        bx.plot([left - 0.3, left + 1.3], [1, 1], color=bfs.MUTED, lw=1, ls=(0, (2, 2)))
+        for px, sign, kick in zip((left + 0.1, left + 0.9), signs, ("right", "left")):
+            arrow(bx, (px, 1), (px, 1 + sign * size), color, 2.6)
+            bx.text(px, 1 - 0.13 * sign, kick, ha="center", va="top" if sign > 0 else "bottom", fontsize=11, color=bfs.MUTED)
+        bx.text(mid, 4.12, name, ha="center", va="center", fontsize=12.5, color=color)
+        bx.text(mid, 3.52, term, ha="center", va="center", fontsize=13.5, color=color)
+        bx.text(mid, -1.62, total, ha="center", va="center", fontsize=13.5, color=color)
+    bare(bx)
+    bx.spines[:].set_visible(False)
+    bx.set_xlim(-0.45, 3.55)
+    bx.set_xticks([0.5, 2.6], ["cancel", "add up"])
+    bx.tick_params(axis="x", length=0)
+    for label, color in zip(bx.get_xticklabels(), (bfs.AMBER, bfs.TEAL)):
+        label.set_color(color)
+    bx.set_title("(b) Add them, order by order", loc="left")
+    save(fig, "ito_step")
+
+
+def midpoint():
+    """The average of the two kicks is the midpoint of the line joining their end points."""
+    phi = lambda z: z**2
+    line = lambda z: 1 + 2 * (z - 1)
+    x = np.linspace(-0.45, 2.1, 200)
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.45), layout="constrained", sharey=True)
+    for ax, ends, color, title in ((axes[0], line, bfs.AMBER, "(a) First order only"), (axes[1], phi, bfs.TEAL, "(b) With second order")):
+        left, right = ends(0), ends(2)
+        middle = (left + right) / 2
+        for z in (0, 1, 2):
+            ax.plot([z, z], [-1.95, ends(z) if z != 1 else 1], color=bfs.SPINE, lw=0.9, ls=(0, (3, 3)), zorder=0)
+        ax.plot(x, phi(x), color=bfs.PURPLE, lw=2.2, alpha=0.3 if ends is line else 1)
+        if ends is phi:
+            ax.plot([0, 2], [line(0), line(2)], color=bfs.AMBER, lw=1.4, ls=(0, (4, 3)))
+            for z in (0, 1, 2):
+                arrow(ax, (z, line(z)), (z, line(z) + 1), bfs.TEAL, 2.6)
+            ax.plot(1, 1, "o", color=bfs.TEXT, ms=6.5, zorder=7)
+            for px, py, label, ha in ((-0.13, -0.68, "$+1$", "right"), (2.13, 3.45, "$+1$", "left"),
+                                      (1.13, 0.52, r"$\frac{1}{2}\varphi''\,\Delta x^2=+1$", "left")):
+                ax.text(px, py, label, color=bfs.TEAL, ha=ha, va="center", fontsize=13,
+                        bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none"), zorder=3)
+        ax.plot([0, 2], [left, right], color=color, lw=2.0, zorder=4)
+        ax.plot([0, 2], [left, right], "o", mfc="white", mec=color, mew=1.7, ms=6.5, zorder=8, ls="none")
+        ax.plot(1, middle, "D", mfc=color, mec="white", mew=1.0, ms=8.5, zorder=9)
+        for px, py, value, ha in ((-0.13, left + (0.36 if ends is phi else 0), left, "right"),
+                                  (2.13 if ends is line else 1.87, right + (0.22 if ends is phi else 0), right, "left" if ends is line else "right")):
+            ax.text(px, py, f"${value:g}$", color=color, ha=ha, va="center", fontsize=13.5)
+        ax.text(0.86, middle + 0.12, rf"average $\frac{{{left:g}+{right:g}}}{{2}}={middle:g}$", color=color, ha="right", va="bottom", fontsize=13)
         bare(ax)
         ax.margins(0)
-        ax.set(xlim=(-2.05, 2.05), ylim=(0, 2.68))
-        ax.set_xticks([0, z], [r"$x_k$", r"$x_{k+1}$"])
+        ax.set(xlim=(-0.75, 2.6), ylim=(-1.95, 4.45))
+        ax.set_xticks([0, 1, 2], ["$0$\nleft kick", "$x_k=1$\nstart", "$2$\nright kick"])
         ax.tick_params(axis="x", length=0)
-        ax.set_title(title, loc="center")
-    axes[0].text(-1.25, phi(-1.2), r"$\varphi$", color=bfs.PURPLE, ha="right", va="center", fontsize=14)
-    axes[1].text(1.25, phi(1.2), r"$\varphi$", color=bfs.PURPLE, ha="left", va="center", fontsize=14)
-    axes[0].text(-1.25, line(-1.2), "tangent", color=bfs.AMBER, ha="right", va="center", fontsize=11.5)
-    save(fig, "ito_step")
+        ax.set_title(title, loc="left")
+    axes[0].text(1.66, 3.55, r"$\varphi=x^2$", color=bfs.PURPLE, ha="right", va="center", fontsize=13)
+    save(fig, "ito_midpoint")
 
 
 def gap():
@@ -285,8 +343,8 @@ def gap():
     ax.plot(t[k], (slope + curve)[k], "o", ms=4.6, mfc="white", mec=bfs.TEAL, mew=1.5, zorder=6, clip_on=False)
     label = dict(textcoords="offset points", va="center", annotation_clip=False)
     ax.annotate(r"$e^{w(t)}$", xy=(T, exact[-1]), xytext=(9, 0), color=bfs.PURPLE_STRONG, **label)
-    ax.annotate("tangent parts only", xy=(T, slope[-1]), xytext=(9, 0), color=bfs.AMBER, **label)
-    ax.annotate("bending parts", xy=(T, 0.5 * (slope + exact)[-1]), xytext=(9, 0), color=bfs.TEAL, **label)
+    ax.annotate("first order only", xy=(T, slope[-1]), xytext=(9, 0), color=bfs.AMBER, **label)
+    ax.annotate("second order", xy=(T, 0.5 * (slope + exact)[-1]), xytext=(9, 0), color=bfs.TEAL, **label)
     bfs.style_axis(ax, r"time $t$")
     ax.margins(0)
     ax.set(xlim=(0, T), xticks=[0, 0.5, 1])
@@ -453,7 +511,7 @@ def detail():
     save(fig, "ito_detail")
 
 
-FIGURES = {f.__name__: f for f in (sde, riemann, flips, survive, two_sums, squares, tiling, split, step, gap, detail)}
+FIGURES = {f.__name__: f for f in (sde, riemann, flips, survive, two_sums, squares, tiling, split, step, midpoint, gap, detail)}
 
 if __name__ == "__main__":
     if "--renders" in sys.argv:
