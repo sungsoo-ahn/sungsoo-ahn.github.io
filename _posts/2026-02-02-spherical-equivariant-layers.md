@@ -2,7 +2,7 @@
 layout: post
 title: "Spherical Equivariant Layers for 3D Atomic Systems"
 date: 2026-02-02
-last_updated: 2026-09-06
+last_updated: 2026-12-30
 description: "Understanding the spherical equivariant layers that power modern molecular neural networks, from group theory foundations to Clebsch-Gordan tensor products."
 post_type: tutorial
 selected: true
@@ -20,338 +20,286 @@ related_posts: false
 ---
 
 <p style="color: #666; font-size: 0.9em; margin-bottom: 1.5em;">
-<em>Note: This post is based on material I previously studied with <a href="https://seongsukim-ml.github.io/">Seongsu Kim</a>. For readers who want to go deeper, I highly recommend <a href="https://arxiv.org/abs/2512.13927">Sophia Tang's tutorial</a>, <a href="https://uvagedl.github.io/">Erik Bekkers' lecture series</a>, and <a href="https://arxiv.org/abs/2312.07511">Duval et al.'s Hitchhiker's Guide</a>—all three provide comprehensive treatments with beautiful figures.</em>
+<em>Note: This post is based on material I previously studied with <a href="https://seongsukim-ml.github.io/">Seongsu Kim</a>. For readers who want to go deeper, I highly recommend <a href="https://arxiv.org/abs/2512.13927">Sophia Tang's tutorial</a>, <a href="https://uvagedl.github.io/">Erik Bekkers' lecture series</a>, and <a href="https://arxiv.org/abs/2312.07511">Duval et al.'s Hitchhiker's Guide</a>. All three give comprehensive treatments with beautiful figures.</em>
 </p>
 
 ## Introduction
 
-Neural networks for 3D atomic systems, from Tensor Field Networks to modern architectures such as MACE and eSCN, build rotational equivariance into the model so that learned interactions generalize across orientations. When a molecule rotates in space, their internal representations rotate with it, so vector predictions such as forces transform correctly. Equivariance does not make the model accurate by itself; it removes a symmetry the model would otherwise have to relearn from data.
+Turn a molecule in your hand and nothing about its physics changes. Its energy stays the same, and the forces on its atoms turn along with it. A neural network does not know this. To a plain network, a turned molecule is just a new list of coordinates.
 
-### High-Level Architecture
+The animation below shows what that costs. Two small models learn the forces in a toy molecule held together by springs, and both see the molecule only in its upright position. Then we turn it.
 
-Each atom $$i$$ is associated with a position $$\mathbf{r}_i$$ and a node feature $$\mathbf{h}_i$$. Its neighboring atoms are denoted by $$\mathcal{N}(i)$$, and the edge from atom $$j$$ to atom $$i$$ is described by the relative displacement
+{% include animation.liquid path="assets/img/blog/eq_forces.webp" still="assets/img/blog/eq_forces-still.webp" alt="A three-atom molecule turning in two panels, with force arrows on its atoms. On the left the teal arrows turn with the molecule. On the right the red arrows grow and point in wrong directions. A plot below shows a force error near zero for the left model and up to about 360 percent for the right one." caption="Two models trained on the same upright molecule. Left: one equivariant layer of the kind built in this post. Its arrows turn with the molecule. Right: a plain network with two hidden layers. Gray arrows are the true forces. Both models fit the upright molecule to within a few percent, but the plain network reads a turned molecule as a badly distorted one. After a large turn, it pulls the atoms back toward where they used to be." %}
 
-$$\mathbf{r}_{ij} = \mathbf{r}_j - \mathbf{r}_i.$$
+The model on the left never saw a turned molecule either. It gets the answer right because its layer cannot do anything else: whatever weights we train, turning the input turns the output. This property is called equivariance.
 
-A standard GNN layer consists of two steps: first computing messages on edges, and then aggregating these messages at each node:
-
-$$
-\begin{aligned}
-\mathbf{m}_{ij} &= \phi(\mathbf{h}_i, \mathbf{h}_j, \mathbf{r}_{ij}), \\
-\mathbf{m}_i &= \sum_{j \in \mathcal{N}(i)} \mathbf{m}_{ij}, \\
-\mathbf{h}'_i &= \psi(\mathbf{h}_i, \mathbf{m}_i).
-\end{aligned}
-$$
-
-Here, $$\mathbf{m}_{ij}$$ is the message sent from atom $$j$$ to atom $$i$$, $$\mathbf{m}_i$$ is the aggregated message at atom $$i$$, and $$\phi$$ and $$\psi$$ are learned functions. The summation over $$j$$ is the graph aggregation step. It is permutation-invariant with respect to the ordering of neighbors, but it does not by itself guarantee rotational equivariance.
-
-Spherical equivariant networks preserve this message-passing structure, but modify the edge function. Instead of using an unconstrained function $$\phi$$, they replace it with an equivariant function $$\phi_{\mathrm{eq}}$$. This function is designed so that, when the molecule is rotated, its input features and output messages transform consistently under the same rotation. The node update $$\psi$$ and output readout must obey compatible transformation rules as well; an equivariant edge function alone does not make the whole network equivariant. In practical spherical equivariant networks, $$\phi_{\mathrm{eq}}$$ is constructed using spherical harmonics, radial functions, Clebsch-Gordan tensor products, and equivariant nonlinearities.
-
-{% include figure.liquid loading="eager" path="assets/img/blog/architecture_overview.svg" alt="Equivariant graph network from atomic positions through message passing to scalar, vector, or tensor outputs." class="img-fluid rounded z-depth-1" zoomable=true caption="High-level architecture of spherical equivariant networks. Message passing performs graph aggregation over neighbors, while spherical equivariant operations update edge or node features using CG tensor products and nonlinearities. These two components are interleaved for \(T\) layers." %}
-
-The central question is how to make $$\phi_{\mathrm{eq}}$$ expressive while preserving the required rotation law. A standard MLP cannot be applied directly to geometric features. For example, if a feature represents a direction, such as a 3D vector, a generic MLP can destroy its geometric meaning: after the MLP is applied, the resulting feature may no longer rotate consistently with the molecule. Equivariant models therefore need operations whose algebra preserves the transformation rules of geometric features.
-
-> **Equivariance.** A function $\phi$ is equivariant with respect to a symmetry, such as rotation, if transforming the input and then applying $\phi$ gives the same result as applying $\phi$ first and then transforming the output. For example, if we rotate a molecule and then predict forces, we should obtain the same result as predicting forces first and then rotating them:
+> **Equivariance.** A function $$\phi$$ is equivariant under rotation if rotating the input and then applying $$\phi$$ gives the same result as applying $$\phi$$ and then rotating the output:
 >
 > $$\phi(\text{rotate}(\mathbf{x})) = \text{rotate}(\phi(\mathbf{x})) \quad \text{for every rotation}$$
 >
-> Groups and representations make this statement precise.
+> If the output is a single number such as an energy, rotating it does nothing, and we call $$\phi$$ invariant.
 {: .block-definition }
 
-## Mathematical Foundations
+Equivariance does not make a model accurate by itself. It removes a symmetry that the model would otherwise have to learn from data. This post builds the layer behind Tensor Field Networks, NequIP, MACE, and eSCN from the ground up, and asks one question along the way: which operations can a layer use without breaking the rule above?
 
-### Groups and Symmetries
+### The layer we are building
 
-For 3D atomic systems, the key symmetry is rotation: rotating a molecule shouldn't change its predicted energy, and predicted forces should rotate along with the molecule. A precise account needs the full collection of 3D rotations and their composition rules.
+Each atom $$i$$ has a position $$\mathbf{r}_i$$ and a feature $$\mathbf{h}_i$$. Its neighbors are $$\mathcal{N}(i)$$, and the edge to a neighbor $$j$$ is the displacement $$\mathbf{r}_{ij} = \mathbf{r}_j - \mathbf{r}_i$$. A graph neural network computes a message on each edge, sums the messages at each atom, and updates the feature:
 
-A group is the natural mathematical structure for a set of transformations. For 3D rotations, any two rotations compose to another rotation, every rotation has an inverse, and one rotation does nothing. Together with associativity of composition, closure, inverses, and an identity element give the group axioms. The special orthogonal group $SO(3)$ is the group of all 3D rotations, represented concretely as $3 \times 3$ orthogonal matrices with determinant $+1$. This is the primary symmetry group for equivariant neural networks on 3D atomic systems. Reflections and translations can also be included, but they are outside the scope of this post.
+$$
+\mathbf{m}_{ij} = \phi(\mathbf{h}_j, \mathbf{r}_{ij}), \qquad
+\mathbf{m}_i = \sum_{j \in \mathcal{N}(i)} \mathbf{m}_{ij}, \qquad
+\mathbf{h}'_i = \psi(\mathbf{h}_i, \mathbf{m}_i)
+$$
 
-A group action describes how a group transforms the elements of some space $X$. For each group element $g \in G$ and each point $x \in X$, the action produces a transformed point $g \cdot x \in X$.
+The sum already respects rotation, since rotating every message rotates their sum. The work is in $$\phi$$ and $$\psi$$. If either one is an ordinary MLP acting on the components of a direction, the output no longer rotates with the molecule.
 
-The action must satisfy two properties: the identity element does nothing ($e \cdot x = x$), and composing group elements before acting is the same as acting sequentially ($(g_1 \cdot g_2) \cdot x = g_1 \cdot (g_2 \cdot x)$). For example, $SO(3)$ acts on 3D space by rotating vectors: $R \cdot \mathbf{v} = R\mathbf{v}$. Representations, defined next, are group actions whose transformations are linear maps on a vector space.
+{% include figure.liquid loading="eager" path="assets/img/blog/eq_layer.svg" alt="Diagram of one layer. The neighbor feature, the direction encoded by spherical harmonics, and a function of the distance enter a product that forms the message. Messages are summed over neighbors and passed to an update with a linear map and a gate." class="img-fluid rounded" zoomable=true caption="One spherical equivariant layer. The neighbor's feature \(\mathbf{h}_j\) meets the geometry of the edge in a product \(\otimes_{\mathrm{cg}}\). The direction of the edge enters through spherical harmonics \(Y^{(\ell_f)}\), and its length through a learned function \(W\). The messages are summed and used to update atom \(i\). The rest of the post explains each box." %}
 
-### Group Representations
+## How Features Rotate
 
-Once the symmetry is fixed, the next question is how different features transform under it. A scalar such as energy does not change when the molecule rotates. A vector such as force rotates with the molecule. Higher-order quantities such as quadrupole moments transform in more complex ways. *Group representations* formalize these transformation laws, letting us categorize features by their response to rotation.
+### Rotations and representations
 
-> **Group representation.** A representation of a group $G$ assigns to each group element $g$ a matrix $D(g)$ acting on a vector space $V$, such that the matrices respect the group structure: $D(g_1 \cdot g_2) = D(g_1) D(g_2)$.
+The set of all rotations in 3D is called $$SO(3)$$. We can write each one as a $$3 \times 3$$ orthogonal matrix $$R$$ with determinant $$+1$$. Two rotations in a row make another rotation, every rotation can be undone, and one of them does nothing. A set of transformations with these properties is a group.[^group] Reflections and translations can be added, but we leave them aside here.[^translation]
+
+A rotation acts on different quantities in different ways. An energy does not change. A force $$\mathbf{v}$$ becomes $$R\mathbf{v}$$. We will soon meet features with five or seven components, and we need to know what a rotation does to those as well. The answer is always a matrix that depends on the rotation:
+
+> **Representation.** A representation of a group assigns to each element $$g$$ an invertible matrix $$D(g)$$ such that
 >
-> The vector space $V$ is called the carrier space.[^carrier] A representation has two components:
-> - The carrier space $V$: the vector space whose elements get transformed
-> - The representation matrices $D(g)$: the linear transformations that act on $V$
+> $$D(g_1 g_2) = D(g_1)\,D(g_2)$$
+>
+> The vector space on which the matrices act is called the carrier space.[^carrier]
 {: .block-definition }
 
-For example, consider 3D vectors like position or velocity. The carrier space is $\mathbb{R}^3$, and for each rotation $R \in SO(3)$, the representation matrix is the $3 \times 3$ rotation matrix itself. When we rotate a vector $\mathbf{v}$, we compute $R\mathbf{v}$—the rotation matrix acts on elements of the carrier space.
+The condition says that rotating twice is the same as rotating once by the combined rotation. Energies use the trivial representation $$D(R) = 1$$, and forces use $$D(R) = R$$. A feature in an equivariant network is a list of numbers together with the representation that tells us how it rotates.
 
-For feature vectors to transform predictably, each feature type needs an associated representation. The simplest is the trivial representation, where every group element maps to the identity matrix; the carrier space is $\mathbb{R}^1$ (scalars), and rotations leave scalars unchanged. The standard representation of $SO(3)$ uses the $3 \times 3$ rotation matrices on the carrier space $\mathbb{R}^3$, describing how ordinary 3D vectors transform.
+### A warm-up on the circle
 
-These are only two examples from an infinite family. Irreducible representations formalize when a representation cannot be decomposed into simpler pieces.
+What other representations are there? The circle, where a rotation is a single angle $$\alpha$$, already shows the pattern. Take the wave $$\cos(m\phi)$$ and turn it by $$\alpha$$. The turned wave at $$\phi$$ has the value that the original had at $$\phi - \alpha$$:
 
-> **Irreducible representation.** A representation $D$ is reducible if there exists a change-of-basis matrix $P$ such that:
+$$\cos\bigl(m(\phi - \alpha)\bigr) = \cos(m\alpha)\,\cos(m\phi) + \sin(m\alpha)\,\sin(m\phi)$$
+
+The result is a mix of $$\cos(m\phi)$$ and $$\sin(m\phi)$$ with the same $$m$$. No other frequency appears. If we describe a pattern $$a\cos(m\phi) + b\sin(m\phi)$$ by its two coefficients, then turning the pattern multiplies them by a matrix:
+
+$$\begin{bmatrix} a \\ b \end{bmatrix} \mapsto \begin{bmatrix} \cos m\alpha & -\sin m\alpha \\ \sin m\alpha & \cos m\alpha \end{bmatrix} \begin{bmatrix} a \\ b \end{bmatrix}$$
+
+From here on, colors in the figures have one meaning: purple is positive, amber is negative, and a stronger color is a larger value.
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_circle.webp" still="assets/img/blog/eq_circle-still.webp" alt="Four columns for m from zero to three. The top row shows a disc and patterns with two, four, and six lobes, all turning at the same rate. The bottom row shows arrows that stay still, turn at the same speed, turn twice as fast, and turn three times as fast." caption="Turning a pattern on the circle. Top: the wave \(\cos(m\phi)\) drawn as a radius, purple where positive and amber where negative. All four turn at the same speed, as the dark tick shows. Bottom: the coefficients \((a, b)\) of each pattern as an arrow. The arrow for \(m\) turns \(m\) times as fast, and the constant pattern \(m = 0\) has a single coefficient that never changes." %}
+
+Each $$m$$ gives its own representation: one number that stays fixed for $$m = 0$$, and a pair that turns $$m$$ times as fast for $$m \geq 1$$. Any reasonable function on the circle is a sum of these waves. This is its Fourier series. The coefficients of the whole function therefore split into small groups that rotate separately.
+
+### The building blocks
+
+This splitting is what we want to keep track of. A representation is **irreducible** if no nonzero proper subspace of its carrier space is mapped to itself by every rotation. For rotations, any finite-dimensional continuous representation that is not irreducible can be split: there is a change of basis $$P$$, the same for all rotations, with
+
+$$P\,D(R)\,P^{-1} = \begin{bmatrix} D_1(R) & 0 \\ 0 & D_2(R) \end{bmatrix} \quad \text{for all } R$$
+
+and we can keep splitting the blocks until each one is irreducible. The new matrix is a direct sum, written $$D_1 \oplus D_2$$: each block acts on its own components and ignores the others. The irreducible representations, or irreps for short, are the building blocks of every feature that rotates.
+
+For 3D rotations, there is one irrep for each degree $$\ell = 0, 1, 2, \ldots$$, and it has dimension $$2\ell + 1$$. Its matrix is the **Wigner-D matrix** $$D^{(\ell)}(R)$$, of size $$(2\ell+1) \times (2\ell+1)$$. We number its rows and columns by the order $$m = -\ell, \ldots, \ell$$. The first two are familiar: $$D^{(0)}(R) = 1$$ describes scalars, and $$D^{(1)}(R)$$ is the rotation matrix $$R$$ itself, up to the ordering of the coordinates. From $$\ell = 2$$ on, we need a new picture.
+
+## Spherical Harmonics
+
+### Waves on the sphere
+
+On the circle, the building blocks appeared as waves. The same works on the sphere, and the waves there are called spherical harmonics. The real spherical harmonic $$Y_\ell^m$$ takes a direction $$\hat{\mathbf{r}}$$, a unit vector, and returns a number.[^realsh] There are $$2\ell + 1$$ of them for each degree $$\ell$$, and together they form an orthonormal basis for the square-integrable functions on the sphere.
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_harmonics.webp" still="assets/img/blog/eq_harmonics-still.webp" alt="A pyramid of sixteen three-dimensional shapes with purple and amber lobes, slowly turning. One sphere for degree zero, three two-lobed shapes for degree one, five shapes for degree two, and seven for degree three." caption="Every real spherical harmonic up to degree three, turning about the vertical axis. The distance from the center is \(\lvert Y_\ell^m(\hat{\mathbf{r}}) \rvert\), purple where the function is positive and amber where it is negative. A higher degree has more lobes, so it resolves finer differences in direction." %}
+
+The first two rows are again familiar. $$Y_0^0$$ is a constant. The three functions of degree one are the coordinates of the direction, up to a common factor: $$Y_1^{-1} \propto y$$, $$Y_1^0 \propto z$$, and $$Y_1^1 \propto x$$. The usual ordering by $$m$$ thus lists a vector as $$(y, z, x)$$, which is worth remembering when reading library code.
+
+Degree two describes a stretch. To see it, start from a sphere and let its radius vary with direction:
+
+$$\rho(\hat{\mathbf{r}}) = 1 + \sum_{m=-2}^{2} f_m^{(2)}\, Y_2^m(\hat{\mathbf{r}})$$
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_stretch.webp" still="assets/img/blog/eq_stretch-still.webp" alt="Five spheres in a row, each stretching and flattening along a different axis as a coefficient swings between positive and negative." caption="The five ways to stretch a sphere. In each panel one coefficient \(f_m^{(2)}\) swings between positive and negative, and the label names the direction that is stretched when it is positive. Purple marks the parts pushed outward and amber the parts pulled inward. With small coefficients the shapes are close to ellipsoids, but not exactly ellipsoids." %}
+
+A positive $$f_0^{(2)}$$ gives an elongated shape along $$z$$, and a negative one gives a flattened shape. The coefficient $$f_2^{(2)}$$ stretches along $$x$$ and squeezes along $$y$$. Any stretch in any tilted direction is a mix of these five. This is why physical quantities such as stress and polarizability involve degree two. Each is a symmetric $$3 \times 3$$ matrix with six independent numbers: one overall size of degree zero, and five numbers of degree two that describe the stretch.
+
+### How they rotate
+
+On the circle, turning a wave mixed it only with waves of the same frequency. On the sphere, turning a spherical harmonic mixes it only with those of the same degree:
+
+> **Rotation rule.** Write $$Y^{(\ell)}(\hat{\mathbf{r}}) = \bigl(Y_\ell^{-\ell}(\hat{\mathbf{r}}), \ldots, Y_\ell^{\ell}(\hat{\mathbf{r}})\bigr)^\top$$ for the vector of all spherical harmonics of degree $$\ell$$. For every rotation $$R$$,
 >
-> $$P\,D(g)\,P^{-1} = \begin{bmatrix} D_1(g) & 0 \\ 0 & D_2(g) \end{bmatrix} \quad \text{for all } g \in G$$
->
-> In the new basis, the representation is a direct sum $$D_1 \oplus D_2$$, meaning the carrier space splits into independent subspaces that don't mix under the group action. A representation that *cannot* be decomposed this way is called irreducible.[^irreps]
-{: .block-definition }
-
-Irreducible representations (irreps) are the basic building blocks: every finite-dimensional continuous representation of SO(3) can be decomposed into a direct sum of irreps by an appropriate change of basis.
-
-For $SO(3)$, the irreps are labeled by non-negative integers $\ell = 0, 1, 2, \ldots$. The $\ell$-th irrep has a carrier space of dimension $2\ell + 1$: the $\ell = 0$ irrep is the trivial representation (1D, scalars), the $\ell = 1$ irrep is the standard representation (3D, vectors), and higher $\ell$ correspond to increasingly complex transformation properties.
-
-### Wigner-D Matrices
-
-What are the concrete representation matrices for these irreps? For each degree $\ell$, the Wigner-D matrix $$D^{(\ell)}: SO(3) \to \mathbb{R}^{(2\ell+1) \times (2\ell+1)}$$ provides the representation matrix that acts on the $(2\ell+1)$-dimensional carrier space. We write $$D^{(\ell)}_{mm'}(R)$$ for the $(m, m')$-th entry, where both indices range from $-\ell$ to $\ell$.[^indexing]
-
-The Wigner-D matrices satisfy the representation property: composing two rotations and then computing the representation matrix gives the same result as multiplying the individual representation matrices:
-
-$$D^{(\ell)}(R_1 R_2) = D^{(\ell)}(R_1) D^{(\ell)}(R_2)$$
-
-At each degree the Wigner-D matrix takes a specific form:
-- $D^{(0)}(R) = 1$ for all rotations (scalars are invariant)
-- $D^{(1)}(R)$ is equivalent to the ordinary $3 \times 3$ rotation matrix
-- $D^{(2)}(R)$ is a $5 \times 5$ matrix that transforms the independent components of a traceless symmetric tensor
-
-But what do these carrier spaces look like concretely? Spherical harmonics provide natural basis functions that span them.
-
----
-
-## Spherical Harmonics and Spherical Tensors
-
-### Spherical Harmonics
-
-Representations tell us how features should transform; spherical harmonics tell us how to construct such features from geometry. Given two neighboring atoms, the network needs to encode the *direction* from one atom to the other. Spherical harmonics are functions on the unit sphere that do exactly this: they take a direction and return numbers with predictable rotation behavior. Evaluating them at the direction $$\hat{\mathbf{r}}_{ij}$$ between atoms $$i$$ and $$j$$ gives the network its first geometric features, and later layers build on them.
-
-To build intuition, consider the simpler case of the circle first. The circular harmonics $e^{im\phi} = \cos(m\phi) + i\sin(m\phi)$ form a basis for functions on the circle $S^1$. Any function on the circle can be written as a sum of these basis functions (this is the Fourier series). Crucially, each circular harmonic has a simple transformation property under 2D rotations: rotating by angle $\alpha$ multiplies $e^{im\phi}$ by $e^{im\alpha}$. Different values of $m$ transform independently. We write $Y_m(\phi)$ for the real part $\cos(m\phi)$ of each circular harmonic.
-
-{% include figure.liquid loading="eager" path="assets/img/blog/circular_harmonics.svg" alt="Real circular harmonics of orders zero through three, with positive and negative lobes in contrasting colors." class="img-fluid rounded z-depth-1" zoomable=true caption="Circular harmonics \(Y_m\) for \(m = 0, 1, 2, 3\). Red indicates positive values, blue indicates negative values. The number of lobes increases with \(m\). These plots show real cosine modes. Rotation mixes a cosine mode with its sine partner; in the complex basis, the corresponding exponential mode instead acquires a phase." %}
-
-**Spherical harmonics** extend this idea from the circle to the sphere. Circular harmonics form a basis for functions on $S^1$; spherical harmonics form a basis for functions on the unit sphere $S^2$. The analogy also preserves the key symmetry property: circular harmonics transform simply under 2D rotations, and spherical harmonics transform simply under 3D rotations.
-
-The spherical harmonics $Y_\ell^m$ are special functions on the unit sphere $S^2$ that form a complete orthonormal basis.[^realsh] Each $Y_\ell^m: S^2 \to \mathbb{R}$ takes a direction and returns a real number. They are indexed by degree $\ell \geq 0$ and order $-\ell \leq m \leq \ell$, so for each degree $\ell$ there are $2\ell + 1$ spherical harmonics.
-
-{% include figure.liquid loading="eager" path="assets/img/blog/spherical_harmonics.svg" alt="Real spherical harmonics of degrees zero through three, shown as signed lobes around the origin." class="img-fluid rounded z-depth-1" zoomable=true caption="Representative spherical harmonics for degrees \(\ell = 0, 1, 2, 3\). Red indicates positive regions and blue indicates negative regions; higher degrees create more angular lobes, so they can encode finer directional structure." %}
-
-Each degree captures a different level of angular complexity:
-
-| $\ell$ | Dim | Intuition |
-|-------|-----|-----------|
-| 0 | 1 | A single number that doesn't change under rotation (e.g., temperature, charge) |
-| 1 | 3 | A direction in 3D space—rotates like an arrow (e.g., velocity, electric field) |
-| 2 | 5 | An orientation or anisotropy—describes how something stretches along different axes (e.g., polarizability, stress) |
-| 3 | 7 | A more complex angular pattern with finer directional structure |
-
-The $$\ell = 1$$ row has a concrete interpretation: the three degree-1 spherical harmonics are proportional to the Cartesian coordinates $$x$$, $$y$$, $$z$$ evaluated on the unit sphere. Specifically, $$Y_1^{-1} \propto y$$, $$Y_1^0 \propto z$$, and $$Y_1^1 \propto x$$. A type-1 feature vector $$(f_{-1}^{(1)}, f_0^{(1)}, f_1^{(1)})$$ is literally a 3D direction — it rotates like an arrow.
-
-To build intuition for the $$\ell = 2$$ row, consider drawing a surface whose radius at each direction $$\hat{\mathbf{r}}$$ is determined by a combination of type-0 and type-2 spherical harmonics:
-
-$$r(\hat{\mathbf{r}}) = f^{(0)} Y_0^0(\hat{\mathbf{r}}) + \sum_{m=-2}^{2} f_m^{(2)} Y_2^m(\hat{\mathbf{r}})$$
-
-When only the type-0 coefficient is nonzero, $$r$$ is constant in every direction: a perfect sphere. Adding type-2 coefficients produces a quadrupolar, ellipsoid-like deformation, capturing directional stretching or compression. This radial expansion is not, in general, the exact equation of an ellipsoid. The sign and component choice determine whether the shape stretches along the z-axis (prolate), squashes along it (oblate), or tilts the stretch into the xy-plane.
-
-{% include figure.liquid loading="eager" path="assets/img/blog/ellipsoid_anisotropy.svg" alt="An isotropic sphere and quadrupolar surfaces elongated, flattened, or tilted along different axes." class="img-fluid rounded z-depth-1" zoomable=true caption="Surfaces whose radius is set by \(r(\hat{\mathbf{r}}) = f^{(0)} Y_0^0 + \sum_m f_m^{(2)} Y_2^m\). With only \(f^{(0)}\) (left), the radius is constant — a sphere. Turning on different type-2 coefficients produces ellipsoid-like quadrupolar deformations. Red = stretched outward, blue = compressed inward relative to the base sphere." %}
-
-The defining property of spherical harmonics is how they transform under rotations. When we rotate the coordinate system by $R \in SO(3)$, the spherical harmonics of degree $\ell$ mix among themselves according to the Wigner-D matrix $D^{(\ell)}(R)$.
-
-> **Spherical harmonic transformation.** If $\hat{\mathbf{r}}$ is a unit direction vector, evaluating a degree-$\ell$ spherical harmonic at the rotated direction $R^{-1}\hat{\mathbf{r}}$ is equivalent to mixing the spherical harmonics at the original direction:
->
-> $$Y_\ell^m(R^{-1}\hat{\mathbf{r}}) = \sum_{m'=-\ell}^{\ell} D^{(\ell)}_{mm'}(R) \, Y_\ell^{m'}(\hat{\mathbf{r}})$$
->
-> Rotating a spherical harmonic of degree $\ell$ produces a linear combination of *same-degree* harmonics. Spherical harmonics of different degrees never mix — they transform independently.[^physicsh]
+> $$Y^{(\ell)}(R\,\hat{\mathbf{r}}) = D^{(\ell)}(R)\; Y^{(\ell)}(\hat{\mathbf{r}})$$
 {: .block-lemma }
 
-For each degree $\ell$, the $2\ell + 1$ spherical harmonics $\{Y_\ell^{-\ell}, Y_\ell^{-\ell+1}, \ldots, Y_\ell^{\ell}\}$ span the $(2\ell+1)$-dimensional carrier space of the $\ell$-th irrep. Any linear combination of degree-$\ell$ spherical harmonics can be written as a vector of $2\ell+1$ coefficients, and when we rotate the coordinate system, these coefficients transform by multiplication with the Wigner-D matrix.
+The reason is short. The functions of degree $$\ell$$ are the homogeneous polynomials of degree $$\ell$$ in $$x, y, z$$ whose Laplacian is zero, restricted to the sphere.[^physicsh] Rotating the coordinates changes neither the degree of a polynomial nor its Laplacian. So each component of $$Y^{(\ell)}(R\hat{\mathbf{r}})$$ is again a combination of the $$2\ell + 1$$ functions of degree $$\ell$$, which means that there is some matrix $$M(R)$$ with $$Y^{(\ell)}(R\hat{\mathbf{r}}) = M(R)\,Y^{(\ell)}(\hat{\mathbf{r}})$$. Applying this twice gives
 
-In equivariant neural networks, spherical harmonics encode directional information between atoms: evaluating them at the direction from atom $i$ to atom $j$ gives an equivariant geometric feature that the network can process.
+$$M(R_1 R_2)\,Y^{(\ell)}(\hat{\mathbf{r}}) = Y^{(\ell)}(R_1 R_2\,\hat{\mathbf{r}}) = M(R_1)\,Y^{(\ell)}(R_2\,\hat{\mathbf{r}}) = M(R_1)M(R_2)\,Y^{(\ell)}(\hat{\mathbf{r}})$$
 
-### Spherical Tensors
+The $$2\ell+1$$ functions are linearly independent, so $$M(R_1R_2) = M(R_1)M(R_2)$$ and $$M$$ is a representation. It is the irrep of degree $$\ell$$, and we take it as our definition of $$D^{(\ell)}$$. Because the spherical harmonics are orthonormal and rotations preserve integrals over the sphere, $$D^{(\ell)}(R)$$ is an orthogonal matrix: $$D^{(\ell)}(R)^{-1} = D^{(\ell)}(R)^\top$$.
 
-With spherical harmonics providing our basis, we can now define the feature vectors used in equivariant neural networks.
+The rule above moves the point $$\hat{\mathbf{r}}$$. We can also turn the pattern and keep the point, as we did on the circle. A pattern $$f(\hat{\mathbf{r}}) = \mathbf{c}^\top Y^{(\ell)}(\hat{\mathbf{r}})$$ turned by $$R$$ has the value $$f(R^{-1}\hat{\mathbf{r}})$$ at $$\hat{\mathbf{r}}$$, and
 
-> **Spherical tensor.** A spherical tensor[^sphericaltensor] of degree $\ell$ is a $(2\ell+1)$-dimensional vector $\mathbf{f}^{(\ell)} \in \mathbb{R}^{2\ell+1}$ that transforms under rotation $R$ according to the Wigner-D matrix:
+$$f(R^{-1}\hat{\mathbf{r}}) = \mathbf{c}^\top D^{(\ell)}(R)^\top\, Y^{(\ell)}(\hat{\mathbf{r}}) = \bigl(D^{(\ell)}(R)\,\mathbf{c}\bigr)^\top Y^{(\ell)}(\hat{\mathbf{r}})$$
+
+The transpose comes from $$R^{-1}$$, and it moves the matrix onto the coefficients. In both views, the vector with $$2\ell+1$$ components is multiplied by the same $$D^{(\ell)}(R)$$.
+
+So a turned harmonic is a sum of the harmonics of its degree. The stretched spheres from before make this sum visible. Take $$Y_2^0$$, a stretch along $$z$$, and tilt it. The same shape appears if we start from a plain sphere and add the five basic stretches one after another, each with the right coefficient. Every step only pushes the surface out in some directions and pulls it in in others.
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_mix.webp" still="assets/img/blog/eq_mix-still.webp" alt="Top: five slightly stretched spheres joined by plus signs, with a coefficient below each. Bottom left: a plain sphere that changes shape as the five terms are added, until it equals the tilted stretched shape on the bottom right. Then both shapes turn together while the coefficients change." caption="A tilted \(Y_2^0\) built from the five shapes of its own degree. Each term in the top row is drawn with its coefficient already applied. Adding them to a sphere one at a time gives the shape on the right, with its long axis along the dark rod. When the shape turns, the five coefficients change so that the sum still matches. They are the \(m = 0\) column of \(D^{(2)}(R)\), and their squares always add up to one." %}
+
+### Spherical tensors
+
+We can now say what the features in an equivariant network are.
+
+> **Spherical tensor.** A spherical tensor of degree $$\ell$$ is a vector $$\mathbf{f}^{(\ell)} \in \mathbb{R}^{2\ell+1}$$ that transforms under a rotation $$R$$ as
 >
-> $$\mathbf{f}^{(\ell)} \mapsto D^{(\ell)}(R) \, \mathbf{f}^{(\ell)}$$
->
-> The carrier space is $\mathbb{R}^{2\ell+1}$—the same space spanned by the degree-$\ell$ spherical harmonics. The components are indexed by order $m \in \{-\ell, \ldots, \ell\}$, mirroring the spherical harmonic indices.
+> $$\mathbf{f}^{(\ell)} \mapsto D^{(\ell)}(R)\,\mathbf{f}^{(\ell)}$$
 {: .block-definition }
 
-Spherical tensors live in the carrier spaces of $SO(3)$ irreps, the same spaces spanned by spherical harmonics of each degree. Layers that operate on these features are therefore spherical equivariant layers. A natural example is the vector of all degree-$\ell$ spherical harmonics evaluated at a direction $\hat{\mathbf{r}}$, which we write as $$Y^{(\ell)}(\hat{\mathbf{r}}) = (Y_\ell^{-\ell}(\hat{\mathbf{r}}), \ldots, Y_\ell^{\ell}(\hat{\mathbf{r}}))^T \in \mathbb{R}^{2\ell+1}$$.
+Such features are also called steerable features or type-$$\ell$$ features.[^sphericaltensor] The vector $$Y^{(\ell)}(\hat{\mathbf{r}}_{ij})$$ is one example, and it is how the direction of an edge enters the network.
 
-Modern equivariant networks maintain features as direct sums of spherical tensors of multiple degrees. A direct sum (denoted $\oplus$) concatenates vectors that transform independently, with each block carrying its own transformation rule:
+A node usually carries several degrees at once, stacked into a direct sum
 
-$$\mathbf{f} = \mathbf{f}^{(0)} \oplus \mathbf{f}^{(1)} \oplus \mathbf{f}^{(2)} \oplus \cdots \oplus \mathbf{f}^{(L)}$$
+$$\mathbf{h} = \mathbf{h}^{(0)} \oplus \mathbf{h}^{(1)} \oplus \cdots \oplus \mathbf{h}^{(L)}$$
 
-where $L$ is the maximum degree used in the network. Each component $\mathbf{f}^{(\ell)}$ may have multiple "channels"—for instance, we might have 64 independent type-1 vectors at each node, giving a type-1 feature of shape $(3, 64)$. The total feature at a node is the concatenation of all these components, and under rotation, each component transforms independently according to its type.
+where $$L$$ is the maximum degree. Each degree also has several channels. With 64 channels, $$\mathbf{h}^{(1)}$$ holds 64 separate vectors, and a rotation turns every one of them in the same way.
 
-This multi-type structure is essential for expressivity. A readout using only invariant scalars cannot directly output a vector. It can still predict an invariant energy whose negative coordinate gradient gives equivariant forces. Type-1 features alone would limit the model's ability to represent more complex angular dependencies. Including multiple types up to a maximum degree $L$ lets the model represent rich angular functions while maintaining exact equivariance.
+## Mixing Degrees with Clebsch-Gordan Products
 
----
+### What a linear layer can do
 
-## Clebsch-Gordan Tensor Products
+The first operation to try is a linear layer. Suppose a matrix $$A$$ maps features of degree $$\ell_1$$ to features of degree $$\ell_2$$. Equivariance requires $$A\,D^{(\ell_1)}(R) = D^{(\ell_2)}(R)\,A$$ for every rotation. By Schur's lemma, only two cases are possible: if $$\ell_1 \neq \ell_2$$ then $$A = 0$$, and if $$\ell_1 = \ell_2$$ then $$A$$ is a multiple of the identity.
 
-Neural network layers need to combine features, such as a node representation with edge geometry. Equivariant layers need this combination to preserve transformation laws. The Clebsch-Gordan tensor product is the operation that does so.
+An equivariant linear layer can therefore mix the channels within each degree, but it cannot move information from one degree to another. It cannot turn a direction into a scalar, for example. For that we need to multiply two features.
 
-Think of the layer as operating on features organized by type: type-0 scalars, type-1 vectors, type-2 tensors, and so on. A standard MLP would destroy this structure, so the equivariant analogue of a mixing layer is a CG tensor product. It takes a multi-type feature, mixes contributions across types according to the CG coefficients, and produces a new multi-type feature. Panel (a) below shows the compact view; panel (b) reveals the cross-type connections performed inside one layer.
+### Multiplying two vectors
 
-{% include figure.liquid loading="eager" path="assets/img/blog/cg_network.svg" alt="Feature channels of types zero through three mixing through equivariant linear layers and tensor products." class="img-fluid rounded z-depth-1" zoomable=true caption="CG tensor products as neural network layers. (a) Features organized by type (0 through 3) pass through successive layers. (b) Inside each layer, CG tensor products mix features across types — for example, combining a type-1 and type-2 input to produce type-2 and type-3 outputs. This cross-type mixing is what gives equivariant networks their expressivity." %}
+Take two vectors $$\mathbf{x}$$ and $$\mathbf{y}$$. We can reach the tip of $$\mathbf{x}$$ by walking along axis 1, then axis 2, then axis 3. The three steps are its coordinates $$x_1, x_2, x_3$$, and $$\mathbf{y}$$ has three steps of its own. Multiplying every step of $$\mathbf{x}$$ with every step of $$\mathbf{y}$$ gives nine products, which fill a multiplication table:
 
-### The Idea
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_table.webp" still="assets/img/blog/eq_table-still.webp" alt="Two dark arrows in a frame of three numbered axes, each with a colored path of three steps leading to its tip. Between them, a three by three table is filled cell by cell while the matching step of each arrow is highlighted. Then the arrows turn and every number changes." caption="From two arrows to nine products. The colored path to the tip of each arrow shows its steps along axes 1, 2, and 3. The same three numbers are listed on the left of the table for \(\mathbf{x}\) and on top for \(\mathbf{y}\). Each cell multiplies the step in its row by the step in its column. Then the arrows turn, and every number changes." %}
 
-The ordinary tensor product of two spherical tensors is already equivariant, but its output space is *not* organized as a direct sum of irreps. The Clebsch-Gordan (CG) tensor product fixes that organization problem by applying a change of basis that splits the tensor product space into irreducible components.
+What do these products mean? To see it, lay the two arrows flat in the plane of axes 1 and 2, so that the table has only four cells. Each cell is a rectangle, with a step of $$\mathbf{x}$$ as one side and a step of $$\mathbf{y}$$ as the other:
 
-The construction has three steps:
-1. The naive tensor product gives a valid equivariant representation, but it's reducible
-2. A change-of-basis transformation can decompose this into a direct sum of irreps
-3. The CG coefficients define exactly this change of basis
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_area.webp" still="assets/img/blog/eq_area-still.webp" alt="Left: two dark arrows in a plane with two numbered axes. Right: a two by two table whose cells are rectangles, filled one by one. The rectangle of the cell in row 1, column 2 moves into the plane, and the rectangle of the mirrored cell is cut away from it. What remains leans over until it is the parallelogram with the two arrows as sides. Then the arrows turn. The four rectangles change, but the area of the parallelogram stays the same." caption="Each product is the area of a rectangle. Take the rectangle \(x_1 y_2\) and remove the area of the mirrored one, \(x_2 y_1\). What is left has the same area as the parallelogram with the two arrows as sides. When the arrows turn, all four cells change, but this area does not." %}
 
-{% include figure.liquid loading="eager" path="assets/img/blog/cg_tensor_product.svg" alt="Two three-component vectors combine into nine components, then split into scalar, vector, and rank-two features." class="img-fluid rounded z-depth-1" zoomable=true caption="A CG tensor product of two type-1 vectors has nine components. Vectorizing their outer product and applying \(C\) gives \(z=C\,\mathrm{vec}(xy^\top)\), split into a scalar (1 component), vector (3), and symmetric traceless tensor (5). Conjugation \(C D C^{-1}\) instead changes the basis of the 9×9 representation matrix; it is not the operation applied to the feature vector." %}
+The cells form two meaningful combinations:
 
-### The Naive Tensor Product
+- **The diagonal tells how well the arrows line up.** Its cells multiply steps along the same axis. Their sum $$x_1 y_1 + x_2 y_2$$ is the dot product. It is zero when the arrows are at right angles. If $$\mathbf{x}$$ is a force and $$\mathbf{y}$$ is a displacement, it is the work done by the force.
+- **Mirrored cells tell how far the arrows open up.** They multiply steps at right angles to each other. Their difference $$x_1 y_2 - x_2 y_1$$ is the area between the arrows, with a minus sign if $$\mathbf{y}$$ is clockwise from $$\mathbf{x}$$. It is zero when the arrows are parallel. If $$\mathbf{x}$$ is a lever arm and $$\mathbf{y}$$ is a force, it is the torque.
 
-Consider two spherical tensors $\mathbf{x}^{(\ell_1)}$ and $\mathbf{y}^{(\ell_2)}$ of types $\ell_1$ and $\ell_2$. Recall that a type-$\ell$ feature has $2\ell + 1$ components, indexed by order $m$ ranging from $-\ell$ to $\ell$. We write $x^{(\ell_1)}_{m_1}$ for the $m_1$-th component of $\mathbf{x}^{(\ell_1)}$.
+Neither number changes when the arrows turn together in the plane. The two combinations that are left, $$x_1 y_1 - x_2 y_2$$ and $$x_1 y_2 + x_2 y_1$$, do change. They turn twice as fast as the arrows, just like the pattern $$m = 2$$ on the circle.
 
-The tensor product $\otimes$ computes all pairwise products of their components:
+In three dimensions, there are three mirrored pairs, one for each pair of axes. Each pair gives the area between the arrows as seen along the remaining axis. These three areas are the steps of the cross product $$\mathbf{x} \times \mathbf{y}$$.
 
-$$(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})_{m_1, m_2} = x^{(\ell_1)}_{m_1} \cdot y^{(\ell_2)}_{m_2}$$
+The full table of nine products is the matrix $$\mathbf{x}\mathbf{y}^\top$$, and the same combinations split it into a sum of three tables:
 
-This produces a $(2\ell_1 + 1) \times (2\ell_2 + 1)$-dimensional object. For example, combining two type-1 vectors ($\ell_1 = \ell_2 = 1$, each with 3 components) gives $3 \times 3 = 9$ values.
+$$
+\begin{aligned}
+\mathbf{x}\mathbf{y}^\top ={}& \underbrace{\tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}_{\text{degree 0}} + \underbrace{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top - \mathbf{y}\mathbf{x}^\top\bigr)}_{\text{degree 1}} \\
+&+ \underbrace{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top + \mathbf{y}\mathbf{x}^\top\bigr) - \tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}_{\text{degree 2}}
+\end{aligned}
+$$
 
-How does this tensor product transform under rotation? When both inputs are rotated, the outer product matrix transforms by left- and right-multiplication with Wigner-D matrices:
+Each of the three tables describes an object that we can draw in the same axes.
 
-$$\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)} \;\mapsto\; D^{(\ell_1)}(R)\,\bigl(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)}\bigr)\,D^{(\ell_2)}(R)^T$$
+- **Degree 0 is a ball.** The table holds one number, the average of the diagonal. The diagonal adds up to the dot product $$\mathbf{x} \cdot \mathbf{y}$$, so this number never changes when the vectors turn.
+- **Degree 1 is an arrow.** The table compares each cell with its mirror image across the diagonal. Only three of its cells are independent. The cells (2,3), (3,1), and (1,2) are the steps of the arrow $$\frac{1}{2}\,\mathbf{x} \times \mathbf{y}$$ along axes 1, 2, and 3. This arrow is perpendicular to both vectors, its length is the area of the triangle between them, and it turns with them.
+- **Degree 2 is a stretch.** What is left is symmetric, and its diagonal adds up to zero, so it has five independent numbers. It deforms a ball: in the direction of a unit vector $$\hat{\mathbf{n}}$$, the surface moves in proportion to $$\hat{\mathbf{n}}^\top S\,\hat{\mathbf{n}}$$, where $$S$$ is this table. Along axis 1, this is simply the cell (1,1).
 
-To treat this as a single feature vector (which is more natural for neural networks), we vectorize the matrix—stacking its columns into a vector $$\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})$$ of dimension $$(2\ell_1+1)(2\ell_2+1)$$. Using the standard identity $$\operatorname{vec}(ABC) = (C^T \otimes A)\,\operatorname{vec}(B)$$ for the Kronecker product $$\otimes$$, the transformation rule becomes:
+Together, the three tables account for all $$1 + 3 + 5 = 9$$ numbers.
 
-$$\begin{aligned}
-R \cdot \operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})
-&= \underbrace{\bigl(D^{(\ell_2)}(R) \otimes D^{(\ell_1)}(R)\bigr)}_{\text{new group representation}}\;\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})
-\end{aligned}$$
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_pieces.webp" still="assets/img/blog/eq_pieces-still.webp" alt="Top: a three by three table of numbers equal to the sum of three other tables, which appear one by one. Bottom: the object for each table, drawn in the same three numbered axes: two arrows, a ball, one arrow with a colored path to its tip, and a stretched ball. Then everything turns, and only the degree 0 table and its ball stay the same." caption="The same table as a sum of three tables, with the object for each one drawn below it. The outlined cells can be read off the object. For the ball and the stretch, they are the colors where axes 1, 2, and 3 come out of the surface: purple where it is pushed out and amber where it is pulled in. For the arrow, they are the three steps to its tip. When \(\mathbf{x}\) and \(\mathbf{y}\) turn, the ball stays the same, and the arrow and the stretch turn with them." %}
 
-The Kronecker product $$D^{(\ell_2)}(R) \otimes D^{(\ell_1)}(R)$$ is a new, larger representation matrix of dimension $$(2\ell_1+1)(2\ell_2+1)$$. This is still a valid equivariant representation—it respects the group structure—but it is reducible: it can be decomposed into smaller, independent blocks.
+This is the whole idea of the Clebsch-Gordan product: multiply everything with everything, then split the result into parts that rotate separately.
 
-### The Change-of-Basis Solution
+### The general rule
 
-The vectorized tensor product's components do not transform independently by type; they are mixed by the large Kronecker-product matrix. For neural-network layers, we want features organized as a direct sum of irreps, where each block transforms by its own Wigner-D matrix.
+Now take spherical tensors $$\mathbf{x}$$ of degree $$\ell_1$$ and $$\mathbf{y}$$ of degree $$\ell_2$$. All their products form the matrix $$\mathbf{x}\mathbf{y}^\top$$, which rotates as
 
-Representation theory guarantees that any reducible representation can be block-diagonalized by a change of basis. There exists an orthogonal change-of-basis matrix $$\mathbf{C}$$ such that:
+$$\mathbf{x}\mathbf{y}^\top \mapsto D^{(\ell_1)}(R)\;\mathbf{x}\mathbf{y}^\top\;D^{(\ell_2)}(R)^\top$$
 
-$$\begin{aligned}
-& R \cdot \operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)}) \\[4pt]
-&\quad= \mathbf{C}^{-1}\begin{bmatrix} D^{(\ell'_1)}(R) & 0 & 0 & \cdots \\ 0 & D^{(\ell'_2)}(R) & 0 & \cdots \\ 0 & 0 & D^{(\ell'_3)}(R) & \cdots \\ \vdots & \vdots & \vdots & \ddots \end{bmatrix} \mathbf{C}\;\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})
-\end{aligned}$$
+To treat the products as one feature vector, list the entries of this matrix row by row and call the result $$\mathbf{x} \otimes \mathbf{y}$$. It has $$(2\ell_1+1)(2\ell_2+1)$$ components, and the rule becomes[^kron]
 
-where the output degrees $$\ell'$$ range from $$\lvert\ell_1 - \ell_2\rvert$$ to $$\ell_1 + \ell_2$$. For our $$\ell_1 = \ell_2 = 1$$ example, the 9D tensor product decomposes into $$D^{(0)} \oplus D^{(1)} \oplus D^{(2)}$$ (dimensions $$1 + 3 + 5 = 9$$).
+$$\mathbf{x} \otimes \mathbf{y} \mapsto \bigl(D^{(\ell_1)}(R) \otimes D^{(\ell_2)}(R)\bigr)\,(\mathbf{x} \otimes \mathbf{y})$$
 
-This motivates the definition of the Clebsch-Gordan (CG) tensor product $$\otimes_{\text{cg}}$$, which applies the change of basis directly:
+where $$\otimes$$ between matrices is the Kronecker product. This is a valid representation, but it is not irreducible, so a change of basis can split it, just as we split the table above. For products, the answer is known exactly: there is an orthogonal matrix $$C$$, the same for all rotations, with
 
-$$\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes_{\text{cg}} \mathbf{y}^{(\ell_2)}) \;=\; \mathbf{C}\;\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})$$
+$$C\,\bigl(D^{(\ell_1)}(R) \otimes D^{(\ell_2)}(R)\bigr)\,C^\top = D^{(\lvert \ell_1 - \ell_2 \rvert)}(R) \oplus \cdots \oplus D^{(\ell_1 + \ell_2)}(R)$$
 
-Because $$\mathbf{C}$$ absorbs the change of basis, the CG tensor product transforms by the block-diagonal matrix directly—each output block is a spherical tensor that transforms by a single Wigner-D matrix:
+Each degree from $$\lvert \ell_1 - \ell_2 \rvert$$ to $$\ell_1 + \ell_2$$ appears exactly once. For two vectors this gives degrees 0, 1, and 2, with dimensions $$1 + 3 + 5 = 9$$.
 
-$$\begin{aligned}
-& R \cdot \operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes_{\text{cg}} \mathbf{y}^{(\ell_2)}) \\[4pt]
-&\quad= \begin{bmatrix} D^{(\ell'_1)}(R) & 0 & 0 & \cdots \\ 0 & D^{(\ell'_2)}(R) & 0 & \cdots \\ 0 & 0 & D^{(\ell'_3)}(R) & \cdots \\ \vdots & \vdots & \vdots & \ddots \end{bmatrix} \operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes_{\text{cg}} \mathbf{y}^{(\ell_2)})
-\end{aligned}$$
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_blocks.webp" still="assets/img/blog/eq_blocks-still.webp" alt="Two nine by nine grids of changing purple and amber cells. The left grid is full. The right grid has nonzero cells only inside three diagonal blocks of size one, three, and five." caption="The matrix that rotates the nine products of two vectors, for a changing rotation. Purple entries are positive and amber entries are negative. Left: in the original order, any entry can be nonzero. Right: after the change of basis \(C\), the same matrix has three blocks. The entries inside the blocks change with the rotation, but the zeros outside never do." %}
 
-This is the format the network needs: a direct sum of irreps with independently transforming blocks. The entries of $$\mathbf{C}$$ are the Clebsch-Gordan coefficients $$C_{(\ell_1, m_1),(\ell_2, m_2)}^{(\ell, m)}$$, where the subscript specifies the two input components and the superscript specifies the output component.
+The sorted products $$C\,(\mathbf{x} \otimes \mathbf{y})$$ are what we wanted: one spherical tensor for each output degree. The entries of $$C$$ are the Clebsch-Gordan coefficients.
 
-> **CG tensor product (component form).** The CG tensor product combines two spherical tensors into a direct sum of irreps:
+> **Clebsch-Gordan (CG) tensor product.** The part of degree $$\ell$$ of the product of $$\mathbf{x}^{(\ell_1)}$$ and $$\mathbf{y}^{(\ell_2)}$$ is
 >
-> $$(\mathbf{x}^{(\ell_1)} \otimes_{\text{cg}} \mathbf{y}^{(\ell_2)})^{(\ell)}_m = \sum_{m_1=-\ell_1}^{\ell_1} \sum_{m_2=-\ell_2}^{\ell_2} C_{(\ell_1, m_1),(\ell_2, m_2)}^{(\ell, m)} \, x^{(\ell_1)}_{m_1} \, y^{(\ell_2)}_{m_2}$$
+> $$\bigl(\mathbf{x}^{(\ell_1)} \otimes_{\text{cg}} \mathbf{y}^{(\ell_2)}\bigr)^{(\ell)}_m = \sum_{m_1=-\ell_1}^{\ell_1} \sum_{m_2=-\ell_2}^{\ell_2} C^{(\ell, m)}_{(\ell_1, m_1),(\ell_2, m_2)}\; x^{(\ell_1)}_{m_1}\, y^{(\ell_2)}_{m_2}$$
 >
-> The output degrees range from $$\lvert\ell_1 - \ell_2\rvert$$ to $$\ell_1 + \ell_2$$. Each output block is a spherical tensor that transforms by its own Wigner-D matrix.
+> for each $$\ell$$ from $$\lvert \ell_1 - \ell_2 \rvert$$ to $$\ell_1 + \ell_2$$. It transforms by $$D^{(\ell)}(R)$$.
 {: .block-definition }
 
-> **Example: $$\ell_1 = \ell_2 = 1$$.** For two vectors, the CG tensor product decomposes the $3 \times 3 = 9$ components into three irreps:
-> - A type-0 (1D scalar): the dot product $\mathbf{x} \cdot \mathbf{y}$
-> - A type-1 (3D vector): the cross product $\mathbf{x} \times \mathbf{y}$
-> - A type-2 (5D): the traceless symmetric outer product
-{: .block-example }
+The coefficients are fixed numbers, computed once and never trained. For two vectors, they give $$\mathbf{x} \cdot \mathbf{y} / \sqrt{3}$$ for degree 0, $$\mathbf{x} \times \mathbf{y} / \sqrt{2}$$ for degree 1, and the stretch above for degree 2, written in an orthonormal basis.[^norm]
 
-This is what allows us to stack multiple layers while maintaining equivariance throughout.
+### Which degrees can talk
 
-### Computational Considerations
+In a message, one of the two factors is the neighbor's feature and the other is the direction of the edge, $$Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij})$$. The degree $$\ell_f$$ of this filter decides which degrees can exchange information.
 
-CG tensor products are expensive. A naive implementation has complexity $O(L^6)$ where $L$ is the maximum degree, which becomes prohibitive for large $L$.
+{% include figure.liquid loading="eager" path="assets/img/blog/eq_wiring.svg" alt="Three wiring diagrams between input degrees zero to three on the left and output degrees zero to three on the right. With filter degree zero the lines are horizontal. With filter degrees one and two, each input connects to a wider range of outputs." class="img-fluid rounded" zoomable=true caption="Paths from input degrees (left) to output degrees (right), from degree 0 at the top to degree 3 at the bottom, with \(L = 3\). Dark lines are the paths into degree 1. (a) A filter of degree 0 carries no direction, and each degree stays where it is. (b) A filter of degree 1 connects neighboring degrees. A scalar can only become a vector. (c) A filter of degree 2 reaches further." %}
 
-Modern implementations reduce the complexity to $O(L^3)$ by aligning features with edge vectors (reducing $SO(3)$ operations to simpler $SO(2)$ operations, as introduced by eSCN), computing only selected output types, and exploiting sparsity patterns in the CG coefficients.
+Atoms start with scalars only. Edge directions give them vectors and higher degrees in the first layer, and later layers can bring that information back down to a scalar.
 
----
+## The Complete Layer
 
-## General Architectural Framework
+### The message
 
-These components define one complete neural-network layer.
+We can now fill in the message. For each output degree $$\ell$$, we take every allowed pair of input degree and filter degree and add the results:
 
-### Building Blocks
-
-Most modern equivariant architectures for 3D atomic systems share the same framework. The input is a set of atoms indexed by $i = 1, \ldots, N$, each with a 3D position $\mathbf{r}_i \in \mathbb{R}^3$ and an atom type. The output might be a scalar property such as energy, vector quantities such as forces, or more complex tensorial properties.
-
-The network begins by embedding atom types into type-0 (scalar) features. This resembles word embeddings in NLP, except the resulting features are rotation-invariant.
-
-The geometric information enters through the edges of the graph: for each pair of neighboring atoms $i$ and $j$, we compute the relative position vector, its length, and its direction. The direction is encoded using spherical harmonics, providing an equivariant representation of the edge geometry.
-
-The core of the network consists of equivariant message passing layers. In each layer, node features are updated by aggregating information from neighboring nodes. Let $$\mathbf{h}_j^{(\ell)}$$ denote the type-$$\ell$$ spherical tensor at node $$j$$, with distance $$r_{ij} = \lVert \mathbf{r}_j - \mathbf{r}_i \rVert$$ and direction $$\hat{\mathbf{r}}_{ij} = (\mathbf{r}_j - \mathbf{r}_i) / r_{ij}$$ for each neighboring pair.
-
-> **Equivariant message.** The message from node $$j$$ to node $$i$$ is:
+> **Equivariant message.** With distance $$r_{ij} = \lVert \mathbf{r}_{ij} \rVert$$ and direction $$\hat{\mathbf{r}}_{ij} = \mathbf{r}_{ij} / r_{ij}$$,
 >
-> $$\mathbf{m}_{ij}^{(\ell_{\text{out}})} = W(r_{ij}) \left( \mathbf{h}_j^{(\ell_{\text{in}})} \otimes_{\text{cg}} Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij}) \right)^{(\ell_{\text{out}})}$$
+> $$\mathbf{m}_{ij}^{(\ell)} = \sum_{\ell_{\text{in}},\, \ell_f} W^{(\ell_{\text{in}}, \ell_f, \ell)}(r_{ij}) \; \bigl( \mathbf{h}_j^{(\ell_{\text{in}})} \otimes_{\text{cg}} Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij}) \bigr)^{(\ell)}$$
 >
-> $$Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij})$$ encodes the edge direction as a degree-$$\ell_f$$ spherical harmonic (the "filter" degree), $$\otimes_{\text{cg}}$$ combines neighbor features with this directional encoding, and $$W(r_{ij})$$ is a learnable radial function — rotation-invariant because it depends only on distance, not direction.
+> The sum runs over pairs with $$\lvert \ell_{\text{in}} - \ell_f \rvert \leq \ell \leq \ell_{\text{in}} + \ell_f$$. Each $$W(r_{ij})$$ is a learned function of the distance, usually a small MLP. With several channels, it is a matrix that mixes the channels.
 {: .block-definition }
 
-The messages are then summed over all neighbors $$\mathcal{N}(i)$$ to update the node features: $$\mathbf{h}_i^{(\ell)} \leftarrow \sum_{j \in \mathcal{N}(i)} \mathbf{m}_{ij}^{(\ell)}$$. Summation is a natural choice for aggregation because it commutes with rotation.
+Check the rotation rule term by term. Under a rotation, $$W(r_{ij})$$ does not change because distances do not. The feature and the filter are each multiplied by their own Wigner-D matrix, and the CG product turns this into a single $$D^{(\ell)}(R)$$ in front. This matrix is the same for every term and every neighbor, so it also comes out of the sums. No condition on the weights was needed, so training can never break the rule.
 
-### Nonlinearities and Output
+The first layer is easy to picture. If every neighbor starts with the same scalar and we ignore the distances, atom $$i$$ receives $$\sum_j Y^{(\ell)}(\hat{\mathbf{r}}_{ij})$$ for each degree. These are the coefficients of a pattern on the sphere around the atom, and the pattern shows what the atom knows about its neighbors:
 
-Nonlinear activations require care. Applying a pointwise nonlinearity such as ReLU directly to the components of a type-$\ell$ feature (for $\ell > 0$) breaks equivariance, because the nonlinearity does not commute with the Wigner-D rotation matrices. Several workarounds preserve the rotation law.
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_neighbors.webp" still="assets/img/blog/eq_neighbors-still.webp" alt="Three panels with the same three teal neighbors turning around a center. With degrees up to one the central shape is a rounded blob. With degrees up to two it is elongated. With degrees up to four it has one clear lobe pointing at each neighbor." caption="What an atom receives from three neighbors (teal) in the first layer, drawn as a pattern on the sphere. The distance from the center is the size of the summed signal, scaled separately in each panel. With degrees up to 1, the atom knows only the average direction. With degrees up to 4, it can tell the three neighbors apart. Amber marks negative values. The neighbors turn, and the pattern follows exactly." %}
 
-The simplest approach is to apply nonlinearities only to type-0 (scalar) features, which are invariant and can be processed with any standard activation function. For higher-type features, we use only linear transformations within each layer, relying on the CG tensor products between layers to provide the necessary nonlinear mixing.
+This is why networks carry higher degrees. A larger $$L$$ gives a sharper view of the directions around each atom. In the opening animation, the left model is this first layer cut down to its simplest form: scalars in, one vector out, with a separate $$W$$ for each pair of atoms.
 
-A more expressive approach is gated nonlinearity. A scalar quantity, such as the norm of a higher-type feature, gates the feature:
+### The nonlinearity
 
-$$\mathbf{h}^{(\ell)} \leftarrow \sigma(\lVert\mathbf{h}^{(\ell)}\rVert) \cdot \mathbf{h}^{(\ell)}$$
+Messages are nonlinear in the positions, but they are linear in the features $$\mathbf{h}_j$$, since the filter $$Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij})$$ does not depend on them. Stacking such layers without a nonlinearity would keep the whole network linear in its initial atom features. We need a nonlinearity, and applying one to each component does not work. ReLU sets negative components to zero, but which components are negative depends on how the molecule is oriented.
 
-where $\sigma$ is a standard activation function such as sigmoid or SiLU. This preserves equivariance because the norm $\lVert\mathbf{h}^{(\ell)}\rVert$ is rotation-invariant, and multiplying by a scalar preserves the transformation properties.
+Scalars are the exception. They do not change under rotation, so any function can be applied to them. For higher degrees, we can let a scalar decide how much of the feature passes through. This is the **gate**:
 
-The output layer depends on the target quantity. For invariant quantities such as total energy, the model uses type-0 features and sums over atoms to obtain one scalar. For equivariant quantities such as atomic forces, the model can either use type-1 features directly or compute forces as the negative gradient of the predicted energy: $\mathbf{F} = -\nabla E$. The gradient approach guarantees conservative forces for molecular dynamics, but it requires backpropagation through the energy prediction.
+$$\mathbf{h}^{(\ell)} \leftarrow \sigma(s)\,\mathbf{h}^{(\ell)}$$
 
-```
-Input: Positions + Atom Types
-         ↓
-    Embedding Layer (atom types → type-0 features)
-         ↓
-    ┌─────────────────────────────────────┐
-    │  Equivariant Message Passing Layer  │
-    │  ├─ Spherical harmonic edge embed   │
-    │  ├─ CG tensor product               │
-    │  ├─ Radial weighting                │
-    │  └─ Neighbor aggregation            │
-    └─────────────────────────────────────┘
-         ↓ (repeat N times)
-    Nonlinearity (gated or scalar-only)
-         ↓
-    Output Layer (type-0 for energy, type-1 for forces)
-```
+Here $$s$$ is a scalar feature produced by the layer, one for each channel, and $$\sigma$$ is an activation such as the sigmoid. Multiplying by a scalar commutes with $$D^{(\ell)}(R)$$, so the gate is equivariant. A simpler version uses the length of the feature itself, $$s = \lVert \mathbf{h}^{(\ell)} \rVert$$, which is invariant because $$D^{(\ell)}(R)$$ is orthogonal. Another choice is to multiply features with each other through a CG product, which is nonlinear in the features. MACE builds on this.
 
----
+### The output
 
-## Modern Architectures
+An update combines the old feature with the summed messages through linear layers and a gate. After $$T$$ layers, we read out the answer from the degree that matches it. For the energy, each atom's scalars are mapped to one number, and the numbers are summed over the atoms.
 
-The mathematical framework above is the common language behind many 3D atomic neural networks. Representative architectures differ mainly in how they trade expressivity, computational cost, and implementation complexity.
+Forces can be read directly from the features of degree 1. They can also be computed as the gradient $$\mathbf{F}_i = -\nabla_{\mathbf{r}_i} E$$ of the predicted energy. The gradient of an invariant energy is automatically equivariant, and the resulting forces are guaranteed to conserve energy, which matters for molecular dynamics. The price is a backward pass through the network for each evaluation.
 
-- **Tensor Field Networks** (<span id="cite-thomas2018"></span>[Thomas et al., 2018](#ref-thomas2018)) made the basic recipe explicit: spherical tensor features, spherical-harmonic filters on edges, radial functions, and CG tensor products. This is the cleanest reference point for the algebra in this post.
-- **NequIP** (<span id="cite-batzner2022"></span>[Batzner et al., 2022](#ref-batzner2022)) used equivariant message passing for interatomic potentials, with energies as invariant outputs and forces obtained from the energy gradient. Its main contribution was showing that rotational equivariance improves data efficiency for molecular force fields.
-- **MACE** (<span id="cite-batatia2022"></span>[Batatia et al., 2022](#ref-batatia2022)) emphasized higher-order equivariant message passing. Instead of treating interactions as only pairwise messages, it builds features that capture many-body correlations more directly.
-- **Equiformer** (<span id="cite-liao2023"></span>[Liao & Smidt, 2023](#ref-liao2023)) combined equivariant tensor features with transformer-style attention. The attention weights decide how strongly neighboring atoms interact, while the feature updates still respect the rotation law.
-- **eSCN** (<span id="cite-passaro2023"></span>[Passaro & Zitnick, 2023](#ref-passaro2023)) reduced expensive $SO(3)$ operations to cheaper edge-aligned $SO(2)$ computations. Its main contribution is computational: make high-degree spherical features practical at larger scale.
+## Making It Fast
 
-The shared constraint is the same across these models: each local update must mix features without breaking their prescribed rotation behavior.
+CG products are expensive. There are about $$L^3$$ allowed combinations of input, filter, and output degree, and each has a block of coefficients with about $$L^3$$ entries. A direct implementation therefore costs $$O(L^6)$$ per edge and channel.
 
-For broader treatments, see Tang's spherical equivariant transformer guide
-(<span id="cite-tang2025"></span>[Tang, 2025](#ref-tang2025)),
-Bekkers' geometric deep learning lectures
-(<span id="cite-bekkers2024"></span>[Bekkers, 2024](#ref-bekkers2024)), and
-Duval et al.'s survey of geometric GNNs for atomic systems
-(<span id="cite-duval2023"></span>[Duval et al., 2023](#ref-duval2023)).
+The eSCN model (<span id="cite-passaro2023"></span>[Passaro & Zitnick, 2023](#ref-passaro2023)) uses equivariance itself to avoid most of this work. We are free to rotate everything, compute the message, and rotate back. So for each edge, choose the rotation that places the edge on the $$z$$ axis. On that axis, every spherical harmonic with $$m \neq 0$$ is zero:
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_align.webp" still="assets/img/blog/eq_align-still.webp" alt="Left: an arrow between two atoms turns until it lies on the vertical axis. Right: sixteen bars for the harmonics of degrees zero to three. As the arrow reaches the axis, all bars shrink to zero except the middle bar of each degree." caption="Turning an edge onto the \(z\) axis. The bars show \(Y_\ell^m(\hat{\mathbf{r}}_{ij})\) for degrees 0 to 3. When the edge lies on the axis, only the bar with \(m = 0\) survives in each degree." %}
+
+With a single nonzero filter component per degree, most of the sum disappears. An output of order $$m$$ now depends only on inputs of order $$m$$ and $$-m$$. For each order, what remains is a learned linear map from input degrees to output degrees, which costs $$O(L^2)$$. With $$O(L)$$ orders, the total is $$O(L^3)$$. Rotating the features into the edge frame and back also costs $$O(L^3)$$, because each $$D^{(\ell)}(R)$$ acts on its own degree.
+
+## From This Layer to Modern Architectures
+
+Well-known models change one part of this layer at a time. Tensor Field Networks (<span id="cite-thomas2018"></span>[Thomas et al., 2018](#ref-thomas2018)) introduced the recipe that we followed: spherical tensors, spherical harmonic filters, learned radial functions, and CG products. NequIP (<span id="cite-batzner2022"></span>[Batzner et al., 2022](#ref-batzner2022)) used it for interatomic potentials, with forces from the energy gradient, and showed that equivariance greatly reduces the amount of training data needed.
+
+Later models work on two limits of the basic layer. One is that each message involves only a pair of atoms. MACE (<span id="cite-batatia2022"></span>[Batatia et al., 2022](#ref-batatia2022)) multiplies the summed messages with themselves, so that one layer already describes several neighbors at once. Equiformer (<span id="cite-liao2023"></span>[Liao & Smidt, 2023](#ref-liao2023)) instead weights the messages with attention computed from scalars. The other limit is cost, which eSCN addresses with the edge-aligned trick above.
+
+In all of them, the test for a new operation is the one we started with: rotate the input, and see whether the output rotates with it.
+
+For broader treatments, see Tang's guide to spherical equivariant transformers (<span id="cite-tang2025"></span>[Tang, 2025](#ref-tang2025)), Bekkers' lectures (<span id="cite-bekkers2024"></span>[Bekkers, 2024](#ref-bekkers2024)), and the survey of geometric GNNs by Duval et al. (<span id="cite-duval2023"></span>[Duval et al., 2023](#ref-duval2023)).
 
 ---
 
@@ -368,14 +316,18 @@ Duval et al.'s survey of geometric GNNs for atomic systems
 
 ---
 
-[^carrier]: There does not seem to be a universally agreed-upon terminology for the vector space on which a group representation acts. Different authors use "carrier space," "representation space," or simply "the space $V$." I use "carrier space" throughout this post to emphasize that this is the space that "carries" the group action—i.e., the space whose elements get transformed by the representation matrices.
+[^group]: The formal definition also asks that composition be associative, $$(R_1R_2)R_3 = R_1(R_2R_3)$$, which matrix multiplication satisfies.
 
-[^irreps]: The term "irreps" is short for "irreducible representations"—representations that cannot be decomposed into smaller independent blocks. They are the atomic building blocks from which all representations can be constructed. In some of the literature, features built from irreps are called "irreps features" and the corresponding layers "irreps-based equivariant layers."
+[^translation]: Translations are handled by using only relative positions $$\mathbf{r}_{ij}$$, which do not change when the whole molecule is shifted. Reflections need one more label. A force flips in a mirror, but the cross product of two forces does not, even though both have degree one. Networks that respect reflections, such as NequIP, store this parity alongside the degree.
 
-[^realsh]: We use real spherical harmonics here, which are real-valued linear combinations of the complex spherical harmonics. Most equivariant neural network libraries use real spherical harmonics because they avoid complex arithmetic while maintaining all the essential transformation properties.
+[^carrier]: Different authors use "carrier space," "representation space," or simply "the space $$V$$." I use "carrier space" to emphasize that this is the space whose elements get transformed by the representation matrices.
 
-[^indexing]: Throughout this post, subscript indices on a matrix symbol denote its entries (e.g., $D^{(\ell)}_{mm'}(R)$ is the $(m, m')$-th entry of $D^{(\ell)}(R)$), and subscript indices on a vector symbol denote its components (e.g., $x^{(\ell)}_m$ is the $m$-th component of $\mathbf{x}^{(\ell)}$).
+[^realsh]: Physics texts usually use complex spherical harmonics. The real ones are fixed linear combinations of them. Most equivariant network libraries use real spherical harmonics, which avoid complex arithmetic. The matrices $$D^{(\ell)}(R)$$ in this post are the real versions, too.
 
-[^sphericaltensor]: The term "spherical tensor" comes from physics, where it refers to a set of quantities that transform under rotations according to a Wigner-D matrix of a specific degree. In the equivariant neural network literature, these are also called "steerable features" (because we can predict—or "steer"—exactly how they change under any rotation) or simply "type-$\ell$ features."
+[^sphericaltensor]: The term "spherical tensor" comes from physics. "Steerable" refers to the fact that we can predict, or steer, exactly how the feature changes under any rotation.
 
-[^physicsh]: From a physics standpoint, spherical harmonics are the eigenstates of angular momentum operators acting on the function space of the sphere. Angular momentum operators describe infinitesimal rotations, which is why the transformation of spherical harmonics under finite rotations is so well-behaved.
+[^physicsh]: For example, $$xy$$ and $$x^2 - y^2$$ have degree two and zero Laplacian. The polynomial $$x^2 + y^2 + z^2$$ does not qualify, and on the sphere it is just the constant 1, which already belongs to degree zero. In physics, the same functions appear as eigenstates of angular momentum, which generates rotations.
+
+[^kron]: This is the identity $$A\,\mathbf{x}\,(B\,\mathbf{y})^\top = A\,(\mathbf{x}\mathbf{y}^\top)\,B^\top$$, written for a vector. If we stacked the columns of $$\mathbf{x}\mathbf{y}^\top$$ instead of its rows, the two Kronecker factors would swap places.
+
+[^norm]: Each block of $$C$$ is fixed only up to a sign, and libraries also differ in how they normalize the blocks. Because a learned weight multiplies every block, these choices do not change what the network can express.

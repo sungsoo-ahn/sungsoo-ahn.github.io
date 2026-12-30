@@ -67,10 +67,14 @@ def bare(ax):
     ax.set_yticks([])
 
 
-def animate(name, frames, durations, still, quality=72):
-    """Write frames (PIL images) as a looping animated WebP plus a still (index or image)."""
+def animate(name, frames, durations, still, quality=72, whole=False):
+    """Write frames (PIL images) as a looping animated WebP plus a still (index or image).
+
+    `whole` stores every frame in full, which avoids ghost blocks on smooth shading.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         cmd = ["img2webp", "-loop", "0"]
+        cmd += ["-kmin", "0", "-kmax", "1"] if whole else []
         for i, (im, d) in enumerate(zip(frames, durations)):
             path = Path(tmp) / f"{i:04d}.png"
             im.convert("RGB").save(path)
