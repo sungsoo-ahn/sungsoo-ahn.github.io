@@ -1,0 +1,39 @@
+{% comment %} Posts beside their year, in the given order. Pass by_year=false for one list with full dates. {% endcomment %}
+{% if include.by_year == false %}
+  {% assign groups = include.posts | group_by_exp: 'post', '""' %}
+{% else %}
+  {% assign groups = include.posts | group_by_exp: 'post', 'post.date | date: "%Y"' %}
+{% endif %}
+<div class="site-list">
+  {% for group in groups %}
+    <section>
+      {% if group.name != '' %}<h2>{{ group.name }}</h2>{% endif %}
+      <ol>
+        {% for post in group.items %}
+          {% assign words = post.content | strip_html | number_of_words %}
+          {% if post.external_source %}{% assign words = post.feed_content | strip_html | number_of_words %}{% endif %}
+          {% assign post_type = post.post_type | default: 'tutorial' | replace: '-', ' ' | capitalize %}
+          <li>
+            <div class="site-entry">
+              <h3>
+                {% if post.redirect == blank %}
+                  <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+                {% elsif post.redirect contains '://' %}
+                  <a href="{{ post.redirect }}" target="_blank" rel="noopener">{{ post.title }}</a>
+                {% else %}
+                  <a href="{{ post.redirect | relative_url }}">{{ post.title }}</a>
+                {% endif %}
+              </h3>
+              {% if post.description %}<p>{{ post.description }}</p>{% endif %}
+              <p class="site-people">{% if post.authors %}{{ post.authors | join: ', ' }}{% else %}{{ post.author }}{% endif %}</p>
+            </div>
+            <div class="site-facts">
+              <span>{% if group.name == '' %}{{ post.date | date: '%b %-d, %Y' }}{% else %}{{ post.date | date: '%B %-d' }}{% endif %}</span>
+              <span>{{ post_type }}{% if post.draft %}, incomplete{% endif %}, {{ words | divided_by: 150 | plus: 1 }} min</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endfor %}
+</div>

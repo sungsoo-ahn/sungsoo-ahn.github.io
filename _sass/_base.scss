@@ -2396,22 +2396,8 @@ article {
   }
 
   .post-header {
-    background: var(--spml-paper-block-bg);
-    border: 1px solid var(--spml-paper-block-border);
-    border-left: 0.35rem solid var(--spml-paper-block-accent);
-    border-radius: 4px;
-    margin-bottom: 2rem;
-    padding: 1.65rem 1.8rem 1.45rem;
-    text-align: center;
-
-    .post-title {
-      color: var(--spml-paper-block-heading);
-      font-size: 2.55rem;
-      font-weight: 700;
-      line-height: 1.15;
-      margin: 0 auto 0.65rem;
-      max-width: 46rem;
-    }
+    margin-bottom: 2.2rem;
+    padding-top: clamp(8px, 1.6vw, 20px);
 
     .post-meta,
     .post-tags {
@@ -2466,10 +2452,9 @@ article {
 
   .blog-post-summary {
     color: var(--spml-paper-block-muted);
-    font-size: 1.05rem;
-    line-height: 1.55;
-    margin: 0 auto 0.55rem;
-    max-width: 38rem;
+    font-size: 1.125rem;
+    line-height: 1.5;
+    margin: 1rem 0 0.9rem;
   }
 
   .blog-post-meta {
@@ -2477,28 +2462,23 @@ article {
     display: flex;
     flex-wrap: wrap;
     font-size: 0.9rem;
-    font-style: italic;
     gap: 0.2rem 0;
-    justify-content: center;
     line-height: 1.45;
     margin-bottom: 0;
 
     > *:not(:last-child)::after {
       color: var(--spml-paper-block-border);
       content: "\00a0\00b7\00a0";
-      font-style: normal;
     }
 
     .blog-post-type {
       color: var(--spml-paper-block-heading);
-      font-style: normal;
-      font-weight: 600;
+      font-weight: 500;
     }
 
     .blog-post-status {
       color: var(--spml-paper-block-muted);
-      font-style: normal;
-      font-weight: 600;
+      font-weight: 500;
       text-decoration: none;
 
       &:hover {
@@ -2587,9 +2567,10 @@ article {
     }
 
     h2 {
-      font-size: 1.75rem;
-      font-weight: 700;
-      line-height: 1.28;
+      font-size: 1.9rem;
+      font-weight: 300;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
       margin-top: 2.9rem;
       padding-bottom: 0;
       border-bottom: 0;
@@ -2597,14 +2578,14 @@ article {
 
     h3 {
       font-size: 1.3rem;
-      font-weight: 700;
+      font-weight: 500;
       line-height: 1.4;
       margin-top: 2rem;
     }
 
     h4 {
-      font-size: 1.18rem;
-      font-weight: 700;
+      font-size: 1.12rem;
+      font-weight: 500;
       line-height: 1.45;
       margin-top: 1.8rem;
     }
@@ -2676,12 +2657,6 @@ article {
     padding: 1.05rem;
   }
 
-  .blog-post .post-header .post-title {
-    font-size: 2rem;
-    line-height: 1.18;
-  }
-
-  .blog-post .post-header,
   .blog-post .blog-post-block {
     padding-left: 1.15rem;
     padding-right: 1rem;
@@ -2689,16 +2664,6 @@ article {
 
   .blog-post .blog-post-hero {
     padding: 0;
-  }
-
-  .blog-post .blog-post-summary {
-    font-size: 1rem;
-    text-align: left;
-  }
-
-  .blog-post .blog-post-meta {
-    justify-content: flex-start;
-    text-align: left;
   }
 
   .blog-post .post-content {

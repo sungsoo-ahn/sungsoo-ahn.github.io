@@ -1,53 +1,21 @@
 ---
 layout: default
 ---
+{% assign category_data = site.data.blog_categories | where: 'slug', page.title | first %}
+{% assign documents = page.documents | where_exp: "document", "document.draft != true" | sort: 'date' | reverse %}
 <div class="post">
-  <header class="post-header">
+  <article class="site-wide">
     {% if page.type == 'categories' %}
-      {% assign category_data = site.data.blog_categories | where: 'slug', page.title | first %}
-      <h1 class="post-title"><i class="fa-solid fa-tag fa-sm"></i> {% if category_data %}{{ category_data.title }}{% else %}{{ page.title }}{% endif %}</h1>
-      <p class="post-description">{% if category_data %}{{ category_data.description }}{% else %}An archive of {{ page.collection_name }} in this category.{% endif %}</p>
-    {% elsif page.type == 'year' %}
-      <h1 class="post-title"><i class="fa-solid fa-calendar fa-sm"></i> {{ page.date | date: '%Y' }}</h1>
-      <p class="post-description">an archive of {{ page.collection_name }} from this year</p>
-    {% elsif page.type == 'tags' %}
-      <h1 class="post-title"><i class="fa-solid fa-hashtag fa-sm"></i> {{ page.title }}</h1>
-      <p class="post-description">an archive of {{ page.collection_name }} with this tag</p>
-    {% endif %}
-  </header>
-
-  <article class="archive publications blog-index">
-    {% if page.type == 'categories' %}
+      <h1>{{ category_data.title | default: page.title }}</h1>
+      <p class="site-lead">{% if category_data %}{{ category_data.description }}{% else %}An archive of {{ page.collection_name }} in this category.{% endif %}</p>
       {% include blog-category-nav.liquid %}
+    {% elsif page.type == 'year' %}
+      <h1>{{ page.date | date: '%Y' }}</h1>
+      <p class="site-lead">An archive of {{ page.collection_name }} from this year.</p>
+    {% elsif page.type == 'tags' %}
+      <h1>{{ page.title }}</h1>
+      <p class="site-lead">An archive of {{ page.collection_name }} with this tag.</p>
     {% endif %}
-    {% assign sorted_documents = page.documents | where_exp: "document", "document.draft != true" | sort: 'date' | reverse %}
-    <ol class="bibliography">
-      {% for document in sorted_documents %}
-        {% assign read_time = document.content | number_of_words | divided_by: 150 | plus: 1 %}
-        <li>
-          <div class="title">
-            {% if document.redirect == blank %}
-              <a href="{{ document.url | relative_url }}">{{ document.title }}</a>
-            {% elsif document.redirect contains '://' %}
-              <a href="{{ document.redirect }}" target="_blank" rel="noopener">{{ document.title }}</a>
-            {% else %}
-              <a href="{{ document.redirect | relative_url }}">{{ document.title }}</a>
-            {% endif %}
-          </div>
-          {% if document.description %}
-            <div class="blog-list-description">{{ document.description }}</div>
-          {% endif %}
-          <div class="author">
-            {% assign document_type = document.post_type | default: 'tutorial' | replace: '-', ' ' | capitalize %}
-            {% if document.post_type == 'technical-note' %}{% assign document_type = 'Technical note' %}{% endif %}
-            {{ document_type }} · Published {{ document.date | date: '%b %d, %Y' }}
-            {% assign published_day = document.date | date: '%Y-%m-%d' %}
-            {% assign updated_day = document.last_updated | date: '%Y-%m-%d' %}
-            {% if document.last_updated and updated_day != published_day %} · Updated {{ document.last_updated | date: '%b %d, %Y' }}{% endif %}
-            · {{ read_time }} min read
-          </div>
-        </li>
-      {% endfor %}
-    </ol>
+    {% include post_list.liquid posts=documents %}
   </article>
 </div>

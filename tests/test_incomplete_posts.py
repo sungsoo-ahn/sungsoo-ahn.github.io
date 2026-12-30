@@ -65,7 +65,7 @@ class IncompleteRenderingTests(unittest.TestCase):
             (cls.source / directory).mkdir(parents=True, exist_ok=True)
         for directory, names in {
             "_layouts": ["page.liquid", "post-type-archive.liquid", "archive.liquid", "post.liquid"],
-            "_includes": ["blog-category-nav.liquid", "latest_posts.liquid", "related_posts.liquid", "metadata.liquid"],
+            "_includes": ["blog-category-nav.liquid", "post_list.liquid", "latest_posts.liquid", "related_posts.liquid", "metadata.liquid"],
             "_scripts": ["search.liquid.js"],
             "_data": ["blog_categories.yml"],
         }.items():

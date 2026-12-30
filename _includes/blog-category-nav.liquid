@@ -5,38 +5,23 @@
 {% assign tutorial_count = public_posts | where: "post_type", "tutorial" | size %}
 {% assign technical_note_count = public_posts | where: "post_type", "technical-note" | size %}
 
-<div class="blog-index-filters">
-  <nav class="blog-type-summary blog-category-summary" aria-label="Blog collections">
-    <span>Collections</span>
-    <span>
-      <a href="{{ '/blog/all/' | relative_url }}"{% if page.url == '/blog/all/' %} class="is-active" aria-current="page"{% endif %}>All posts {{ all_count }}</a>
-    </span>
-    <span>
-      <a href="{{ '/blog/selected/' | relative_url }}"{% if page.url == '/blog/selected/' %} class="is-active" aria-current="page"{% endif %}>Selected {{ selected_count }}</a>
-    </span>
+<div class="site-filters">
+  <nav class="site-keys" aria-label="Blog collections">
+    <a href="{{ '/blog/all/' | relative_url }}"{% if page.url == '/blog/all/' %} aria-current="page"{% endif %}>All posts {{ all_count }}</a>
+    <a href="{{ '/blog/selected/' | relative_url }}"{% if page.url == '/blog/selected/' %} aria-current="page"{% endif %}>Selected {{ selected_count }}</a>
   </nav>
-  <nav class="blog-type-summary blog-category-summary" aria-label="Blog formats">
-    <span>Formats</span>
-    <span>
-      <a href="{{ '/blog/type/research/' | relative_url }}"{% if page.url == '/blog/type/research/' %} class="is-active" aria-current="page"{% endif %}>Research {{ research_count }}</a>
-    </span>
-    <span>
-      <a href="{{ '/blog/type/tutorial/' | relative_url }}"{% if page.url == '/blog/type/tutorial/' %} class="is-active" aria-current="page"{% endif %}>Tutorials {{ tutorial_count }}</a>
-    </span>
-    <span>
-      <a href="{{ '/blog/type/technical-note/' | relative_url }}"{% if page.url == '/blog/type/technical-note/' %} class="is-active" aria-current="page"{% endif %}>Technical notes {{ technical_note_count }}</a>
-    </span>
+  <nav class="site-keys" aria-label="Blog formats">
+    <a href="{{ '/blog/type/research/' | relative_url }}"{% if page.url == '/blog/type/research/' %} aria-current="page"{% endif %}>Research {{ research_count }}</a>
+    <a href="{{ '/blog/type/tutorial/' | relative_url }}"{% if page.url == '/blog/type/tutorial/' %} aria-current="page"{% endif %}>Tutorials {{ tutorial_count }}</a>
+    <a href="{{ '/blog/type/technical-note/' | relative_url }}"{% if page.url == '/blog/type/technical-note/' %} aria-current="page"{% endif %}>Technical notes {{ technical_note_count }}</a>
   </nav>
-  <nav class="blog-type-summary blog-category-summary" aria-label="Blog topics">
-    <span>Topics</span>
+  <nav class="site-keys" aria-label="Blog topics">
     {% for category in site.data.blog_categories %}
       {% assign category_posts = site.categories[category.slug] | where_exp: "post", "post.draft != true" %}
       {% assign category_post_count = category_posts.size | default: 0 %}
       {% if category_post_count > 0 %}
         {% assign category_url = category.slug | prepend: '/blog/category/' | append: '/' %}
-        <span>
-          <a href="{{ category_url | relative_url }}"{% if page.url == category_url %} class="is-active" aria-current="page"{% endif %}>{{ category.title }} {{ category_post_count }}</a>
-        </span>
+    <a href="{{ category_url | relative_url }}"{% if page.url == category_url %} aria-current="page"{% endif %}>{{ category.title }} {{ category_post_count }}</a>
       {% endif %}
     {% endfor %}
   </nav>

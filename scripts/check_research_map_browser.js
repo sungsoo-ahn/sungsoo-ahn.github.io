@@ -29,6 +29,8 @@ function inspect() {
     bars: document.querySelectorAll(".rm-bar").length,
     multi: document.querySelectorAll(".rm-multi").length,
     overlaps,
+    summaries: [...document.querySelectorAll(".rm-summary")].filter((node) => node.offsetHeight > 10).length,
+    domains: [...document.querySelectorAll(".rm-domains")].filter((node) => node.offsetHeight > 10).length,
     outside: [...document.querySelectorAll(".rm-row")].filter((row) => box(row).left < map.left - 1 || box(row).right > map.right + 1).length,
     brokenImages: [...document.images].filter((image) => !image.complete || !image.naturalWidth).length,
     sidewaysScroll: document.documentElement.scrollWidth - innerWidth,
@@ -48,6 +50,8 @@ async function check(browser, width) {
   const result = await page.evaluate(inspect);
   assert.equal(result.stations, result.papers);
   assert.equal(result.bars, result.multi);
+  assert.equal(result.summaries, width > 640 ? result.papers : 0);
+  assert.equal(result.domains, result.papers);
   assert.deepEqual(result.overlaps, []);
   assert.equal(result.outside, 0);
   assert.equal(result.brokenImages, 0);
@@ -69,12 +73,41 @@ async function check(browser, width) {
   return `${width}px: ${result.papers} papers, ${result.bars} bars`;
 }
 
+// The header must not move between pages, and the lists must fit.
+async function checkOtherPages(browser, width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } }),
+    places = [];
+  for (const [route, count] of [
+    ["", 0],
+    ["blog/", 1],
+    ["publications/", 80],
+  ]) {
+    await page.goto(new URL(route, url).href);
+    await page.evaluate(() => document.fonts.ready);
+    if (screenshots && route) await page.screenshot({ path: path.join(screenshots, `${route.slice(0, -1)}-${width}.png`) });
+    const result = await page.evaluate(() => ({
+      place: JSON.stringify([...document.querySelectorAll(".site-header nav a")].map((node) => node.getBoundingClientRect())),
+      titles: document.querySelectorAll("h1").length,
+      entries: document.querySelectorAll(".site-list li").length,
+      sidewaysScroll: document.documentElement.scrollWidth - innerWidth,
+    }));
+    places.push(result.place);
+    assert.equal(result.titles, 1);
+    assert.ok(result.entries >= count, `${route} lists ${result.entries} entries`);
+    assert.ok(result.sidewaysScroll <= 0, `${route} scrolls sideways at ${width}px`);
+  }
+  assert.equal(new Set(places).size, 1, `the site links move between pages at ${width}px`);
+  await page.close();
+  return `${width}px: header and lists on Blog and Publications`;
+}
+
 async function checkWithoutScript(browser) {
   const context = await browser.newContext({ javaScriptEnabled: false }),
     page = await context.newPage();
   await page.goto(url);
   assert.ok(await page.locator(".rm-row a").first().isVisible());
   assert.ok(await page.locator(".rm-row .rm-domains").first().isVisible());
+  assert.ok(await page.locator(".rm-row .rm-summary").first().isVisible());
   await context.close();
   return "without JavaScript: linked list";
 }
@@ -85,7 +118,11 @@ async function checkWithoutScript(browser) {
   const browser = await chromium.launch(channel ? { channel } : {});
   try {
     const widths = [1600, 1280, 1024, 728, 390, 340];
-    console.log((await Promise.all([...widths.map((width) => check(browser, width)), checkWithoutScript(browser)])).join("\n"));
+    console.log((await Promise.all([
+          ...widths.map((width) => check(browser, width)),
+          ...[1280, 390].map((width) => checkOtherPages(browser, width)),
+          checkWithoutScript(browser),
+        ])).join("\n"));
   } finally {
     await browser.close();
   }

@@ -122,8 +122,15 @@
 
   .rm-row {
     position: relative;
-    padding-bottom: 7px;
+    padding-bottom: 16px;
     transition: opacity 0.15s;
+  }
+
+  .rm-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 9px;
   }
 
   .rm-paper {
@@ -175,13 +182,12 @@
     }
   }
 
-  // The track already shows a single domain; keep its name for screen readers.
-  &[data-ready] .rm-row:not(.rm-multi) .rm-domains {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .rm-summary {
+    margin: 1px 0 0;
+    color: var(--rm-muted);
+    font-size: 14px;
+    line-height: 19px;
+    text-wrap: pretty;
   }
 
   .rm-two {
@@ -199,28 +205,27 @@
       left: 0;
     }
 
-    .rm-paper,
-    .rm-domains {
-      flex-wrap: nowrap;
-      white-space: nowrap;
+    .rm-row {
+      width: max-content;
+      max-width: var(--rm-text);
     }
 
-    .rm-left .rm-paper {
-      flex-direction: row-reverse;
+    .rm-summary {
+      max-width: 400px;
+      text-wrap: balance;
     }
 
-    .rm-left .rm-domains {
-      justify-content: flex-end;
-    }
-  }
+    .rm-left {
+      text-align: right;
 
-  .rm-inline .rm-multi {
-    display: flex;
-    align-items: baseline;
-    gap: 9px;
+      .rm-head,
+      .rm-paper {
+        flex-direction: row-reverse;
+      }
 
-    &.rm-left {
-      flex-direction: row-reverse;
+      .rm-summary {
+        margin-left: auto;
+      }
     }
   }
 
@@ -251,7 +256,16 @@
     }
   }
 
+  // Phones keep the list short: names, venues and domains only.
   @media (max-width: 640px) {
+    .rm-summary {
+      display: none;
+    }
+
+    .rm-row {
+      padding-bottom: 7px;
+    }
+
     .rm-legend {
       display: grid;
       grid-template-columns: repeat(4, auto);

@@ -1,0 +1,318 @@
+/*******************************************************************************
+ * Shared page frame: header, page titles, lists by year, and footer.
+ * The homepage and the research map add their own stylesheets.
+ ******************************************************************************/
+
+$site-width: 1160px;
+$site-gutter: clamp(16px, 3vw, 38px);
+$site-link-line: #b9a6d6;
+$site-title: clamp(32px, 5vw, 52px);
+
+body {
+  font-weight: 400;
+}
+
+body > [role="main"].container,
+.site-header,
+footer.sticky-bottom > .container {
+  max-width: $site-width;
+  margin-inline: auto;
+  padding-inline: $site-gutter;
+}
+
+body > [role="main"].container {
+  margin-top: 0 !important;
+}
+
+// Page titles share the light style of the homepage.
+.site-header h1,
+.post h1,
+.blog-post .post-header .post-title {
+  margin: 0;
+  color: var(--global-text-color);
+  font-size: $site-title;
+  font-weight: 300;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.blog-post .post-header .post-title {
+  font-size: clamp(30px, 4vw, 42px);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.post article h1 + p {
+  margin-top: 14px;
+}
+
+.post article > .publications:not(.site-list) {
+  margin-top: 0;
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding-block: clamp(24px, 4.4vw, 56px) clamp(22px, 3vw, 36px);
+  font-size: 16px;
+  line-height: 1.65;
+
+  a {
+    color: var(--global-text-color);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--global-hover-color);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 6px;
+    }
+  }
+
+  .site-name {
+    font-size: 22px;
+    line-height: 1.1;
+
+    // An empty strut as tall as the homepage title keeps the links in place from page to page.
+    &::before {
+      content: "\200b";
+      font-size: $site-title;
+      font-weight: 300;
+    }
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px clamp(16px, 2vw, 26px);
+
+    a {
+      padding-block: 6px;
+    }
+
+    [aria-current] {
+      text-decoration: underline;
+      text-decoration-color: $site-link-line;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 6px;
+    }
+  }
+
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+}
+
+.post > article {
+  max-width: 900px;
+  padding-top: clamp(8px, 1.6vw, 20px);
+
+  &.site-wide {
+    max-width: none;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+}
+
+.site-lead {
+  max-width: 66ch;
+  margin: 14px 0 0;
+  color: var(--global-text-color-light);
+}
+
+// Quiet link rows, like the domain keys above the research map.
+.site-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-top: 14px;
+  font-size: 14px;
+
+  a {
+    color: var(--global-text-color);
+    text-decoration: none;
+
+    &:hover,
+    &[aria-current] {
+      text-decoration: underline;
+      text-decoration-color: $site-link-line;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 6px;
+    }
+  }
+}
+
+.site-filters {
+  margin-top: 24px;
+
+  .site-keys {
+    margin-top: 8px;
+  }
+}
+
+// Entries beside a large year, as on the research map.
+.site-list {
+  margin-top: clamp(28px, 4vw, 48px);
+
+  section {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    padding-top: 28px;
+    border-top: 1px solid var(--global-divider-color);
+
+    & + section {
+      margin-top: 40px;
+    }
+
+    > ol:only-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--global-text-color);
+    font-size: 30px;
+    font-weight: 300;
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 176px;
+    gap: 0 48px;
+
+    & + li {
+      margin-top: 26px;
+    }
+  }
+
+  .site-entry {
+    scroll-margin-top: 24px;
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--global-text-color);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-wrap: pretty;
+
+    a {
+      color: inherit;
+      text-decoration: none;
+
+      &:hover {
+        color: var(--global-hover-color);
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+    }
+  }
+
+  p {
+    max-width: 78ch;
+    margin: 4px 0 0;
+    color: var(--global-text-color);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .site-people {
+    color: var(--global-text-color-light);
+    max-width: none;
+    font-size: 14px;
+
+    em {
+      font-style: normal;
+      white-space: nowrap;
+    }
+  }
+
+  .site-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 14px;
+    line-height: 24px;
+
+    span {
+      color: var(--global-text-color-light);
+    }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 14px;
+    }
+
+    a {
+      color: var(--global-text-color);
+      text-decoration: underline;
+      text-decoration-color: $site-link-line;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+
+      &:hover {
+        color: var(--global-hover-color);
+        text-decoration-color: currentColor;
+      }
+    }
+  }
+
+  // Abstracts stay in the page for search engines.
+  .hidden:not(.open) {
+    display: none;
+  }
+
+  @media (max-width: 860px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    h2 {
+      margin-bottom: 18px;
+    }
+
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .site-facts {
+      flex-flow: row wrap;
+      gap: 0 14px;
+      margin-top: 2px;
+    }
+  }
+}
+
+footer.sticky-bottom {
+  margin-top: 0 !important;
+  padding: clamp(28px, 4vw, 48px) 0 28px;
+  border: 0;
+  font-size: 14px;
+
+  > .container {
+    color: var(--global-text-color-light);
+    text-align: left;
+  }
+}

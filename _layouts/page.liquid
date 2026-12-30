@@ -9,7 +9,7 @@ layout: default
 {% endif %}
 
 <div class="post">
-  <article>
+  <article{% if page.wide %} class="site-wide"{% endif %}>
     {{ content }}
   </article>
 

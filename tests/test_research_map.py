@@ -134,6 +134,7 @@ class ResearchMapTests(unittest.TestCase):
             link = row.find('.//a')
             self.assertEqual(link.text, work['map_label'])
             self.assertEqual(link.get('title'), paper['title'])
+            self.assertEqual(row.find(".//p[@class='rm-summary']").text, work['summary'])
             self.assertEqual(row.find(".//span[@class='rm-venue']").text, f'{paper["venue"]} {paper["year"]}')
             self.assertNotIn('openreview.net', link.get('href'))
 

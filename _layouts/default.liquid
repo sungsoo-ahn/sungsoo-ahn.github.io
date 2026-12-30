@@ -19,9 +19,7 @@
   <!-- Body -->
   <body class="{% if site.navbar_fixed %}fixed-top-nav{% endif %} {% unless site.footer_fixed %}sticky-bottom-footer{% endunless %}{% if page.layout == 'about' %} home-page{% endif %}">
     <!-- Header -->
-    {% unless page.layout == 'about' %}
-      {% include header.liquid %}
-    {% endunless %}
+    {% include header.liquid %}
 
     <!-- Content -->
     <div class="container mt-5" role="main">

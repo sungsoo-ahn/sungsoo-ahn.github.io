@@ -1,43 +1,42 @@
 /* Homepage research map: places the linked paper list around one straight track per domain. */
 (function () {
   "use strict";
-  const STEP = 20; // vertical rhythm: one paper every 20px, alternating sides
-  const TWO_SIDED = 660;
+  const STEP = 38, // least distance between consecutive papers, which alternate sides
+    CLEAR = 16, // least space between entries on the same side
+    TWO_SIDED = 860;
 
-  /* Pure geometry for the two-sided map. Items are years ({ year: true }) or papers ({ lanes, multi }), newest first. */
+  /* Pure geometry. Items are years ({ year: true }) or papers ({ height }), newest first. */
   function layout(items, width) {
     const two = width >= TWO_SIDED,
-      wide = width >= 900,
-      inline = width >= 1060; // room for domain names beside the paper name
-    const gap = wide ? 17 : two ? 15 : 11,
+      gap = two ? 17 : width >= 600 ? 15 : 11,
       pad = two ? 10 : 5,
-      air = wide ? 22 : two ? 20 : 16,
+      air = two ? 22 : 16,
       network = gap * 7 + pad * 2,
-      left = two ? (width - network) / 2 : 0;
-    const metrics = { two, wide, inline, network, air, left, x: (lane) => left + pad + lane * gap };
+      side = two ? (width - network) / 2 : width - network, // room beside the tracks
+      left = two ? side : 0;
+    const metrics = { two, network, air, left, text: side - air, x: (lane) => left + pad + lane * gap };
     if (!two) return { ...metrics, positions: null, height: null };
-    const free = [0, 0]; // first row each side can use after a two-line entry
-    let y = 16,
-      side = 0,
+    const free = [0, 0]; // where the last entry on each side ends
+    let y = 16 - STEP,
+      right = false,
       started = false;
     const positions = items.map((item) => {
       if (item.year) {
-        if (started) y += 38;
+        if (started) y = Math.max(y + 30, ...free.map((end) => end - STEP + 34));
         started = true;
-        side = 0;
-        return { top: y - (wide ? 17 : 24) };
+        right = false;
+        return { top: y + STEP - 17 };
       }
-      side = 1 - side;
-      y = Math.max(y, free[side]);
-      free[side] = y + (item.multi && !inline ? 47 : 0);
-      const position = { y, side };
-      y += STEP;
-      return position;
+      right = !right;
+      const side = Number(right);
+      y = Math.max(y + STEP, free[side] && free[side] + CLEAR + 11);
+      free[side] = y - 11 + item.height;
+      return { y, side };
     });
-    return { ...metrics, positions, height: y + 10 };
+    return { ...metrics, positions, height: Math.max(...free) + 10 };
   }
 
-  if (typeof module !== "undefined" && module.exports) module.exports = { layout, STEP, TWO_SIDED };
+  if (typeof module !== "undefined" && module.exports) module.exports = { layout, STEP, CLEAR, TWO_SIDED };
   const root = typeof document !== "undefined" && document.querySelector(".research-map");
   if (!root) return;
 
@@ -71,13 +70,17 @@
 
   function draw() {
     const width = map.clientWidth,
-      m = layout(items, width);
-    map.classList.toggle("rm-two", m.two);
-    map.classList.toggle("rm-inline", m.inline);
-    map.style.setProperty("--rm-net", `${m.network + (m.two ? 0 : m.air)}px`);
+      { two, network: tracksWidth, air, text } = layout([], width);
+    map.classList.toggle("rm-two", two);
+    map.style.setProperty("--rm-net", `${tracksWidth + (two ? 0 : air)}px`);
+    map.style.setProperty("--rm-text", `${text}px`);
+    for (const { node } of items) {
+      node.removeAttribute("style");
+      node.classList.remove("rm-left");
+    }
+    for (const paper of papers) paper.height = paper.node.offsetHeight; // summaries wrap, so entries differ
+    const m = layout(items, width);
     items.forEach((item, i) => {
-      item.node.removeAttribute("style");
-      item.node.classList.remove("rm-left");
       item.side = 1;
       if (!m.two) return;
       const { top, y, side } = m.positions[i];
@@ -96,7 +99,7 @@
     const height = list.offsetHeight;
     Object.entries({ width, height, viewBox: `0 0 ${width} ${height}` }).forEach(([name, value]) => network.setAttribute(name, value));
     const leaders = vector("g"),
-      tracks = vector("g", { "stroke-linecap": "round", "stroke-width": m.wide ? 2.5 : 2.2 }),
+      tracks = vector("g", { "stroke-linecap": "round", "stroke-width": m.two ? 2.5 : 2.2 }),
       stations = vector("g");
     for (const { lanes, side, y, led } of papers) {
       const lane = side ? lanes[lanes.length - 1] : lanes[0],
@@ -125,7 +128,7 @@
     for (const { lanes, y, multi, led } of papers) {
       const station = vector("g", { "data-lanes": lanes.join(" "), class: "rm-station" });
       if (multi) {
-        const r = m.wide ? 7 : 6.4,
+        const r = m.two ? 7 : 6.4,
           first = m.x(lanes[0]),
           last = m.x(lanes[lanes.length - 1]);
         station.append(

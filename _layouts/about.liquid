@@ -2,16 +2,6 @@
 layout: default
 ---
 <div class="home">
-  <header>
-    <h1>{{ site.first_name }} {{ site.last_name }}</h1>
-    <nav aria-label="Site">
-      {% assign nav_pages = site.pages | where: 'nav', true | sort: 'title' | sort: 'nav_order' %}
-      {% for item in nav_pages %}
-        <a href="{{ item.url | relative_url }}">{{ item.nav_title | default: item.title | capitalize }}</a>
-      {% endfor %}
-    </nav>
-  </header>
-
   <div class="home-intro">
     <div>
       {{ content }}
