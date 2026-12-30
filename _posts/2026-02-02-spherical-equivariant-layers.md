@@ -27,20 +27,24 @@ related_posts: false
 
 Turn a molecule in your hand and nothing about its physics changes. Its energy stays the same, and the forces on its atoms turn along with it. A neural network does not know this. To a plain network, a turned molecule is just a new list of coordinates.
 
-The animation below shows what that costs. Two small models learn the forces in a toy molecule held together by springs, and both see the molecule only in its upright position. Then we turn it.
+We can say what is missing in one equation. Let $$\mathbf{x}$$ be the positions of the atoms, $$R$$ a rotation, and $$\phi$$ a model that predicts a force on every atom.
 
-{% include animation.liquid path="assets/img/blog/eq_forces.webp" still="assets/img/blog/eq_forces-still.webp" alt="A three-atom molecule turning in two panels, with force arrows on its atoms. On the left the teal arrows turn with the molecule. On the right the red arrows grow and point in wrong directions. A plot below shows a force error near zero for the left model and up to about 360 percent for the right one." caption="Two models trained on the same upright molecule. Left: one equivariant layer of the kind built in this post. Its arrows turn with the molecule. Right: a plain network with two hidden layers. Gray arrows are the true forces. Both models fit the upright molecule to within a few percent, but the plain network reads a turned molecule as a badly distorted one. After a large turn, it pulls the atoms back toward where they used to be." %}
-
-The model on the left never saw a turned molecule either. It gets the answer right because its layer cannot do anything else: whatever weights we train, turning the input turns the output. This property is called equivariance.
-
-> **Equivariance.** A function $$\phi$$ is equivariant under rotation if rotating the input and then applying $$\phi$$ gives the same result as applying $$\phi$$ and then rotating the output:
+> **Equivariance.** The model $$\phi$$ is equivariant under rotation if
 >
-> $$\phi(\text{rotate}(\mathbf{x})) = \text{rotate}(\phi(\mathbf{x})) \quad \text{for every rotation}$$
+> $$\phi(R\,\mathbf{x}) = R\,\phi(\mathbf{x}) \quad \text{for every rotation } R$$
 >
-> If the output is a single number such as an energy, rotating it does nothing, and we call $$\phi$$ invariant.
+> On the left, we turn the molecule and then predict. On the right, we predict and then turn the forces. If the output is a single number such as an energy, turning it does nothing, and we call $$\phi$$ invariant: $$\phi(R\,\mathbf{x}) = \phi(\mathbf{x})$$.
 {: .block-definition }
 
+The animation below compares the two sides. Two small models learn the forces in a toy molecule held together by springs. Both see it only in its upright position, which is our $$\mathbf{x}$$. Then we turn it by a growing angle and ask both models for the forces $$\phi(R\,\mathbf{x})$$ on the turned molecule.
+
+{% include animation.liquid path="assets/img/blog/eq_forces.webp" still="assets/img/blog/eq_forces-still.webp" alt="Top: a small upright molecule labeled x with its forces, and an arrow labeled turn by R. Middle: the turned molecule R x in two panels. On the left, the teal arrows turn with the molecule. On the right, the red arrows grow and point in wrong directions. Bottom: the force error stays near zero for the left model and rises to about 360 percent for the right one." caption="Top: the upright molecule \(\mathbf{x}\) with its forces. Middle: the turned molecule \(R\,\mathbf{x}\) with the forces \(\phi(R\,\mathbf{x})\) from each model. The equivariant layer is the kind built in this post, and its arrows are the upright ones turned by \(R\). The plain network has two hidden layers. Its arrows should match the gray ones, which are the true forces. It reads a turned molecule as a badly distorted one, and after a large turn it pulls the atoms back toward where they used to be. Bottom: the size of the mismatch for each angle." %}
+
+The model on the left never saw a turned molecule either. It gets the answer right because its layer cannot do anything else: whatever weights we train, the two sides of the equation agree.
+
 Equivariance does not make a model accurate by itself. It removes a symmetry that the model would otherwise have to learn from data. This post builds the layer behind Tensor Field Networks, NequIP, MACE, and eSCN from the ground up, and asks one question along the way: which operations can a layer use without breaking the rule above?
+
+The figures all work in the same way. The equation is at the top, and each object is labeled with its symbol. When an object turns, we have applied $$R$$ to it, and the question is what this does to the numbers that describe it. Two figures are exceptions, and they say so.
 
 ### The layer we are building
 
@@ -52,9 +56,9 @@ $$
 \mathbf{h}'_i = \psi(\mathbf{h}_i, \mathbf{m}_i)
 $$
 
-The sum already respects rotation, since rotating every message rotates their sum. The work is in $$\phi$$ and $$\psi$$. If either one is an ordinary MLP acting on the components of a direction, the output no longer rotates with the molecule.
+The sum already respects rotation, since rotating every message rotates their sum. The work is in $$\phi$$ and $$\psi$$. If either one is an ordinary MLP acting on the components of a direction, the output no longer rotates with the molecule. The diagram shows which parts of the layer make up each of the three equations:
 
-{% include figure.liquid loading="eager" path="assets/img/blog/eq_layer.svg" alt="Diagram of one layer. The neighbor feature, the direction encoded by spherical harmonics, and a function of the distance enter a product that forms the message. Messages are summed over neighbors and passed to an update with a linear map and a gate." class="img-fluid rounded" zoomable=true caption="One spherical equivariant layer. The neighbor's feature \(\mathbf{h}_j\) meets the geometry of the edge in a product \(\otimes_{\mathrm{cg}}\). The direction of the edge enters through spherical harmonics \(Y^{(\ell_f)}\), and its length through a learned function \(W\). The messages are summed and used to update atom \(i\). The rest of the post explains each box." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/eq_layer.svg" alt="Diagram of one layer. Brackets mark three equations. The neighbor feature, the direction encoded by spherical harmonics, and a function of the distance enter a product that forms the message. Messages are summed over neighbors. The sum enters an update with a linear map and a gate." class="img-fluid rounded" zoomable=true caption="One spherical equivariant layer, with the three equations above the boxes that compute them. In the message, the neighbor's feature \(\mathbf{h}_j\) meets the geometry of the edge \(\mathbf{r}_{ij}\) in a product \(\otimes_{\mathrm{cg}}\). The direction of the edge enters through spherical harmonics \(Y^{(\ell_f)}\), and its length through a learned function \(W\). The rest of the post explains each box." %}
 
 ## How Features Rotate
 
@@ -83,11 +87,15 @@ The result is a mix of $$\cos(m\phi)$$ and $$\sin(m\phi)$$ with the same $$m$$. 
 
 $$\begin{bmatrix} a \\ b \end{bmatrix} \mapsto \begin{bmatrix} \cos m\alpha & -\sin m\alpha \\ \sin m\alpha & \cos m\alpha \end{bmatrix} \begin{bmatrix} a \\ b \end{bmatrix}$$
 
+The plain wave $$\cos(m\phi)$$ has $$a = 1$$ and $$b = 0$$, so after the turn it has $$a = \cos m\alpha$$ and $$b = \sin m\alpha$$.
+
+The figure draws this equation, one row for each $$m$$. On the left is the wave turned by $$\alpha$$. It equals the sum of the two waves next to it. These two never turn. They only grow, shrink, and change sign as $$a$$ and $$b$$ change. On the right, the same two numbers are drawn as an arrow, with $$a$$ along the horizontal axis and $$b$$ along the vertical axis. The matrix above turns this arrow by $$m\alpha$$.
+
 From here on, colors in the figures have one meaning: purple is positive, amber is negative, and a stronger color is a larger value.
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_circle.webp" still="assets/img/blog/eq_circle-still.webp" alt="Four columns for m from zero to three. The top row shows a disc and patterns with two, four, and six lobes, all turning at the same rate. The bottom row shows arrows that stay still, turn at the same speed, turn twice as fast, and turn three times as fast." caption="Turning a pattern on the circle. Top: the wave \(\cos(m\phi)\) drawn as a radius, purple where positive and amber where negative. All four turn at the same speed, as the dark tick shows. Bottom: the coefficients \((a, b)\) of each pattern as an arrow. The arrow for \(m\) turns \(m\) times as fast, and the constant pattern \(m = 0\) has a single coefficient that never changes." %}
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_circle.webp" still="assets/img/blog/eq_circle-still.webp" alt="Three rows for m equal to one, two, and three. Each row shows a wave turned by alpha, an equals sign, a cosine wave scaled by a, a plus sign, and a sine wave scaled by b, with the values of a and b below. At the end of each row, a and b form an arrow that turns by m times alpha." caption="Turning a wave by \(\alpha\). Each wave is drawn as a radius that depends on the angle \(\phi\). In every row, the turned wave on the left equals \(a\) times the cosine wave plus \(b\) times the sine wave. When the wave turns once, its coefficient arrow \((a, b)\) turns \(m\) times." %}
 
-Each $$m$$ gives its own representation: one number that stays fixed for $$m = 0$$, and a pair that turns $$m$$ times as fast for $$m \geq 1$$. Any reasonable function on the circle is a sum of these waves. This is its Fourier series. The coefficients of the whole function therefore split into small groups that rotate separately.
+For $$m = 0$$ the wave is constant, and turning it changes nothing. Each $$m$$ thus gives its own representation: one number that stays fixed for $$m = 0$$, and a pair that turns $$m$$ times as fast for $$m \geq 1$$. Any reasonable function on the circle is a sum of these waves. This is its Fourier series. The coefficients of the whole function therefore split into small groups that rotate separately.
 
 ### The building blocks
 
@@ -105,7 +113,9 @@ For 3D rotations, there is one irrep for each degree $$\ell = 0, 1, 2, \ldots$$,
 
 On the circle, the building blocks appeared as waves. The same works on the sphere, and the waves there are called spherical harmonics. The real spherical harmonic $$Y_\ell^m$$ takes a direction $$\hat{\mathbf{r}}$$, a unit vector, and returns a number.[^realsh] There are $$2\ell + 1$$ of them for each degree $$\ell$$, and together they form an orthonormal basis for the square-integrable functions on the sphere.
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_harmonics.webp" still="assets/img/blog/eq_harmonics-still.webp" alt="A pyramid of sixteen three-dimensional shapes with purple and amber lobes, slowly turning. One sphere for degree zero, three two-lobed shapes for degree one, five shapes for degree two, and seven for degree three." caption="Every real spherical harmonic up to degree three, turning about the vertical axis. The distance from the center is \(\lvert Y_\ell^m(\hat{\mathbf{r}}) \rvert\), purple where the function is positive and amber where it is negative. A higher degree has more lobes, so it resolves finer differences in direction." %}
+To draw such a function, start at the center and walk in the direction $$\hat{\mathbf{r}}$$ until the distance is $$\lvert Y_\ell^m(\hat{\mathbf{r}}) \rvert$$. Doing this for all directions gives a surface, and its color shows the sign of the function. This is the first of the two exceptions: the shapes turn only so that we can see them from all sides. The axes turn with them, and no function changes.
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_harmonics.webp" still="assets/img/blog/eq_harmonics-still.webp" alt="A pyramid of sixteen three-dimensional shapes with purple and amber lobes, slowly turning together with a set of axes. One sphere for degree zero, three two-lobed shapes for degree one, five shapes for degree two, and seven for degree three, each with its formula. A small panel shows a direction sweeping over a two-lobed shape, with the distance to the surface marked." caption="Every real spherical harmonic up to degree three. Below each shape is its formula in the coordinates \((x, y, z)\) of the direction \(\hat{\mathbf{r}}\), up to a positive factor. A higher degree has more lobes, so it resolves finer differences in direction." %}
 
 The first two rows are again familiar. $$Y_0^0$$ is a constant. The three functions of degree one are the coordinates of the direction, up to a common factor: $$Y_1^{-1} \propto y$$, $$Y_1^0 \propto z$$, and $$Y_1^1 \propto x$$. The usual ordering by $$m$$ thus lists a vector as $$(y, z, x)$$, which is worth remembering when reading library code.
 
@@ -113,7 +123,9 @@ Degree two describes a stretch. To see it, start from a sphere and let its radiu
 
 $$\rho(\hat{\mathbf{r}}) = 1 + \sum_{m=-2}^{2} f_m^{(2)}\, Y_2^m(\hat{\mathbf{r}})$$
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_stretch.webp" still="assets/img/blog/eq_stretch-still.webp" alt="Five spheres in a row, each stretching and flattening along a different axis as a coefficient swings between positive and negative." caption="The five ways to stretch a sphere. In each panel one coefficient \(f_m^{(2)}\) swings between positive and negative, and the label names the direction that is stretched when it is positive. Purple marks the parts pushed outward and amber the parts pulled inward. With small coefficients the shapes are close to ellipsoids, but not exactly ellipsoids." %}
+The figure keeps one term of the sum at a time. This is the second exception. Nothing turns, and the only thing that changes in each panel is the number $$f_m^{(2)}$$:
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_stretch.webp" still="assets/img/blog/eq_stretch-still.webp" alt="Five spheres in a row, each stretching and flattening along a different axis as the coefficient above it swings between positive and negative values." caption="The five ways to stretch a sphere. Each panel draws \(\rho(\hat{\mathbf{r}})\) as the distance from the center, for the coefficient written above it. The label below names the direction that is stretched when the coefficient is positive. With small coefficients the shapes are close to ellipsoids, but not exactly ellipsoids." %}
 
 A positive $$f_0^{(2)}$$ gives an elongated shape along $$z$$, and a negative one gives a flattened shape. The coefficient $$f_2^{(2)}$$ stretches along $$x$$ and squeezes along $$y$$. Any stretch in any tilted direction is a mix of these five. This is why physical quantities such as stress and polarizability involve degree two. Each is a symmetric $$3 \times 3$$ matrix with six independent numbers: one overall size of degree zero, and five numbers of degree two that describe the stretch.
 
@@ -138,9 +150,13 @@ $$f(R^{-1}\hat{\mathbf{r}}) = \mathbf{c}^\top D^{(\ell)}(R)^\top\, Y^{(\ell)}(\h
 
 The transpose comes from $$R^{-1}$$, and it moves the matrix onto the coefficients. In both views, the vector with $$2\ell+1$$ components is multiplied by the same $$D^{(\ell)}(R)$$.
 
-So a turned harmonic is a sum of the harmonics of its degree. The stretched spheres from before make this sum visible. Take $$Y_2^0$$, a stretch along $$z$$, and tilt it. The same shape appears if we start from a plain sphere and add the five basic stretches one after another, each with the right coefficient. Every step only pushes the surface out in some directions and pulls it in in others.
+So a turned harmonic is a sum of the harmonics of its degree. Let us check this for $$Y_2^0$$, the stretch along $$z$$. By itself it uses only $$m = 0$$, so its five coefficients are $$\mathbf{e}_0 = (0, 0, 1, 0, 0)^\top$$. The rule says that the turned shape has the coefficients $$\mathbf{c} = D^{(2)}(R)\,\mathbf{e}_0$$, which is the middle column of the matrix:
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_mix.webp" still="assets/img/blog/eq_mix-still.webp" alt="Top: five slightly stretched spheres joined by plus signs, with a coefficient below each. Bottom left: a plain sphere that changes shape as the five terms are added, until it equals the tilted stretched shape on the bottom right. Then both shapes turn together while the coefficients change." caption="A tilted \(Y_2^0\) built from the five shapes of its own degree. Each term in the top row is drawn with its coefficient already applied. Adding them to a sphere one at a time gives the shape on the right, with its long axis along the dark rod. When the shape turns, the five coefficients change so that the sum still matches. They are the \(m = 0\) column of \(D^{(2)}(R)\), and their squares always add up to one." %}
+$$Y_2^0(R^{-1}\hat{\mathbf{r}}) = \sum_{m=-2}^{2} c_m\, Y_2^m(\hat{\mathbf{r}}), \qquad \mathbf{c} = D^{(2)}(R)\,\mathbf{e}_0$$
+
+The animation goes through these two equations from top to bottom. The matrix turns $$\mathbf{e}_0$$ into five numbers. Each number multiplies one of the five basic stretches, and we add them to a sphere one after another. After the fifth, the sum on the left is the turned shape on the right. Then $$R$$ keeps changing. The matrix and the five numbers change with it, and the two sides stay equal.
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_mix.webp" still="assets/img/blog/eq_mix-still.webp" alt="Top: an upright stretched sphere, and a five by five matrix whose middle column is outlined, multiplied by a vector with a single nonzero entry, which gives five numbers. Middle: five slightly stretched spheres joined by plus signs, each with one of these numbers. Bottom: a plain sphere that changes shape as the five terms are added, until it equals the tilted shape on the right. Then the shape turns while the matrix and the numbers change." caption="A turned \(Y_2^0\) as a sum of the five harmonics of degree two. Top: \(D^{(2)}(R)\) times \(\mathbf{e}_0\) picks the outlined column, and this gives the five coefficients \(c_m\). Middle: each term \(c_m Y_2^m\), drawn as a change of a sphere. Bottom left: the terms added up. Bottom right: \(Y_2^0\) turned by \(R\), with its long axis along the dark rod. The squares of the five coefficients always add up to one, because \(D^{(2)}(R)\) is orthogonal." %}
 
 ### Spherical tensors
 
@@ -171,7 +187,7 @@ An equivariant linear layer can therefore mix the channels within each degree, b
 
 Take two vectors $$\mathbf{x}$$ and $$\mathbf{y}$$. We can reach the tip of $$\mathbf{x}$$ by walking along axis 1, then axis 2, then axis 3. The three steps are its coordinates $$x_1, x_2, x_3$$, and $$\mathbf{y}$$ has three steps of its own. Multiplying every step of $$\mathbf{x}$$ with every step of $$\mathbf{y}$$ gives nine products, which fill a multiplication table:
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_table.webp" still="assets/img/blog/eq_table-still.webp" alt="Two dark arrows in a frame of three numbered axes, each with a colored path of three steps leading to its tip. Between them, a three by three table is filled cell by cell while the matching step of each arrow is highlighted. Then the arrows turn and every number changes." caption="From two arrows to nine products. The colored path to the tip of each arrow shows its steps along axes 1, 2, and 3. The same three numbers are listed on the left of the table for \(\mathbf{x}\) and on top for \(\mathbf{y}\). Each cell multiplies the step in its row by the step in its column. Then the arrows turn, and every number changes." %}
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_table.webp" still="assets/img/blog/eq_table-still.webp" alt="Two dark arrows in a frame of three numbered axes, each with a colored path of three steps leading to its tip. Between them, a three by three table is filled cell by cell while the matching step of each arrow is highlighted. Then the arrows turn and every number changes." caption="From two arrows to nine products. The colored path to the tip of each arrow shows its steps along axes 1, 2, and 3. The same three numbers are listed on the left of the table for \(\mathbf{x}\) and on top for \(\mathbf{y}\). The cell in row \(a\) and column \(b\) is \(x_a y_b\). Then we turn both arrows by the same \(R\). The axes stay, so the steps change, and with them all nine products." %}
 
 What do these products mean? To see it, lay the two arrows flat in the plane of axes 1 and 2, so that the table has only four cells. Each cell is a rectangle, with a step of $$\mathbf{x}$$ as one side and a step of $$\mathbf{y}$$ as the other:
 
@@ -186,24 +202,24 @@ Neither number changes when the arrows turn together in the plane. The two combi
 
 In three dimensions, there are three mirrored pairs, one for each pair of axes. Each pair gives the area between the arrows as seen along the remaining axis. These three areas are the steps of the cross product $$\mathbf{x} \times \mathbf{y}$$.
 
-The full table of nine products is the matrix $$\mathbf{x}\mathbf{y}^\top$$, and the same combinations split it into a sum of three tables:
+The full table of nine products is the matrix $$\mathbf{x}\mathbf{y}^\top$$. Turning both arrows replaces $$\mathbf{x}$$ by $$R\mathbf{x}$$ and $$\mathbf{y}$$ by $$R\mathbf{y}$$, so the table becomes $$R\,\mathbf{x}\mathbf{y}^\top R^\top$$. To see what this does, we split the table with the same combinations as before:
 
 $$
 \begin{aligned}
 \mathbf{x}\mathbf{y}^\top ={}& \underbrace{\tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}_{\text{degree 0}} + \underbrace{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top - \mathbf{y}\mathbf{x}^\top\bigr)}_{\text{degree 1}} \\
-&+ \underbrace{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top + \mathbf{y}\mathbf{x}^\top\bigr) - \tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}_{\text{degree 2}}
+&+ \underbrace{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top + \mathbf{y}\mathbf{x}^\top\bigr) - \tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}_{\text{degree 2, called } S}
 \end{aligned}
 $$
 
 Each of the three tables describes an object that we can draw in the same axes.
 
-- **Degree 0 is a ball.** The table holds one number, the average of the diagonal. The diagonal adds up to the dot product $$\mathbf{x} \cdot \mathbf{y}$$, so this number never changes when the vectors turn.
-- **Degree 1 is an arrow.** The table compares each cell with its mirror image across the diagonal. Only three of its cells are independent. The cells (2,3), (3,1), and (1,2) are the steps of the arrow $$\frac{1}{2}\,\mathbf{x} \times \mathbf{y}$$ along axes 1, 2, and 3. This arrow is perpendicular to both vectors, its length is the area of the triangle between them, and it turns with them.
-- **Degree 2 is a stretch.** What is left is symmetric, and its diagonal adds up to zero, so it has five independent numbers. It deforms a ball: in the direction of a unit vector $$\hat{\mathbf{n}}$$, the surface moves in proportion to $$\hat{\mathbf{n}}^\top S\,\hat{\mathbf{n}}$$, where $$S$$ is this table. Along axis 1, this is simply the cell (1,1).
+- **Degree 0 is a ball.** The table holds one number, the average of the diagonal. The diagonal adds up to the dot product $$\mathbf{x} \cdot \mathbf{y}$$, so this number never changes when the vectors turn. Its representation is $$D^{(0)}(R) = 1$$.
+- **Degree 1 is an arrow.** The table compares each cell with its mirror image across the diagonal. Only three of its cells are independent. The cells (2,3), (3,1), and (1,2) are the steps of the arrow $$\frac{1}{2}\,\mathbf{x} \times \mathbf{y}$$ along axes 1, 2, and 3. This arrow is perpendicular to both vectors, and its length is the area of the triangle between them. It turns by the same $$R$$ as the vectors, which is $$D^{(1)}(R)$$ up to the ordering of the coordinates.
+- **Degree 2 is a stretch.** What is left is symmetric, and its diagonal adds up to zero, so it has five independent numbers. It deforms a ball: in the direction of a unit vector $$\hat{\mathbf{n}}$$, the surface moves in proportion to $$\hat{\mathbf{n}}^\top S\,\hat{\mathbf{n}}$$, where $$S$$ is this table. Along axis 1, this is simply the cell (1,1). When the vectors turn, $$S$$ becomes $$R S R^\top$$. This turns the stretch, and it multiplies its five numbers by $$D^{(2)}(R)$$.
 
-Together, the three tables account for all $$1 + 3 + 5 = 9$$ numbers.
+Together, the three tables account for all $$1 + 3 + 5 = 9$$ numbers. In the figure, each table sits below its term in the equation and above the object that it describes:
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_pieces.webp" still="assets/img/blog/eq_pieces-still.webp" alt="Top: a three by three table of numbers equal to the sum of three other tables, which appear one by one. Bottom: the object for each table, drawn in the same three numbered axes: two arrows, a ball, one arrow with a colored path to its tip, and a stretched ball. Then everything turns, and only the degree 0 table and its ball stay the same." caption="The same table as a sum of three tables, with the object for each one drawn below it. The outlined cells can be read off the object. For the ball and the stretch, they are the colors where axes 1, 2, and 3 come out of the surface: purple where it is pushed out and amber where it is pulled in. For the arrow, they are the three steps to its tip. When \(\mathbf{x}\) and \(\mathbf{y}\) turn, the ball stays the same, and the arrow and the stretch turn with them." %}
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_pieces.webp" still="assets/img/blog/eq_pieces-still.webp" alt="Top: the equation. Below it, a three by three table of numbers equal to the sum of three other tables, which appear one by one. Bottom: the object for each table, drawn in the same three numbered axes: two arrows, a ball, one arrow with a colored path to its tip, and a stretched ball. Then everything turns, and only the degree 0 table and its ball stay the same." caption="The table \(\mathbf{x}\mathbf{y}^\top\) as a sum of three tables. The outlined cells can be read off the object below. For the ball and the stretch, they are the colors where axes 1, 2, and 3 come out of the surface: purple where it is pushed out and amber where it is pulled in. For the arrow, they are the three steps to its tip. Then \(\mathbf{x}\) and \(\mathbf{y}\) turn by \(R\), and the bottom line says what happens to each part." %}
 
 This is the whole idea of the Clebsch-Gordan product: multiply everything with everything, then split the result into parts that rotate separately.
 
@@ -221,9 +237,9 @@ where $$\otimes$$ between matrices is the Kronecker product. This is a valid rep
 
 $$C\,\bigl(D^{(\ell_1)}(R) \otimes D^{(\ell_2)}(R)\bigr)\,C^\top = D^{(\lvert \ell_1 - \ell_2 \rvert)}(R) \oplus \cdots \oplus D^{(\ell_1 + \ell_2)}(R)$$
 
-Each degree from $$\lvert \ell_1 - \ell_2 \rvert$$ to $$\ell_1 + \ell_2$$ appears exactly once. For two vectors this gives degrees 0, 1, and 2, with dimensions $$1 + 3 + 5 = 9$$.
+Each degree from $$\lvert \ell_1 - \ell_2 \rvert$$ to $$\ell_1 + \ell_2$$ appears exactly once. For two vectors this gives degrees 0, 1, and 2, with dimensions $$1 + 3 + 5 = 9$$. The figure shows this for the arrows $$\mathbf{x}$$ and $$\mathbf{y}$$ from before. On each side, a matrix that depends on $$R$$ multiplies the nine products and gives the nine products of the turned arrows:
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_blocks.webp" still="assets/img/blog/eq_blocks-still.webp" alt="Two nine by nine grids of changing purple and amber cells. The left grid is full. The right grid has nonzero cells only inside three diagonal blocks of size one, three, and five." caption="The matrix that rotates the nine products of two vectors, for a changing rotation. Purple entries are positive and amber entries are negative. Left: in the original order, any entry can be nonzero. Right: after the change of basis \(C\), the same matrix has three blocks. The entries inside the blocks change with the rotation, but the zeros outside never do." %}
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_blocks.webp" still="assets/img/blog/eq_blocks-still.webp" alt="Left: a full nine by nine grid of changing purple and amber cells times a column of nine cells equals another column. Right: a grid with nonzero cells only inside three diagonal blocks of size one, three, and five, times a column split into the same groups. The first cell of the column stays the same during the turn." caption="What a rotation \(R\) does to the nine products. Left: in the original order, any entry of the matrix can be nonzero, so every product mixes with every other. Right: after the change of basis \(C\), the same rotation has three blocks, one for each degree. Each block acts only on its own part of the column. The degree 0 product never changes. The entries inside the blocks change with \(R\), but the zeros outside never do." %}
 
 The sorted products $$C\,(\mathbf{x} \otimes \mathbf{y})$$ are what we wanted: one spherical tensor for each output degree. The entries of $$C$$ are the Clebsch-Gordan coefficients.
 
@@ -240,7 +256,7 @@ The coefficients are fixed numbers, computed once and never trained. For two vec
 
 In a message, one of the two factors is the neighbor's feature and the other is the direction of the edge, $$Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij})$$. The degree $$\ell_f$$ of this filter decides which degrees can exchange information.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/eq_wiring.svg" alt="Three wiring diagrams between input degrees zero to three on the left and output degrees zero to three on the right. With filter degree zero the lines are horizontal. With filter degrees one and two, each input connects to a wider range of outputs." class="img-fluid rounded" zoomable=true caption="Paths from input degrees (left) to output degrees (right), from degree 0 at the top to degree 3 at the bottom, with \(L = 3\). Dark lines are the paths into degree 1. (a) A filter of degree 0 carries no direction, and each degree stays where it is. (b) A filter of degree 1 connects neighboring degrees. A scalar can only become a vector. (c) A filter of degree 2 reaches further." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/eq_wiring.svg" alt="Three wiring diagrams between input degrees zero to three on the left and output degrees zero to three on the right. With filter degree zero the lines are horizontal. With filter degrees one and two, each input connects to a wider range of outputs." class="img-fluid rounded" zoomable=true caption="Each line is an allowed product. It goes from the input degree \(\ell_{\text{in}}\) on the left to an output degree \(\ell\) on the right that satisfies the rule at the top, with degree 0 in the first row and degree 3 in the last. Dark lines are the paths into degree 1. (a) A filter of degree 0 carries no direction, and each degree stays where it is. (b) A filter of degree 1 connects neighboring degrees. A scalar can only become a vector. (c) A filter of degree 2 reaches further." %}
 
 Atoms start with scalars only. Edge directions give them vectors and higher degrees in the first layer, and later layers can bring that information back down to a scalar.
 
@@ -259,9 +275,13 @@ We can now fill in the message. For each output degree $$\ell$$, we take every a
 
 Check the rotation rule term by term. Under a rotation, $$W(r_{ij})$$ does not change because distances do not. The feature and the filter are each multiplied by their own Wigner-D matrix, and the CG product turns this into a single $$D^{(\ell)}(R)$$ in front. This matrix is the same for every term and every neighbor, so it also comes out of the sums. No condition on the weights was needed, so training can never break the rule.
 
-The first layer is easy to picture. If every neighbor starts with the same scalar and we ignore the distances, atom $$i$$ receives $$\sum_j Y^{(\ell)}(\hat{\mathbf{r}}_{ij})$$ for each degree. These are the coefficients of a pattern on the sphere around the atom, and the pattern shows what the atom knows about its neighbors:
+The first layer is easy to picture. If every neighbor starts with the same scalar and we ignore the distances, atom $$i$$ receives one vector for each degree:
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_neighbors.webp" still="assets/img/blog/eq_neighbors-still.webp" alt="Three panels with the same three teal neighbors turning around a center. With degrees up to one the central shape is a rounded blob. With degrees up to two it is elongated. With degrees up to four it has one clear lobe pointing at each neighbor." caption="What an atom receives from three neighbors (teal) in the first layer, drawn as a pattern on the sphere. The distance from the center is the size of the summed signal, scaled separately in each panel. With degrees up to 1, the atom knows only the average direction. With degrees up to 4, it can tell the three neighbors apart. Amber marks negative values. The neighbors turn, and the pattern follows exactly." %}
+$$\mathbf{m}_i^{(\ell)} = \sum_{j \in \mathcal{N}(i)} Y^{(\ell)}(\hat{\mathbf{r}}_{ij})$$
+
+We can use these numbers as the coefficients of a pattern on the sphere around the atom, $$\sum_{\ell} \mathbf{m}_i^{(\ell)} \cdot Y^{(\ell)}(\hat{\mathbf{r}})$$. The pattern shows what the atom knows about its neighbors. In the figure, the bars are the numbers $$\mathbf{m}_i^{(\ell)}$$, and the shape above them is the pattern that they describe. We turn the neighbors by $$R$$. Each group of bars is then multiplied by its own $$D^{(\ell)}(R)$$, and so the pattern turns by $$R$$ as well:
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_neighbors.webp" still="assets/img/blog/eq_neighbors-still.webp" alt="Three panels with the same three teal neighbors turning around a center. With degrees up to one the central shape is a rounded blob. With degrees up to two it is elongated. With degrees up to four it has one clear lobe pointing at each neighbor. Below each shape, bars show the four, nine, or twenty-five numbers that describe it." caption="What atom \(i\), at the center, receives from its neighbors \(j = 1, 2, 3\) (teal) in the first layer. The distance from the center is the size of the pattern in that direction, scaled separately in each panel, and amber marks negative values. With degrees up to 1, the atom knows only the average direction. With degrees up to 4, it can tell the three neighbors apart." %}
 
 This is why networks carry higher degrees. A larger $$L$$ gives a sharper view of the directions around each atom. In the opening animation, the left model is this first layer cut down to its simplest form: scalars in, one vector out, with a separate $$W$$ for each pair of atoms.
 
@@ -285,9 +305,9 @@ Forces can be read directly from the features of degree 1. They can also be comp
 
 CG products are expensive. There are about $$L^3$$ allowed combinations of input, filter, and output degree, and each has a block of coefficients with about $$L^3$$ entries. A direct implementation therefore costs $$O(L^6)$$ per edge and channel.
 
-The eSCN model (<span id="cite-passaro2023"></span>[Passaro & Zitnick, 2023](#ref-passaro2023)) uses equivariance itself to avoid most of this work. We are free to rotate everything, compute the message, and rotate back. So for each edge, choose the rotation that places the edge on the $$z$$ axis. On that axis, every spherical harmonic with $$m \neq 0$$ is zero:
+The eSCN model (<span id="cite-passaro2023"></span>[Passaro & Zitnick, 2023](#ref-passaro2023)) uses equivariance itself to avoid most of this work. We are free to rotate everything, compute the message, and rotate back. So for each edge, choose the rotation $$R$$ that places the edge on the $$z$$ axis. On that axis, every spherical harmonic with $$m \neq 0$$ is zero. The figure applies $$R$$ step by step and shows all the numbers $$Y_\ell^m(R\,\hat{\mathbf{r}}_{ij})$$ that the filter would use:
 
-{% include animation.liquid loading="lazy" path="assets/img/blog/eq_align.webp" still="assets/img/blog/eq_align-still.webp" alt="Left: an arrow between two atoms turns until it lies on the vertical axis. Right: sixteen bars for the harmonics of degrees zero to three. As the arrow reaches the axis, all bars shrink to zero except the middle bar of each degree." caption="Turning an edge onto the \(z\) axis. The bars show \(Y_\ell^m(\hat{\mathbf{r}}_{ij})\) for degrees 0 to 3. When the edge lies on the axis, only the bar with \(m = 0\) survives in each degree." %}
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_align.webp" still="assets/img/blog/eq_align-still.webp" alt="Left: an arrow from atom i to atom j turns until it lies on the vertical z axis. Right: sixteen bars for the harmonics of degrees zero to three. As the arrow reaches the axis, all bars shrink to zero except the middle bar of each degree." caption="Turning the edge from atom \(i\) to atom \(j\) onto the \(z\) axis. Each bar is one number \(Y_\ell^m(R\,\hat{\mathbf{r}}_{ij})\). When the edge lies on the axis, only the bar with \(m = 0\) survives in each degree." %}
 
 With a single nonzero filter component per degree, most of the sum disappears. An output of order $$m$$ now depends only on inputs of order $$m$$ and $$-m$$. For each order, what remains is a learned linear map from input degrees to output degrees, which costs $$O(L^2)$$. With $$O(L)$$ orders, the total is $$O(L^3)$$. Rotating the features into the edge frame and back also costs $$O(L^3)$$, because each $$D^{(\ell)}(R)$$ acts on its own degree.
 

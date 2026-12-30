@@ -80,12 +80,13 @@ def mix(folder):
     swing = VIEW + 0.55 * UP
     small = [place(2.3 * (k - 2), 2.05) for k in range(5)]
     large = [place(-2.75, -1.45), place(2.75, -1.45)]
-    peak, radius, tone, rods, weights, done = BASIS[2][:, 2].max(), [], [], [], [], []
+    peak, radius, tone, rods, weights, done, matrix = BASIS[2][:, 2].max(), [], [], [], [], [], []
     for f in range(1 + 5 * ADD + TUMBLE):
         u = np.clip((f - np.arange(5) * ADD) / ADD, 0, 1)               # how much of each term has been added
         u = 3 * u ** 2 - 2 * u ** 3
         spin = turn(swing, 2 * np.pi * max(f - 5 * ADD, 0) / (TUMBLE + 1))
-        c = wigner(2, spin @ start)[:, 2]
+        matrix.append(wigner(2, spin @ start))
+        c = matrix[-1][:, 2]
         parts = [BASIS[2][:, k] * c[k] for k in range(5)] + [BASIS[2] @ (u * c), BASIS[2] @ c]
         size = [0.72] * 5 + [1.12] * 2
         radius.append([r * (1 + 0.42 * v / peak) for r, v in zip(size, parts)])
@@ -94,9 +95,16 @@ def mix(folder):
         rods.append([[*(p - 1.95 * n), *(p + 1.95 * n)] for p in large])
         weights.append(c), done.append(u)
     print("coefficients at the start", weights[0].round(2), "sum of squares", np.sum(weights[0] ** 2).round(12))
-    np.savez(Path(folder) / "mix_numbers.npz", weights=weights, done=done)
+    np.savez(Path(folder) / "mix_numbers.npz", weights=weights, done=done, matrix=matrix)
     scene(folder, "mix", (1440, 790), 12.0, blob_center=small + large, blob_radius=radius, blob_tone=tone,
           rod=rods, rod_color=[INK] * 2, rod_width=[0.03] * 2)
+
+
+def upright(folder):
+    """The shape of `mix` before it is turned."""
+    v, n = BASIS[2][:, 2] / BASIS[2][:, 2].max(), np.array([0, 0, 1.95])
+    scene(folder, "upright", (900, 900), 4.4, blob_center=[place(0)], blob_radius=[[1.12 * (1 + 0.42 * v)]], blob_tone=[[1.25 * v]],
+          rod=[[[*-n, *n]]], rod_color=[INK], rod_width=[0.03])
 
 
 def stretch(folder, frames=60):
@@ -186,14 +194,17 @@ def pieces(folder, frames=72):
           rod_color=[GREY] * 12 + [PURPLE] * 3 + [AMBER] * 3, rod_width=[0.013] * 12 + [0.035] * 6)
 
 
+NEIGHBORS, NEIGHBOR_AXIS = [[1.0, 0.1, 0.35], [-0.55, 0.75, 0.55], [0.15, -0.1, -1.0]], (0.3, -0.25, 1.0)
+
+
 def neighbors(folder, frames=90, cutoffs=(1, 2, 4)):
     """What an atom receives from its neighbors when the angular detail is cut at L."""
-    atoms = np.array([[1.0, 0.1, 0.35], [-0.55, 0.75, 0.55], [0.15, -0.1, -1.0]])
+    atoms = np.array(NEIGHBORS)
     atoms /= np.linalg.norm(atoms, axis=1, keepdims=True)
     centers = [place(3.7 * (k - 1)) for k in range(3)]
     radius, tone, balls, rods = [], [], [], []
     for f in range(frames):
-        now = atoms @ turn((0.3, -0.25, 1.0), 2 * np.pi * f / frames).T
+        now = atoms @ turn(NEIGHBOR_AXIS, 2 * np.pi * f / frames).T
         shapes = []
         for top in cutoffs:
             value = sum(BASIS[l] @ harmonics(l, now).sum(0) for l in range(top + 1))
@@ -300,7 +311,7 @@ def forces(folder, frames=90, samples=6000):
           arrow_width=[0.05] * 6 + [0.035] * 3)
 
 
-ALL = dict(pyramid=pyramid, mix=mix, stretch=stretch, table=table, pieces=pieces, neighbors=neighbors, align=align, forces=forces)
+ALL = dict(pyramid=pyramid, mix=mix, upright=upright, stretch=stretch, table=table, pieces=pieces, neighbors=neighbors, align=align, forces=forces)
 if __name__ == "__main__":
     Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or ALL:
