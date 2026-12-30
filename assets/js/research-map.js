@@ -1,228 +1,170 @@
+/* Homepage research map: places the linked paper list around one straight track per domain. */
 (function () {
   "use strict";
-  const root = document.querySelector(".research-map");
+  const STEP = 20; // vertical rhythm: one paper every 20px, alternating sides
+  const TWO_SIDED = 660;
+
+  /* Pure geometry for the two-sided map. Items are years ({ year: true }) or papers ({ lanes, multi }), newest first. */
+  function layout(items, width) {
+    const two = width >= TWO_SIDED,
+      wide = width >= 900,
+      inline = width >= 1060; // room for domain names beside the paper name
+    const gap = wide ? 17 : two ? 15 : 11,
+      pad = two ? 10 : 5,
+      air = wide ? 22 : two ? 20 : 16,
+      network = gap * 7 + pad * 2,
+      left = two ? (width - network) / 2 : 0;
+    const metrics = { two, wide, inline, network, air, left, x: (lane) => left + pad + lane * gap };
+    if (!two) return { ...metrics, positions: null, height: null };
+    const free = [0, 0]; // first row each side can use after a two-line entry
+    let y = 16,
+      side = 0,
+      started = false;
+    const positions = items.map((item) => {
+      if (item.year) {
+        if (started) y += 38;
+        started = true;
+        side = 0;
+        return { top: y - (wide ? 17 : 24) };
+      }
+      side = 1 - side;
+      y = Math.max(y, free[side]);
+      free[side] = y + (item.multi && !inline ? 47 : 0);
+      const position = { y, side };
+      y += STEP;
+      return position;
+    });
+    return { ...metrics, positions, height: y + 10 };
+  }
+
+  if (typeof module !== "undefined" && module.exports) module.exports = { layout, STEP, TWO_SIDED };
+  const root = typeof document !== "undefined" && document.querySelector(".research-map");
   if (!root) return;
-  const model = window.ResearchMapModel;
-  const element = (tag, text, className) => {
-    const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
-    if (className) node.className = className;
-    return node;
-  };
+
+  const NS = "http://www.w3.org/2000/svg",
+    YEAR = 31557600000;
   const vector = (tag, attributes = {}) => {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    const node = document.createElementNS(NS, tag);
     Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
     return node;
   };
-  const figure = root.querySelector(".rm-vertical"),
-    legend = root.querySelector(".rm-legend");
-  let data, tooltip;
-  let stations = [],
-    connections = [],
-    captions = [],
-    ideas = [];
-  let hoverAnchor, hoverPaper, hoverConnection, hideTimer;
-  const nickname = (work) => work.map_label || work.label;
-  const venueYears = (work) => work.publications.map((p) => `${p.venue} ${p.year}`).join(" · ");
-  const firstVenue = model.firstVenue;
+  const map = root.querySelector(".rm-map"),
+    list = root.querySelector(".rm-rows"),
+    legend = root.querySelector(".rm-legend"),
+    keys = [...legend.querySelectorAll("button")],
+    colors = keys.map((key) => key.dataset.color);
+  const items = [...list.children].map((node) => {
+    if (node.classList.contains("rm-year")) return { node, year: true };
+    const lanes = node.dataset.lanes.split(" ").map(Number);
+    return { node, lanes, multi: lanes.length > 1, led: node.classList.contains("rm-led"), date: Date.parse(node.dataset.date) };
+  });
+  const papers = items.filter((item) => !item.year);
+  const network = vector("svg", { "aria-hidden": "true", class: "rm-network" });
+  map.prepend(network);
 
-  function hideTooltip() {
-    clearTimeout(hideTimer);
-    if (!hoverAnchor) return;
-    hoverAnchor?.removeAttribute("aria-describedby");
-    hoverAnchor = hoverPaper = hoverConnection = null;
-    if (tooltip) tooltip.hidden = true;
-    updateHighlights();
+  let focus = null;
+  function paint(lanes = focus === null ? null : [focus]) {
+    for (const mark of network.querySelectorAll("[data-lanes]"))
+      mark.classList.toggle("rm-off", Boolean(lanes) && !mark.dataset.lanes.split(" ").some((lane) => lanes.includes(Number(lane))));
+    for (const paper of papers) paper.node.classList.toggle("rm-off", focus !== null && !paper.lanes.includes(focus));
   }
-  function scheduleHide() {
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(hideTooltip, 180);
-  }
-  function viewportBottom() {
-    const top = innerWidth < 992 ? legend.getBoundingClientRect().top : innerHeight;
-    return top > 0 && top < innerHeight ? top : innerHeight;
-  }
-  function positionTooltip(event) {
-    if (!hoverAnchor || tooltip.hidden) return;
-    const anchor = (hoverAnchor.querySelector(".rm-hit") || hoverAnchor).getBoundingClientRect(),
-      bottom = viewportBottom();
-    if (anchor.bottom < 0 || anchor.top > bottom) {
-      hideTooltip();
-      return;
-    }
-    const x = Number.isFinite(event?.clientX) ? event.clientX : anchor.left + anchor.width / 2;
-    const y = Math.max(24, Math.min(bottom - 24, Number.isFinite(event?.clientY) ? event.clientY : anchor.top + anchor.height / 2));
-    tooltip.style.maxHeight = `${bottom * 0.76}px`;
-    let box = tooltip.getBoundingClientRect();
-    const rightFits = x + 18 + box.width <= innerWidth - 12,
-      leftFits = x - box.width - 18 >= 12;
-    let left = rightFits ? x + 18 : x - box.width - 18,
-      top = y + 18;
-    if (!rightFits && !leftFits) {
-      // A full abstract can be taller than either side of its station. Reserve
-      // a clear vertical side and scroll the card rather than cover the link.
-      const above = y - 30,
-        below = bottom - y - 30,
-        useAbove = above > below;
-      tooltip.style.maxHeight = `${Math.min(bottom * 0.76, Math.max(above, below))}px`;
-      box = tooltip.getBoundingClientRect();
-      left = x - box.width / 2;
-      top = useAbove ? y - box.height - 18 : y + 18;
-    } else if (top + box.height > bottom - 12) top = y - box.height - 18;
-    tooltip.style.left = `${Math.max(12, Math.min(left, innerWidth - box.width - 12))}px`;
-    tooltip.style.top = `${Math.max(12, Math.min(top, bottom - box.height - 12))}px`;
-  }
-  function showTooltip(anchor, item, kind, event) {
-    clearTimeout(hideTimer);
-    hoverAnchor?.removeAttribute("aria-describedby");
-    hoverAnchor = anchor;
-    anchor.setAttribute("aria-describedby", tooltip.id);
-    tooltip.replaceChildren();
-    hoverPaper = kind === "paper" ? item.id : null;
-    hoverConnection = kind === "paper" ? null : item;
-    if (kind === "paper") {
-      tooltip.append(
-        element("div", item.title, "rm-tooltip-title"),
-        element("div", item.authors.join(", "), "rm-tooltip-authors"),
-        element("div", venueYears(item), "rm-tooltip-meta"),
-        element("div", item.abstract, "rm-tooltip-abstract")
-      );
-    } else {
-      tooltip.append(element("div", item.label, "rm-tooltip-title"));
-      if (kind === "idea") tooltip.append(element("div", item.explanation, "rm-tooltip-idea-explanation"));
-      for (const id of [item.from, item.to]) {
-        const work = data.workById.get(id);
-        tooltip.append(paperLink(work));
-        if (kind === "connection") tooltip.append(element("div", work.contribution || work.summary, "rm-tooltip-approach"));
+
+  function draw() {
+    const width = map.clientWidth,
+      m = layout(items, width);
+    map.classList.toggle("rm-two", m.two);
+    map.classList.toggle("rm-inline", m.inline);
+    map.style.setProperty("--rm-net", `${m.network + (m.two ? 0 : m.air)}px`);
+    items.forEach((item, i) => {
+      item.node.removeAttribute("style");
+      item.node.classList.remove("rm-left");
+      item.side = 1;
+      if (!m.two) return;
+      const { top, y, side } = m.positions[i];
+      if (item.year) {
+        item.node.style.top = `${top}px`;
+        return;
       }
+      Object.assign(item, { y, side });
+      item.node.style.top = `${y - 11}px`;
+      item.node.style[side ? "left" : "right"] = `${(width + m.network) / 2 + m.air}px`;
+      item.node.classList.toggle("rm-left", !side);
+    });
+    list.style.height = m.two ? `${m.height}px` : "";
+    if (!m.two) for (const paper of papers) paper.y = paper.node.offsetTop + 11;
+
+    const height = list.offsetHeight;
+    Object.entries({ width, height, viewBox: `0 0 ${width} ${height}` }).forEach(([name, value]) => network.setAttribute(name, value));
+    const leaders = vector("g"),
+      tracks = vector("g", { "stroke-linecap": "round", "stroke-width": m.wide ? 2.5 : 2.2 }),
+      stations = vector("g");
+    for (const { lanes, side, y, led } of papers) {
+      const lane = side ? lanes[lanes.length - 1] : lanes[0],
+        end = m.two ? (side ? m.left + m.network + m.air - 9 : m.left - m.air + 9) : m.network + m.air - 8;
+      leaders.append(
+        vector("line", { x1: m.x(lane), x2: end, y1: y, y2: y, stroke: colors[lane], "stroke-opacity": led ? 0.42 : 0.22, "data-lanes": lanes.join(" ") })
+      );
     }
-    tooltip.hidden = false;
-    updateHighlights();
-    positionTooltip(event);
-  }
-  function paperLink(work) {
-    const link = element("a", `${nickname(work)} · ${firstVenue(work)}`, "rm-tooltip-paper");
-    link.href = model.paperUrl(work);
-    link.target = "_blank";
-    link.rel = "external nofollow noopener";
-    return link;
-  }
-  function bindHover(node, item, kind, pointerNode = node) {
-    let pointer;
-    const pointerPosition = (event) => (pointer = { clientX: event.clientX, clientY: event.clientY });
-    pointerNode.addEventListener("pointerenter", (event) => showTooltip(pointerNode, item, kind, pointerPosition(event)));
-    pointerNode.addEventListener("pointermove", (event) => positionTooltip(pointerPosition(event)));
-    pointerNode.addEventListener("pointerleave", () => {
-      pointer = null;
-      scheduleHide();
+    colors.forEach((color, lane) => {
+      const stops = papers.filter((paper) => paper.lanes.includes(lane)),
+        track = vector("g", { "data-lanes": lane, stroke: color });
+      stops.slice(1).forEach((stop, i) => {
+        const quiet = stops[i].date - stop.date > 2 * YEAR; // a long pause in a domain
+        track.append(
+          vector("line", {
+            x1: m.x(lane),
+            x2: m.x(lane),
+            y1: stops[i].y,
+            y2: stop.y,
+            ...(quiet ? { "stroke-width": 1, "stroke-opacity": 0.35 } : {}),
+          })
+        );
+      });
+      tracks.append(track);
     });
-    node.addEventListener("focus", () => {
-      const mark = (node.querySelector(".rm-hit") || node).getBoundingClientRect(),
-        top = document.body.classList.contains("fixed-top-nav") ? 73 : 16,
-        bottom = viewportBottom();
-      if (mark.top < top) window.scrollBy(0, mark.top - top);
-      else if (mark.bottom > bottom - 24) window.scrollBy(0, mark.bottom - bottom + 24);
-      showTooltip(node, item, kind, pointer);
-    });
-    node.addEventListener("blur", scheduleHide);
-  }
-  function updateHighlights() {
-    const selected = hoverPaper ? data.ideas.filter((idea) => [idea.from, idea.to].includes(hoverPaper)) : [];
-    const related = new Set(selected.flatMap((idea) => [idea.from, idea.to]));
-    const ids = new Set(selected.map((idea) => idea.id));
-    ideas.forEach(({ node, idea }) => {
-      node.dataset.highlighted = String(ids.has(idea.id) || hoverConnection?.id === idea.id);
-    });
-    stations.forEach(({ node, work }) => {
-      const highlighted = String(
-        related.has(work.id) || work.id === hoverPaper || Boolean(hoverConnection && [hoverConnection.from, hoverConnection.to].includes(work.id))
-      );
-      if (node.dataset.highlighted !== highlighted) node.dataset.highlighted = highlighted;
-    });
-    captions.forEach(({ node, work }) => {
-      const highlighted = String(
-        related.has(work.id) || work.id === hoverPaper || Boolean(hoverConnection && [hoverConnection.from, hoverConnection.to].includes(work.id))
-      );
-      if (node.dataset.highlighted !== highlighted) node.dataset.highlighted = highlighted;
-    });
-    connections.forEach(({ node, connection }) => {
-      const highlighted = String(
-        connection.id === hoverConnection?.id || Boolean(hoverPaper && [connection.from, connection.to].includes(hoverPaper))
-      );
-      if (node.dataset.highlighted !== highlighted) node.dataset.highlighted = highlighted;
-    });
-  }
-  function bindOverview() {
-    // Geometry is computed by the generator. Reuse its SVG rather than solving
-    // and rendering the same layout again on the browser's main thread.
-    const works = [...figure.querySelectorAll(".rm-static-paper")].map((node) => {
-      const work = data.workById.get(node.dataset.work);
-      node.classList.replace("rm-static-paper", "rm-work");
-      node.setAttribute("tabindex", "0");
-      node.querySelector("title")?.remove();
-      bindHover(node, work, "paper");
-      return { node, work };
-    });
-    const lines = [...figure.querySelectorAll(".rm-connection")].map((node) => {
-      const theme = data.themeById.get(node.closest(".rm-route").dataset.theme);
-      const connection = { id: node.dataset.connection, from: node.dataset.from, to: node.dataset.to, label: theme.label };
-      node.querySelector("title")?.remove();
-      node.append(vector("path", { class: "rm-connection-hit", d: node.querySelector(".rm-connection-path").getAttribute("d") }));
-      node.setAttribute("tabindex", "0");
-      node.setAttribute("role", "img");
-      node.setAttribute("aria-label", connection.label);
-      bindHover(node, connection, "connection");
-      return { node, connection };
-    });
-    const descriptions = [...figure.querySelectorAll(".rm-paper-caption")].map((node) => {
-      const work = data.workById.get(node.dataset.work);
-      bindHover(node.querySelector(".rm-caption-link"), work, "paper", node);
-      return { node, work };
-    });
-    const concepts = [...figure.querySelectorAll(".rm-idea")].map((node) => {
-      const idea = data.ideaById.get(node.dataset.idea);
-      node.querySelector("title")?.remove();
-      node.setAttribute("tabindex", "0");
-      bindHover(node, idea, "idea");
-      return { node, idea };
-    });
-    return { stations: works, connections: lines, captions: descriptions, ideas: concepts };
-  }
-  window.addEventListener("scroll", () => positionTooltip(), { passive: true });
-  window.addEventListener("resize", () => {
-    // CSS changes only the label treatment. Station geometry and scroll
-    // position remain the same across the desktop breakpoint.
-    if (hoverAnchor?.closest(".rm-paper-caption") && innerWidth < 992) hideTooltip();
-    else positionTooltip();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") hideTooltip();
-  });
-  async function initialize() {
-    try {
-      const response = await fetch(root.dataset.source);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      data = model.prepare(await response.json());
-      tooltip = element("div", undefined, "rm-tooltip");
-      tooltip.id = "research-map-tooltip";
-      tooltip.setAttribute("role", "tooltip");
-      tooltip.hidden = true;
-      tooltip.addEventListener("pointerenter", () => clearTimeout(hideTimer));
-      tooltip.addEventListener("pointerleave", scheduleHide);
-      tooltip.addEventListener("focusin", () => clearTimeout(hideTimer));
-      tooltip.addEventListener("focusout", scheduleHide);
-      root.append(tooltip);
-      root.querySelector(".rm-static").classList.replace("rm-static", "rm-interactive");
-      ({ stations, connections, captions, ideas } = bindOverview());
-      root.dataset.layout = "vertical";
-      root.querySelector(".rm-load-status").hidden = true;
-      const url = model.writeUrl(location.href, { offset: 0 }).href;
-      if (url !== location.href) history.replaceState({}, "", url);
-      root.dataset.ready = "true";
-    } catch (error) {
-      root.querySelector(".rm-load-status").textContent = "Interactive map unavailable.";
-      console.error("Research map:", error);
+    for (const { lanes, y, multi, led } of papers) {
+      const station = vector("g", { "data-lanes": lanes.join(" "), class: "rm-station" });
+      if (multi) {
+        const r = m.wide ? 7 : 6.4,
+          first = m.x(lanes[0]),
+          last = m.x(lanes[lanes.length - 1]);
+        station.append(
+          vector("rect", { class: led ? "rm-bar rm-bar-led" : "rm-bar", x: first - r, y: y - r, width: last - first + 2 * r, height: 2 * r, rx: r })
+        );
+        for (const lane of lanes) station.append(vector("circle", { cx: m.x(lane), cy: y, r: led ? 3.6 : 3, fill: colors[lane] }));
+      } else station.append(vector("circle", { class: "rm-stop", cx: m.x(lanes[0]), cy: y, r: led ? 5.2 : 4, fill: colors[lanes[0]] }));
+      stations.append(station);
     }
+    network.replaceChildren(leaders, tracks, stations);
+    paint();
+    root.dataset.ready = "true";
   }
-  initialize();
+
+  keys.forEach((key, lane) =>
+    key.addEventListener("click", () => {
+      focus = focus === lane ? null : lane;
+      keys.forEach((other, i) => other.setAttribute("aria-pressed", String(i === focus)));
+      legend.classList.toggle("rm-filtering", focus !== null);
+      paint();
+    })
+  );
+  const highlight = (event) => {
+    const row = event.target.closest(".rm-row");
+    if (row && focus === null) paint(papers.find((paper) => paper.node === row).lanes);
+  };
+  const clear = () => paint();
+  list.addEventListener("pointerover", highlight);
+  list.addEventListener("pointerleave", clear);
+  list.addEventListener("focusin", highlight);
+  list.addEventListener("focusout", clear);
+
+  let drawn = 0;
+  const observer = new ResizeObserver(() => {
+    if (map.clientWidth && map.clientWidth !== drawn) {
+      drawn = map.clientWidth;
+      draw();
+    }
+  });
+  observer.observe(map);
+  document.fonts?.ready.then(draw);
 })();

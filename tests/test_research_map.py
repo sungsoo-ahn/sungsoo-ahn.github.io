@@ -14,6 +14,7 @@ class ResearchMapTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data, cls.publications, cls.pool = map_module.load_inputs()
+        cls.group = map_module.group_names(map_module.load_homepage())
 
     def errors_for(self, mutate):
         data = copy.deepcopy(self.data)
@@ -26,7 +27,7 @@ class ResearchMapTests(unittest.TestCase):
 
     def test_corpus_and_reports_are_consistent(self):
         self.assertEqual(map_module.validate(self.data, self.publications, self.pool), [])
-        reports = map_module.render_reports(self.data, self.publications, self.pool)
+        reports = map_module.render_reports(self.data, self.publications, self.pool, self.group)
         for path, name in map_module.REPORTS.items():
             self.assertEqual((ROOT / path).read_text(), reports[name])
 
@@ -116,74 +117,81 @@ class ResearchMapTests(unittest.TestCase):
             errors = self.errors_for(lambda d: next(w for w in d['works'] if w['id'] == 'bae2026kfold')['chronology']['events'][0].pop(field))
             self.assertTrue(any(message in error for error in errors))
 
-    def test_fallback_includes_all_papers_and_only_adjacent_segments(self):
-        figures = ET.fromstring(map_module.render_overview(self.data, self.publications))
-        overview = figures.find("div[@class='rm-vertical']")
-        layout = map_module.timeline_layout(self.data, self.publications)
-        stations = [node for node in overview.iter('a') if node.get('class') == 'rm-static-paper rm-themed']
-        self.assertEqual(len(stations), len(self.data['works']))
-        for station in stations:
-            work = next(work for work in self.data['works'] if work['id'] == station.get('data-work'))
-            self.assertEqual(station.get('href'), layout['paper_urls'][work['id']])
-            self.assertEqual(station.get('target'), '_blank')
-            abstract = next(pub['abstract'] for pub in self.publications if pub['id'] in work['publication_ids'] and pub.get('abstract'))
-            self.assertIn(abstract, station.find('title').text)
-            self.assertEqual(station.get('aria-label'), next(pub['title'] for pub in self.publications if pub['id'] == work['publication_ids'][0]))
-            self.assertIn('noopener', station.get('rel'))
-            geometry = next(item for item in layout['vertical']['stations'] if item['id'] == station.get('data-instance'))
-            self.assertEqual(float(station.get('data-x')), geometry['x'])
-            self.assertEqual(float(station.get('data-y')), geometry['y'])
-        mask = next(station for station in stations if station.get('data-work') == 'seong2026discovering')
-        self.assertIn('Human-AI Co-discovery system', mask.find('title').text)
-        self.assertEqual(len([node for node in overview.iter('g') if node.get('class') == 'rm-idea' and not node.get('hidden')]), 14)
+    def rows(self, data=None, group=None):
+        overview = ET.fromstring(map_module.render_overview(data or self.data, self.publications, group or self.group))
+        return overview, [node for node in overview if node.get('class').startswith('rm-row')]
 
-        self.assertEqual({node.get('data-work') for node in stations}, {work['id'] for work in self.data['works']})
-        self.assertIsNone(figures.find("div[@class='rm-horizontal']"))
-        self.assertTrue(all(float(node.get('data-y')) == next(station['y'] for station in layout['vertical']['stations'] if station['id'] == node.get('data-instance')) for node in stations))
-        self.assertEqual(len([node for node in overview.iter('svg') if node.get('class') == 'rm-network']), 1)
-        self.assertEqual(layout['vertical']['width'], 300)
-        for theme_row in layout['vertical']['rows']:
-            theme = theme_row['theme']['id']
-            route = next(node for node in overview.iter('g') if node.get('data-theme') == theme)
-            members = theme_row['stations']
-            edges = [node for node in route.iter('g') if node.get('class') == 'rm-connection']
-            self.assertEqual([(node.get('data-from'), node.get('data-to')) for node in edges],
-                             [(a['id'], b['id']) for a, b in zip(members, members[1:])])
-        self.assertEqual(len([node for node in overview.iter('text') if node.get('class') == 'rm-work-label rm-compact-label']), len(self.data['works']))
-        markers = [node for node in overview.iter() if node.get('class') == 'rm-station']
-        self.assertEqual(len(markers), len(self.data['works']))
-        self.assertTrue(all(node.tag == 'circle' and node.get('r') == '9' for node in markers))
-        self.assertTrue(all(node.get('r') == '16' for node in overview.iter('circle') if node.get('class') == 'rm-hit'))
-        self.assertNotIn('rm-timeline-axis', map_module.render_overview(self.data, self.publications))
-        self.assertNotIn('rm-row-heading', map_module.render_overview(self.data, self.publications))
-        self.assertNotIn('rm-identity-path', map_module.render_overview(self.data, self.publications))
-        self.assertTrue(all('A' not in node.get('d', '') for node in overview.iter('path') if node.get('class') == 'rm-connection-path'))
-        legend = ET.fromstring('<div>' + map_module.render_legend(self.data, self.publications) + '</div>')
-        self.assertEqual(len([node for node in legend.iter('span') if node.get('data-theme')]), 8)
-        self.assertEqual(len([node for node in legend.iter('span') if node.get('data-contribution')]), 0)
-        genetic = next(work for work in self.data['works'] if work['id'] == 'ahn2020guiding')
-        self.assertLess(layout['x_by_id']['ahn2015minimum'], layout['x_by_id'][genetic['id']])
+    def test_homepage_lists_every_work_once_newest_first(self):
+        overview, rows = self.rows()
+        self.assertEqual(sorted(row.get('data-work') for row in rows), sorted(work['id'] for work in self.data['works']))
+        dates = [row.get('data-date') for row in rows]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        self.assertEqual([node.find('h3').text for node in overview if node.get('class') == 'rm-year'],
+                         ['2026', '2025', '2024', '2023', '2022', '2015 to 2021'])
+        for row in rows:
+            work = next(work for work in self.data['works'] if work['id'] == row.get('data-work'))
+            paper = map_module.editions(work, self.publications)[0]
+            link = row.find('.//a')
+            self.assertEqual(link.text, work['map_label'])
+            self.assertEqual(link.get('title'), paper['title'])
+            self.assertEqual(row.find(".//span[@class='rm-venue']").text, f'{paper["venue"]} {paper["year"]}')
+            self.assertNotIn('openreview.net', link.get('href'))
 
-    def test_vertical_fallback_has_one_caption_and_station_per_work(self):
-        figures = ET.fromstring(map_module.render_overview(self.data, self.publications))
-        vertical = figures.find("div[@class='rm-vertical']")
-        stations = list(vertical.iter('a'))
-        icons = [node for node in stations if node.get('class') == 'rm-static-paper rm-themed']
-        captions = [node for node in vertical.iter('div') if node.get('class') == 'rm-paper-caption rm-themed']
-        self.assertEqual(len(icons), len(self.data['works']))
-        self.assertEqual(len(captions), len(self.data['works']))
-        self.assertEqual(len(list(vertical.iter('text'))), 2 * len(self.data['works']))
-        self.assertEqual(len([node for node in vertical.iter('g') if node.get('class') == 'rm-connection']), 99)
-        for caption in captions:
-            work = next(work for work in self.data['works'] if work['id'] == caption.get('data-work'))
-            summary = caption.find("div[@class='rm-caption-summary']")
-            self.assertEqual(' '.join(''.join(summary.itertext()).split()), work['summary'])
-            name = caption.find(".//a[@class='rm-caption-link']")
-            self.assertEqual(' '.join(''.join(name.itertext()).split()), work['map_label'])
-            icon = next(node for node in icons if node.get('data-work') == work['id'])
-            self.assertEqual(name.get('href'), icon.get('href'))
-            abstract = next(pub['abstract'] for pub in self.publications if pub['id'] in work['publication_ids'] and pub.get('abstract'))
-            self.assertIn(abstract, icon.find('title').text)
+    def test_tracks_use_central_domains_in_legend_order(self):
+        _, rows = self.rows()
+        keys = ET.fromstring('<div>' + map_module.render_legend(self.data) + '</div>').findall('button')
+        labels = [key.get('aria-label') for key in keys]
+        themes = {theme['id']: theme for theme in self.data['taxonomy']}
+        self.assertEqual({theme for theme in themes if themes[theme]['kind'] == 'domain' and themes[theme]['map_role'] == 'major'}, set(map_module.LANES))
+        for row in rows:
+            work = next(work for work in self.data['works'] if work['id'] == row.get('data-work'))
+            lanes = [int(lane) for lane in row.get('data-lanes').split()]
+            self.assertEqual(lanes, sorted(lanes))
+            central = {themes[m['theme']]['map_label'] for m in work['memberships'] if m['theme'] in map_module.LANES and m['role'] == 'central'}
+            self.assertEqual({labels[lane] for lane in lanes}, central)
+            self.assertEqual([node.text for node in row.iter('b')], [labels[lane] for lane in lanes])
+            self.assertEqual('rm-multi' in row.get('class'), len(lanes) > 1)
+
+    def test_emphasis_follows_authorship(self):
+        led = map_module.is_group_led
+        group = {'Student One'}
+        self.assertTrue(led(['Sungsoo Ahn', 'Other'], group))
+        self.assertTrue(led(['Other', 'Sungsoo Ahn†'], group))
+        self.assertTrue(led(['Student One', 'Sungsoo Ahn', 'Other'], group))
+        self.assertTrue(led(['Other*', 'Student One*', 'Sungsoo Ahn', 'Other'], group))
+        self.assertFalse(led(['Other', 'Student One', 'Sungsoo Ahn', 'Other'], group))
+        self.assertNotIn('Minsu Kim', self.group)
+        _, rows = self.rows()
+        names = {row.find('.//a').text: 'rm-led' in row.get('class') for row in rows}
+        for name in ('VS / AVI', 'Adaptive Teachers', 'LS-GFN', 'BootGen', 'K-Fold'):
+            self.assertFalse(names[name], name)
+        for name in ('LED-GFN', 'SGDS', 'MADField', 'Blossom-BP'):
+            self.assertTrue(names[name], name)
+
+    def test_paper_links_prefer_bibliographic_then_reviewed_arxiv(self):
+        work = {'publication_ids': ['a'], 'sources': [{'url': 'https://arxiv.org/pdf/2401.00001v2.pdf'}]}
+        paper = {'id': 'a', 'year': 2024, 'html': 'https://openreview.net/forum?id=x'}
+        self.assertEqual(map_module.paper_url(work, [{**paper, 'arxiv': '2402.00002'}]), 'https://arxiv.org/abs/2402.00002')
+        self.assertEqual(map_module.paper_url(work, [paper]), 'https://arxiv.org/abs/2401.00001v2')
+        work['sources'] = [{'url': 'https://openreview.net/pdf?id=x'}]
+        self.assertEqual(map_module.paper_url(work, [paper]), '/publications/#a')
+        self.assertEqual(map_module.paper_url(work, [{**paper, 'html': 'https://example.org/p'}]), 'https://example.org/p')
+
+    def test_track_colors_are_distinct_and_visible_on_white(self):
+        colors = [theme['display_color'] for theme in self.data['taxonomy'] if theme['id'] in map_module.LANES]
+        self.assertEqual(len(set(colors)), len(map_module.LANES))
+        for color in colors:
+            channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+            luminance = sum(v * weight for v, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+            self.assertGreaterEqual(1.05 / (luminance + 0.05), 3, color)
+
+    def test_members_have_links_and_existing_photos(self):
+        homepage = map_module.load_homepage()
+        for member in homepage['members']:
+            self.assertTrue(member['url'].startswith('https://'), member['name'])
+            if 'photo' in member:
+                self.assertTrue((ROOT / 'assets/img/members' / member['photo']).is_file(), member['photo'])
 
     def test_display_names_are_required_and_do_not_replace_scientific_names(self):
         errors = self.errors_for(lambda data: data['works'][0].pop('map_label'))
@@ -231,8 +239,8 @@ class ResearchMapTests(unittest.TestCase):
             for key in ('x', 'y', 'overview'):
                 item.pop(key, None)
         self.assertEqual(map_module.validate(data, self.publications, self.pool), [])
-        self.assertEqual(map_module.render_overview(data, self.publications),
-                         map_module.render_overview(self.data, self.publications))
+        self.assertEqual(map_module.render_overview(data, self.publications, self.group),
+                         map_module.render_overview(self.data, self.publications, self.group))
 
 
 if __name__ == '__main__':

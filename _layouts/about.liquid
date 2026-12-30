@@ -1,74 +1,72 @@
 ---
 layout: default
 ---
-<div class="post">
-  <article>
-    {% if page.profile %}
-      <div class="profile float-{% if page.profile.align == 'left' %}left{% else %}right{% endif %}">
-        {% if page.profile.image %}
-          {% assign profile_image_path = page.profile.image | prepend: 'assets/img/' %}
-          {% if page.profile.image_circular %}
-            {% assign profile_image_class = 'img-fluid z-depth-1 rounded-circle' %}
-          {% else %}
-            {% assign profile_image_class = 'img-fluid z-depth-1
-      rounded' %}
-          {% endif %}
-          {% capture sizes %}(min-width: {{ site.max_width }}) {{ site.max_width | minus: 30 | times: 0.3}}px, (min-width: 576px)
-      30vw, 95vw"{% endcapture %}
-          {%
-            include figure.liquid loading="eager" path=profile_image_path class=profile_image_class sizes=sizes alt=page.profile.image
-            cache_bust=true
-          %}
-        {% endif %}
-        {% if page.profile.more_info %}
-          <div class="more-info">{{ page.profile.more_info }}</div>
-        {% endif %}
-      </div>
+<div class="home">
+  <header>
+    <h1>{{ site.first_name }} {{ site.last_name }}</h1>
+    <nav aria-label="Site">
+      {% assign nav_pages = site.pages | where: 'nav', true | sort: 'title' | sort: 'nav_order' %}
+      {% for item in nav_pages %}
+        <a href="{{ item.url | relative_url }}">{{ item.nav_title | default: item.title | capitalize }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+
+  <div class="home-intro">
+    <div>
+      {{ content }}
+      <nav aria-label="Profile links">
+        <a href="mailto:{{ site.data.socials.email }}">Email</a>
+        <a href="{{ site.data.socials.cv_pdf | relative_url }}">CV</a>
+        <a href="https://scholar.google.com/citations?user={{ site.data.socials.scholar_userid }}">Google Scholar</a>
+      </nav>
+    </div>
+    {% if page.profile.image %}
+      <img
+        class="home-portrait"
+        src="{{ page.profile.image | prepend: '/assets/img/' | relative_url | bust_file_cache }}"
+        alt="{{ site.first_name }} {{ site.last_name }}"
+        width="332"
+        height="415"
+      >
     {% endif %}
+  </div>
 
-    <div class="clearfix">{{ content }}</div>
+  <!-- News -->
+  {% if page.announcements and page.announcements.enabled %}
+    <h2>
+      <a href="{{ '/news/' | relative_url }}">News</a>
+    </h2>
+    {% include news.liquid limit=true %}
+  {% endif %}
 
-    <!-- News -->
-    {% if page.announcements and page.announcements.enabled %}
-      <h2>
-        <a href="{{ '/news/' | relative_url }}" style="color: inherit">news</a>
-      </h2>
-      {% include news.liquid limit=true %}
-    {% endif %}
+  <!-- Latest posts -->
+  {% if page.latest_posts and page.latest_posts.enabled %}
+    <h2>
+      <a href="{{ '/blog/' | relative_url }}">Latest posts</a>
+    </h2>
+    {% include latest_posts.liquid %}
+  {% endif %}
 
-    <!-- Latest posts -->
-    {% if page.latest_posts and page.latest_posts.enabled %}
-      <h2>
-        <a href="{{ '/blog/' | relative_url }}" style="color: inherit">latest posts</a>
-      </h2>
-      {% include latest_posts.liquid %}
-    {% endif %}
+  <!-- Members -->
+  {% if page.show_members %}
+    {% include members.liquid %}
+  {% endif %}
 
-    <!-- Members -->
-    {% if page.show_members %}
-      <h2>Members</h2>
-      {{ page.members_content | markdownify }}
-    {% endif %}
+  <!-- Research -->
+  {% if page.research_map %}
+    {% include research_map.liquid %}
+  {% elsif page.selected_papers %}
+    <h2>Research</h2>
+    {% include selected_papers.liquid %}
+  {% endif %}
 
-    <!-- Research -->
-    {% if page.research_map %}
-      {% include research_map.liquid %}
-    {% elsif page.selected_papers %}
-      <h2>Selected Highlights</h2>
-      {% include selected_papers.liquid %}
-    {% endif %}
+  <!-- Social -->
+  {% if page.social %}
+    <div class="social">
+      <div class="contact-icons">{% include social.liquid %}</div>
 
-    <!-- Social -->
-    {% if page.social %}
-      <div class="social">
-        <div class="contact-icons">{% include social.liquid %}</div>
-
-        <div class="contact-note">{{ site.contact_note }}</div>
-      </div>
-    {% endif %}
-
-    {% if site.newsletter and site.newsletter.enabled and site.footer_fixed %}
-      {% include newsletter.liquid center=true %}
-    {% endif %}
-  </article>
+      <div class="contact-note">{{ site.contact_note }}</div>
+    </div>
+  {% endif %}
 </div>

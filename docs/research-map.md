@@ -5,11 +5,11 @@ permalink: /research-map/editing/
 nav: false
 ---
 
-The **Research** section replaces the homepage’s selected highlights, after Members. The map reads `_data/publications.yml` for bibliographic metadata, `_data/research_map.yml` for paper analyses and connections, and `_data/research_map_keywords.yml` for the overcomplete keyword pool. The [complete analysis](/research-map/analysis/) and [keyword index](/research-map/keywords/) retain the detail outside the interactive map.
+The **Research** section follows Members on the homepage. The map reads `_data/publications.yml` for bibliographic metadata, `_data/research_map.yml` for paper analyses and connections, and `_data/research_map_keywords.yml` for the overcomplete keyword pool. The [complete analysis](/research-map/analysis/) and [keyword index](/research-map/keywords/) retain the detail outside the homepage map.
 
 ## Edit labels and categories
 
-A work's `map_label` is its short station nickname. Use the paper's stated method shorthand when one is available, such as GEGL, GEEL, or LAMP. Papers with two introduced methods can show both, such as G-MF / G-BP. Use a descriptive nickname for studies without a named method. Its `label`, summaries, and bibliographic title remain unchanged. Taxonomy `map_label` supplies a short domain or concept name. Paper hover cards show the full scientific title, author list, bibliographic editions, and original abstract from `_data/publications.yml`. Abstract-source comments record the arXiv or publisher/conference/university record used; TeX formatting is normalized to readable text. Domain-line hover cards compare the two papers’ contributions. Shared-idea line hovers explain the specific parallel and link to both papers. Evidence remains in the complete analysis.
+A work's `map_label` is its short station nickname. Use the paper's stated method shorthand when one is available, such as GEGL, GEEL, or LAMP. Papers with two introduced methods can show both, such as G-MF / G-BP. Use a descriptive nickname for studies without a named method. Its `label`, summaries, and bibliographic title remain unchanged. Taxonomy `map_label` supplies a short domain or concept name. The homepage shows the nickname and first venue, with the full title on hover. Abstract-source comments in `_data/publications.yml` record the arXiv or publisher/conference/university record used; TeX formatting is normalized to readable text. Evidence remains in the complete analysis.
 
 Edit `memberships` to change a work's categories. Each membership names a theme, its role (`central`, `used`, `evaluation`, or `parallel`), a source index, and an evidence locator. Each work requires a non-parallel major domain and a non-parallel major methodology. The overview uses domains; methodology annotations remain in the analysis. **Graphical models** covers classical BP, elimination, and partition-function inference. **General ML** covers general learning, sampling, graph models, language reasoning, control, and robustness. General ML retains the stable `d_deep` identifier and its existing paper assignments. Graph and language methods remain in the methodology annotations; their application domains determine their other memberships.
 
@@ -17,38 +17,31 @@ The 412-keyword pool is intentionally larger than the plotted taxonomy. Edit key
 
 ## Contribution annotations
 
-Every paper uses the same circular station marker. Colors identify domains. Desktop description boxes use a light tint of their station’s primary domain color, with every domain named in its own route color to the right of the title. Narrow screens retain the domain legend below the narrow vertical map, sorted by first appearance in the complete collection. The complete analysis retains contribution families: Generative modeling, Symmetry, Representations, Learning & inference, Search & optimization, Reasoning, Agents, and Benchmarks.
+The homepage map shows domains, not contribution families. The complete analysis retains the families: Generative modeling, Symmetry, Representations, Learning & inference, Search & optimization, Reasoning, Agents, and Benchmarks.
 
-Edit `contribution_categories` for labels, `map_contribution` for a work’s main family, and `map_contribution_reason` for its short rationale. Shape values remain as inactive metadata. The generated analysis records the rationale; paper hover cards use the original abstract. Classify the central novelty from the existing contribution analysis and reviewed arXiv source. Using a flow model, an LLM, or equivariance alone does not determine the contribution. QHFlow and QHFlow2 both use Symmetry by the author’s choice; Symmetric replay also uses Symmetry. CORE-PO and veracity inference use Reasoning; MT-Mol and INDIBATOR use Agents. VibeProteinBench and RL4CO use Benchmarks. GFN approaches use Search & optimization: LS-GFN, LED-GFN, PBP-GFN, RxnFlow, and Adaptive Teachers. Optional `map_secondary_contributions` lists additional contribution-category IDs for the analysis; keep them distinct from the main `map_contribution`. These annotations are curated from each paper’s contribution analysis, not inferred automatically from methods or keywords. MaskGXT / HACO retains Agents as its main contribution and also shows Generative modeling. Edit `summary` for the one-sentence desktop box description and a publication’s `abstract` for its hover text. Long abstracts scroll inside a viewport-bounded card; hovering does not fetch external data.
+Edit `contribution_categories` for labels, `map_contribution` for a work’s main family, and `map_contribution_reason` for its short rationale. Shape values remain as inactive metadata. The generated analysis records the rationale. Classify the central novelty from the existing contribution analysis and reviewed arXiv source. Using a flow model, an LLM, or equivariance alone does not determine the contribution. QHFlow and QHFlow2 both use Symmetry by the author’s choice; Symmetric replay also uses Symmetry. CORE-PO and veracity inference use Reasoning; MT-Mol and INDIBATOR use Agents. VibeProteinBench and RL4CO use Benchmarks. GFN approaches use Search & optimization: LS-GFN, LED-GFN, PBP-GFN, RxnFlow, and Adaptive Teachers. Optional `map_secondary_contributions` lists additional contribution-category IDs for the analysis; keep them distinct from the main `map_contribution`. These annotations are curated from each paper’s contribution analysis, not inferred automatically from methods or keywords. MaskGXT / HACO retains Agents as its main contribution and also shows Generative modeling. Edit `summary` for the one-sentence description in the analysis.
 
 **Electronic structure** contains GPWNO, QHFlow, and QHFlow2, replacing their Materials/Molecules appearances. Materials now covers crystals, porous materials, and catalysts. Original experimental descriptions and sources remain intact. The former combined Materials & electronic structure keyword remains in the overcomplete pool without an active domain mapping.
 
-## Routes and layout
+## Emphasis and members
 
-Only papers are stations. Every major domain route connects adjacent publications within its complete chronological sequence. For A, B, C, the only segments are A–B and B–C. Scrolling never adds A–C.
+A bold name marks a paper with Sungsoo Ahn as first or last author, or with a group member as first or co-first author. `is_group_led` in `scripts/research_map.py` applies the rule. There is no separate highlight list; `selected` in the bibliography does not affect the map.
 
-The map is **always vertical**, with the newest papers at the top and the oldest at the bottom. Ordinary page scrolling traverses all 78 works at one scale. Chronology uses the earliest eligible arXiv or conference acceptance date. Spacing is variable and reserves room for descriptions; this is an ordered timeline, not a proportional calendar scale. Blossom-BP (2015) appears below GEGL (2020).
+The group comes from `members` and `alumni` in `_pages/about.md`. Set `emphasize_papers: false` on a person to leave out papers that qualify only through them. Each member has a `name` and `url`, with an optional `role` and `photo`. Photos are 144-pixel squares in `assets/img/members/`; a member without one gets a tile with initials.
 
-The build first packs stations using a chronological sweep and domain preferences, then retains the cleaned cross-domain placement in a 300-pixel-wide vertical network. A constrained force pass uses edge springs and station/line repulsion. Routing favors vertical runs and 45-degree transitions with short rounded corners. The cost penalizes bends, detours, crossings, and close parallel tracks. Separate entry and exit positions keep parallel domain routes apart at shared stations. Background casings leave clear gaps at unavoidable crossings; there are no line jumps. Every paper has one station, including papers in several domains.
+## Layout
 
-An optional work-level `map_layout` refines the initial cross-domain placement:
+The generator writes a linked list of papers, newest first, to `_includes/research_map_overview.liquid`, and the domain keys to `_includes/research_map_legend.liquid`. The list is readable without JavaScript. `assets/js/research-map.js` then positions the entries and draws the tracks.
 
-```yaml
-map_layout:
-  y: 164
-  label_side: above
-  label_gap: 16
-```
+- Each domain has one straight track. `LANES` in the generator sets their order and the short key names for narrow screens. Every major domain needs an entry.
+- Only papers are stations. A track connects adjacent papers in its domain, and thins where the domain has no paper for more than two years.
+- A paper sits on the tracks of its `central` domains. With several, a white bar joins them and the domain names are written out. Evaluation memberships stay in the analysis.
+- From 660 pixels of map width, papers alternate sides at an even 20-pixel step. Entries with a second line get extra room. Below that width, the map is one column.
+- The domain keys stay at the top of the window while the map scrolls. Selecting one dims the other domains.
 
-`y` is the cross-domain coordinate inside the 300-pixel network. The optional `label_side` and `label_gap` affect the initial packing. These display hints do not change scientific categories or chronology. Use the rendered preview to assess the final vertical station and route positions.
+Order is chronological, but spacing is not a proportional calendar scale. Works before 2022 share one heading. Taxonomy `display_color` sets the track color, which must keep 3:1 contrast on white.
 
-At browser widths of **992 CSS pixels and above**, lightly tinted side boxes show the nickname, first conference/year, one-sentence summary, and domain names. Captions alternate sides, with a thin grey leader connecting each box to its circle. Domain names use their own route colors and replace the desktop legend. Spacing starts at 52 pixels and grows for compressed time gaps and to leave at least 16 pixels between boxes in the same column.
-
-**Below 992 pixels**, the boxes and leaders are hidden. Each circle has a nearby paper nickname and conference/year instead. The generator selects the clearer side of the circle, wraps longer names, and keeps labels inside the network. A small background-colored text halo separates letters from crossing routes. The stable domain legend sits below the figure and sticks to the bottom of the viewport while scrolling through the narrow map. It returns to normal document flow at the end of the figure. Its solid background keeps the labels readable; safe-area padding accommodates phone home indicators. The categories stay sorted by first appearance. Hover cards and keyboard focus reserve space above the legend. There are no navigation buttons, layout toggles, or filters.
-
-Both label treatments use the **same SVG, stations, connections, and figure height**. Resizing changes only label visibility; it does not rearrange papers or reset the reading position. The SVG remains usable without JavaScript. Circles are 18 pixels across, hit targets are 32 pixels across, and domain routes are 4 pixels thick. Full titles, authors, bibliographic editions, and original abstracts are available on hover or keyboard focus. Circles, nearby nicknames, and desktop caption nicknames link directly to papers.
-
-Taxonomy `color` references the site palette; optional `display_color` supplies the distinct category hue. Route colors meet at least 3:1 contrast on light and dark backgrounds. The Python generator runs the Node layout model at build time and emits one native SVG with both label treatments. The browser adds hover and focus behavior without rerunning force simulation or routing. Arial advance metrics determine label widths before rendering. Legacy `x`, `y`, and `overview` fields are optional and ignored.
+The earlier routed map is no longer on the homepage. Its layout model (`assets/js/research-map-model.js`, `scripts/research_map_layout.mjs`), data file (`assets/json/research-map.json`), and tests remain in the repository. The work-level `map_layout` hints and the legacy `x`, `y`, and `overview` fields affect only that model.
 
 ## Application-domain review
 
@@ -61,25 +54,23 @@ The review added missing evaluation memberships:
 - [Non-backtracking GNN, Section 5.1](https://arxiv.org/html/2310.07430v2): Peptides-func and Peptides-struct alongside vision and generic node-classification tasks.
 - [Node diffusion, Section 6.2](https://arxiv.org/html/2302.10506v5): protein–protein interaction (PPI) classification alongside citation networks and graph algorithmic reasoning.
 
-These generic architecture papers retain a General ML membership; application evaluation memberships add domain routes at their shared stations only where supported by experiments. Classical BP and factor-transformation work is assigned to Graphical models.
+These generic architecture papers retain a General ML membership; application evaluation memberships are recorded only where supported by experiments, and appear in the analysis rather than on the homepage. Classical BP and factor-transformation work is assigned to Graphical models.
 
 ## Conceptual connections
 
 Curated `relationships` have a name, explanation, and evidence from both endpoints. `documented` means the shared mechanism is supported by those sources. `interpretive` means a conceptual parallel; its explanation should retain the material differences. Neither status asserts citation or historical influence.
 
-Add a relationship’s optional `map_idea` to select it for the dashed connections and name a specific shared mechanism. The initial 14 pairs include **Local search improvement operators** between GEGL and LS-GFN: molecular mutation/crossover and trajectory backtracking/reconstruction refine generated candidates before reuse in training. Broad domain, methodology, and keyword overlap does not create an idea link.
+A relationship’s optional `map_idea` names a specific shared mechanism. The homepage does not draw these connections; the earlier routed map did. The initial 14 pairs include **Local search improvement operators** between GEGL and LS-GFN: molecular mutation/crossover and trajectory backtracking/reconstruction refine generated candidates before reuse in training. Broad domain, methodology, and keyword overlap does not create an idea link.
 
-`idea_window_years: 5` limits endpoint publication dates to five calendar years, inclusive, using the same earliest eligible arXiv/acceptance chronology as the main map. All selected idea connections stay visible as thin, dashed grey lines behind the solid domain routes. Hover or keyboard focus strengthens the relevant dashed line and highlights its endpoints. Hovering a paper highlights its incident connections; its card contains only bibliographic information and the abstract. Hovering or focusing an idea line shows its name, `map_explanation`, and links to the two papers. The explanations distinguish the two implementations without claiming citation or influence.
+`idea_window_years: 5` limits endpoint publication dates to five calendar years, inclusive, using the same earliest eligible arXiv/acceptance chronology as the main map. The explanations distinguish the two implementations without claiming citation or influence.
 
-Idea paths are routed at build time around unrelated stations in the vertical network. The browser reuses the generated paths for highlighting and line hovers. The remaining canonical relationships, concept groups, keyword pool, and full analysis stay editable. Short explanations retain ASD-STE100-style descriptive writing: active voice, one point per sentence, and consistent technical names.
+The canonical relationships, concept groups, keyword pool, and full analysis stay editable. Short explanations retain ASD-STE100-style descriptive writing: active voice, one point per sentence, and consistent technical names.
 
 ## Paper links and section copy
 
-Each station is a native link, including its icon and nickname, and opens in a new tab. The JS model’s `paperUrl` helper supplies destinations for both the interactive and generated static map. It prefers the bibliography’s arXiv ID, then a reviewed arXiv source normalized to an abstract-page link. When neither exists, it uses a non-OpenReview publisher page or reviewed source. The six current exceptions are BEAG, HoliMol, Wave-GD, DRIMA, DND, and STGG. Static SVG titles include the full title, authors, venues, and abstract; their accessible link names remain the concise paper titles.
+Each paper name is a native link. `paper_url` in the generator prefers the bibliography’s arXiv ID, then a reviewed arXiv source normalized to an abstract-page link. When neither exists, it uses a non-OpenReview publisher page or reviewed source, and finally the entry on the publications page.
 
-The Research introduction and small attribution live in `_includes/research_map.liquid`. The exact two-sentence introduction precedes the figure; the muted 11-pixel credit below the figure links to [Kirill Neklyudov’s homepage](https://necludov.github.io/).
-
-Traversal uses ordinary page scrolling at every width. Obsolete map offset, paper, lens, filter, search, and zoom parameters are removed. Unrelated URL parameters are preserved.
+The Research introduction and small attribution live in `_includes/research_map.liquid`. The exact two-sentence introduction precedes the figure; the muted credit below the figure links to [Kirill Neklyudov’s homepage](https://necludov.github.io/).
 
 ## Chronology and sources
 
@@ -127,10 +118,9 @@ uv run python scripts/research_map.py --write-reports
 uv run python scripts/research_map.py
 uv run python -m unittest discover -s tests -p 'test_research_map.py'
 npm run test:research-map
-npm run layout:research-map
 ```
 
-The generator updates the analysis, keyword index, linked static fallback, and mobile legend. The read-only validator checks coverage, identifiers, chronology, evidence, source versions, and generated drift. Jekyll renders the browser JSON directly from canonical data. A failed JSON request leaves the linked static map visible.
+Regenerate after changing the homepage members too, because authorship sets the emphasis. The generator updates the analysis, keyword index, homepage list, and domain keys. The read-only validator checks coverage, identifiers, chronology, evidence, source versions, and generated drift.
 
 With the existing local preview running:
 
@@ -138,4 +128,4 @@ With the existing local preview running:
 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run check:research-map:browser
 ```
 
-The browser checker accepts `--url` and `--screenshots`. It checks vertical layout at all widths, the 992-pixel label breakpoint, stable geometry, label clearance, all paper links and complete abstract hovers, desktop leaders, persistent grey idea lines, keyboard/touch access, light/dark themes, fast setup, and fallback rendering. It does not restart the preview server.
+The browser checker accepts `--url` and `--screenshots`. At six widths it checks that every paper has a station, that entries do not overlap or leave the map, that images load, that the page does not scroll sideways, and that the domain keys filter and stay in view. It also checks the list without JavaScript. It does not restart the preview server.

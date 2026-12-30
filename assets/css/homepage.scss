@@ -1,0 +1,241 @@
+---
+---
+
+// Homepage (about layout): name, introduction, and members. The research map has its own stylesheet.
+.home-page {
+  > .container {
+    max-width: 1160px;
+    margin-top: 0 !important;
+    padding-inline: clamp(16px, 3vw, 38px);
+  }
+
+  footer.sticky-bottom {
+    border: 0;
+    margin-top: 0 !important;
+    padding: clamp(28px, 4vw, 48px) 0 28px;
+
+    .container {
+      max-width: 1160px;
+      padding-inline: clamp(16px, 3vw, 38px);
+      color: var(--home-muted);
+      font-size: 14px;
+      font-weight: 400;
+      text-align: left;
+    }
+  }
+}
+
+.home-page {
+  --home-ink: #231533;
+  --home-muted: #665a75;
+}
+
+.home {
+  color: var(--home-ink);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.65;
+
+  :focus-visible {
+    outline: 2px solid #5b3a8c;
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  a {
+    color: var(--home-ink);
+    text-decoration-color: #b9a6d6;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+
+    &:hover {
+      color: #5b3a8c;
+      text-decoration-color: currentColor;
+    }
+  }
+
+  strong {
+    font-weight: 500;
+  }
+
+  h1,
+  h2 {
+    margin: 0;
+    color: var(--home-ink);
+    font-weight: 300;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+    text-align: left;
+  }
+
+  h1 {
+    font-size: clamp(32px, 5vw, 52px);
+  }
+
+  h2 {
+    font-size: clamp(27px, 3vw, 34px);
+  }
+
+  > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 20px;
+    padding-block: clamp(24px, 4.4vw, 56px) clamp(22px, 3vw, 36px);
+
+    a {
+      text-decoration: none;
+    }
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px clamp(16px, 2vw, 26px);
+
+    a {
+      padding-block: 6px;
+    }
+  }
+
+  > section,
+  > h2 {
+    padding-top: clamp(48px, 6.4vw, 84px);
+  }
+
+  .spml-lab-lock {
+    white-space: nowrap;
+  }
+
+  .spml-logo-inline {
+    height: 1em;
+    width: auto;
+    vertical-align: -0.12em;
+  }
+
+  .spml-logo-dark {
+    display: none;
+  }
+}
+
+.home-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(160px, 18vw, 204px);
+  align-items: start;
+  gap: clamp(28px, 7vw, 104px);
+
+  p {
+    max-width: 66ch;
+    margin: 0 0 14px;
+  }
+
+  nav {
+    margin-top: 18px;
+  }
+}
+
+.home-portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.home-members {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    line-height: 1.3;
+    text-decoration: none;
+
+    &:hover span {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+    }
+  }
+
+  img,
+  b {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px rgba(35, 21, 51, 0.06);
+    object-fit: cover;
+  }
+
+  // Initials stand in for a missing photo.
+  b {
+    display: grid;
+    place-items: center;
+    background: #f3eff8;
+    color: var(--home-muted);
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  small {
+    display: block;
+    color: var(--home-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+
+.home .home-alumni {
+  margin: 22px 0 0;
+  color: var(--home-muted);
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+@media (max-width: 1000px) {
+  .home-members {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .home-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .home-portrait {
+    grid-row: 1;
+    width: 128px;
+  }
+
+  .home-members {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+
+    a {
+      gap: 10px;
+    }
+
+    img,
+    b {
+      width: 44px;
+      height: 44px;
+    }
+  }
+}

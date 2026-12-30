@@ -3,7 +3,7 @@ layout: page
 permalink: /teaching/2026-fall-machine-learning-for-molecules/
 title: "Machine Learning for Molecules"
 description: "Fall 2026 · KAIST"
-nav: true
+nav: false
 nav_title: "teaching"
 nav_order: 3
 ---

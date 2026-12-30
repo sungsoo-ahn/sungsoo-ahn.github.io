@@ -1,0 +1,28 @@
+<section id="members">
+  <h2>Members</h2>
+  <ul class="home-members">
+    {% for member in page.members %}
+      <li>
+        <a href="{{ member.url }}">
+          {% if member.photo %}
+            <img src="{{ member.photo | prepend: '/assets/img/members/' | relative_url | bust_file_cache }}" alt="" width="48" height="48">
+          {% else %}
+            {% assign parts = member.name | split: ' ' %}
+            <b aria-hidden="true">{% for part in parts %}{{ part | slice: 0 }}{% endfor %}</b>
+          {% endif %}
+          <span>
+            {{- member.name -}}
+            {% if member.role %}<small>{{ member.role }}</small>{% endif %}
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+  <p class="home-alumni">
+    Alumni:
+    {% for person in page.alumni -%}
+      {%- if person.url -%}<a href="{{ person.url }}">{{ person.name }}</a>{%- else -%}{{ person.name }}{%- endif -%}
+      {%- unless forloop.last -%},{{ ' ' }}{%- endunless -%}
+    {%- endfor %}
+  </p>
+</section>
