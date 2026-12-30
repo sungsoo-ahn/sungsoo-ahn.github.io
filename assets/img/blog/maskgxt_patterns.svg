@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 292" width="720" height="292">
+<defs><radialGradient id="v" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#7A53EC"/><stop offset="1" stop-color="#7A53EC" stop-opacity=".53"/></radialGradient><radialGradient id="t" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#16877F"/><stop offset="1" stop-color="#16877F" stop-opacity=".53"/></radialGradient><radialGradient id="a" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EAA042"/><stop offset="1" stop-color="#EAA042" stop-opacity=".53"/></radialGradient><radialGradient id="p" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#B5A6D4"/><stop offset="1" stop-color="#B5A6D4" stop-opacity=".53"/></radialGradient><radialGradient id="r" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#DE5475"/><stop offset="1" stop-color="#DE5475" stop-opacity=".53"/></radialGradient></defs>
+<style>text{font:600 22px Helvetica,Arial,sans-serif;text-anchor:middle}
+@media (prefers-reduced-motion:no-preference){.flow{animation:run 1.4s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-32}}</style>
+<rect width="100%" height="100%" fill="white"/>
+<text x="180" y="34" fill="#231533">Alternating sites</text>
+<path d="M79.5 78L134.5 78" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M79.5 78L91.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="79.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="79.5" cy="78.0" r="18" fill="url(#v)"/>
+<path d="M134.5 78L189.5 78" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M134.5 78L146.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="134.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="134.5" cy="78.0" r="18" fill="url(#a)"/>
+<path d="M189.5 78L244.5 78" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M189.5 78L201.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="189.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="189.5" cy="78.0" r="18" fill="url(#v)"/>
+<path d="M244.5 78L256.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="244.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="244.5" cy="78.0" r="18" fill="url(#a)"/>
+<path d="M91.5 121L146.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M91.5 121L103.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="91.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="91.5" cy="121.0" r="18" fill="url(#a)"/>
+<path d="M146.5 121L201.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M146.5 121L158.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="146.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="146.5" cy="121.0" r="18" fill="url(#v)"/>
+<path d="M201.5 121L256.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M201.5 121L213.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="201.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="201.5" cy="121.0" r="18" fill="url(#a)"/>
+<path d="M256.5 121L268.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="256.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="256.5" cy="121.0" r="18" fill="url(#v)"/>
+<path d="M103.5 164L158.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M103.5 164L115.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="103.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="103.5" cy="164.0" r="18" fill="url(#v)"/>
+<path d="M158.5 164L213.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M158.5 164L170.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="158.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="158.5" cy="164.0" r="18" fill="url(#a)"/>
+<path d="M213.5 164L268.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M213.5 164L225.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="213.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="213.5" cy="164.0" r="18" fill="url(#v)"/>
+<path d="M268.5 164L280.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="268.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="268.5" cy="164.0" r="18" fill="url(#a)"/>
+<path d="M115.5 207L170.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="115.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="115.5" cy="207.0" r="18" fill="url(#a)"/>
+<path d="M170.5 207L225.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="170.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="170.5" cy="207.0" r="18" fill="url(#v)"/>
+<path d="M225.5 207L280.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="225.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="225.5" cy="207.0" r="18" fill="url(#a)"/>
+<circle cx="280.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="280.5" cy="207.0" r="18" fill="url(#v)"/>
+<text x="180" y="270" fill="#665A75">8 purple  ·  8 gold</text>
+<text x="540" y="34" fill="#231533">Alternating rows</text>
+<path d="M439.5 78L494.5 78" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M439.5 78L451.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="439.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="439.5" cy="78.0" r="18" fill="url(#v)"/>
+<path d="M494.5 78L549.5 78" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M494.5 78L506.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="494.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="494.5" cy="78.0" r="18" fill="url(#v)"/>
+<path d="M549.5 78L604.5 78" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M549.5 78L561.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="549.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="549.5" cy="78.0" r="18" fill="url(#v)"/>
+<path d="M604.5 78L616.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="604.5" cy="78.0" r="18" fill="#34254C"/>
+<circle cx="604.5" cy="78.0" r="18" fill="url(#v)"/>
+<path d="M451.5 121L506.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M451.5 121L463.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="451.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="451.5" cy="121.0" r="18" fill="url(#a)"/>
+<path d="M506.5 121L561.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M506.5 121L518.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="506.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="506.5" cy="121.0" r="18" fill="url(#a)"/>
+<path d="M561.5 121L616.5 121" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M561.5 121L573.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="561.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="561.5" cy="121.0" r="18" fill="url(#a)"/>
+<path d="M616.5 121L628.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="616.5" cy="121.0" r="18" fill="#34254C"/>
+<circle cx="616.5" cy="121.0" r="18" fill="url(#a)"/>
+<path d="M463.5 164L518.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M463.5 164L475.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="463.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="463.5" cy="164.0" r="18" fill="url(#v)"/>
+<path d="M518.5 164L573.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M518.5 164L530.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="518.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="518.5" cy="164.0" r="18" fill="url(#v)"/>
+<path d="M573.5 164L628.5 164" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<path d="M573.5 164L585.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="573.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="573.5" cy="164.0" r="18" fill="url(#v)"/>
+<path d="M628.5 164L640.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="628.5" cy="164.0" r="18" fill="#34254C"/>
+<circle cx="628.5" cy="164.0" r="18" fill="url(#v)"/>
+<path d="M475.5 207L530.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="475.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="475.5" cy="207.0" r="18" fill="url(#a)"/>
+<path d="M530.5 207L585.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="530.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="530.5" cy="207.0" r="18" fill="url(#a)"/>
+<path d="M585.5 207L640.5 207" stroke="#BEB1DA" stroke-width="4" stroke-linecap="round"/>
+<circle cx="585.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="585.5" cy="207.0" r="18" fill="url(#a)"/>
+<circle cx="640.5" cy="207.0" r="18" fill="#34254C"/>
+<circle cx="640.5" cy="207.0" r="18" fill="url(#a)"/>
+<text x="540" y="270" fill="#665A75">8 purple  ·  8 gold</text>
+</svg>

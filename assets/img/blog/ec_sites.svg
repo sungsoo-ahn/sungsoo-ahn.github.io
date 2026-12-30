@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300">
+<defs><radialGradient id="v" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#7A53EC"/><stop offset="1" stop-color="#7A53EC" stop-opacity=".53"/></radialGradient><radialGradient id="t" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#16877F"/><stop offset="1" stop-color="#16877F" stop-opacity=".53"/></radialGradient><radialGradient id="a" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EAA042"/><stop offset="1" stop-color="#EAA042" stop-opacity=".53"/></radialGradient><radialGradient id="p" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#B5A6D4"/><stop offset="1" stop-color="#B5A6D4" stop-opacity=".53"/></radialGradient><radialGradient id="r" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#DE5475"/><stop offset="1" stop-color="#DE5475" stop-opacity=".53"/></radialGradient></defs>
+<style>text{font:600 22px Helvetica,Arial,sans-serif;text-anchor:middle}
+@media (prefers-reduced-motion:no-preference){.flow{animation:run 1.4s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-32}}</style>
+<rect width="100%" height="100%" fill="white"/>
+<text x="120" y="36" fill="#231533">Atop</text>
+<circle cx="43.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="43.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="103.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="103.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="163.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="163.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="60.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="60.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="120.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="120.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="180.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="180.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="77.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="77.0" cy="250.0" r="31" fill="url(#p)"/>
+<circle cx="137.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="137.0" cy="250.0" r="31" fill="url(#p)"/>
+<circle cx="197.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="197.0" cy="250.0" r="31" fill="url(#p)"/>
+<path d="M120 124L120 218" stroke="#7A53EC" stroke-width="5" stroke-linecap="round"/>
+<circle cx="120.0" cy="124.0" r="22" fill="#34254C"/>
+<circle cx="120.0" cy="124.0" r="22" fill="url(#r)"/>
+<text x="360" y="36" fill="#231533">Bridge</text>
+<circle cx="283.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="283.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="343.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="343.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="403.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="403.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="300.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="300.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="360.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="360.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="420.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="420.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="317.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="317.0" cy="250.0" r="31" fill="url(#p)"/>
+<circle cx="377.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="377.0" cy="250.0" r="31" fill="url(#p)"/>
+<circle cx="437.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="437.0" cy="250.0" r="31" fill="url(#p)"/>
+<path d="M390 124L360 218" stroke="#7A53EC" stroke-width="5" stroke-linecap="round"/>
+<path d="M390 124L420 218" stroke="#7A53EC" stroke-width="5" stroke-linecap="round"/>
+<circle cx="390.0" cy="124.0" r="22" fill="#34254C"/>
+<circle cx="390.0" cy="124.0" r="22" fill="url(#r)"/>
+<text x="600" y="36" fill="#231533">Hollow</text>
+<circle cx="523.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="523.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="583.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="583.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="643.0" cy="186.0" r="31" fill="#34254C"/>
+<circle cx="643.0" cy="186.0" r="31" fill="url(#p)"/>
+<circle cx="540.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="540.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="600.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="600.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="660.0" cy="218.0" r="31" fill="#34254C"/>
+<circle cx="660.0" cy="218.0" r="31" fill="url(#p)"/>
+<circle cx="557.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="557.0" cy="250.0" r="31" fill="url(#p)"/>
+<circle cx="617.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="617.0" cy="250.0" r="31" fill="url(#p)"/>
+<circle cx="677.0" cy="250.0" r="31" fill="#34254C"/>
+<circle cx="677.0" cy="250.0" r="31" fill="url(#p)"/>
+<path d="M638.5 140L600 218" stroke="#7A53EC" stroke-width="5" stroke-linecap="round"/>
+<path d="M638.5 140L660 218" stroke="#7A53EC" stroke-width="5" stroke-linecap="round"/>
+<path d="M638.5 140L617 250" stroke="#7A53EC" stroke-width="5" stroke-linecap="round"/>
+<path d="M638.5 140L677 250" stroke="#7A53EC" stroke-width="5" stroke-linecap="round"/>
+<circle cx="638.5" cy="140.0" r="22" fill="#34254C"/>
+<circle cx="638.5" cy="140.0" r="22" fill="url(#r)"/>
+</svg>
