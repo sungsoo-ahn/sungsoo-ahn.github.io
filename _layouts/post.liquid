@@ -131,12 +131,6 @@ layout: default
   {% endif %}
 
   <article class="post-content">
-    {% if is_canonical_blog_post and page.toc and page.toc.sidebar %}
-      <details class="blog-post-toc">
-        <summary>On this page</summary>
-        <nav aria-label="Table of contents">{% toc %}</nav>
-      </details>
-    {% endif %}
     {% if page.toc and page.toc.beginning %}
       <div id="table-of-contents">
         {% toc %}

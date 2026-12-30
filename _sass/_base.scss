@@ -2487,35 +2487,6 @@ article {
     }
   }
 
-  .blog-post-toc {
-    border-bottom: 1px solid var(--global-divider-color);
-    border-top: 1px solid var(--global-divider-color);
-    margin: 0 0 2rem;
-    padding: 0.7rem 0;
-
-    summary {
-      color: var(--global-text-color);
-      cursor: pointer;
-      font-size: 0.9rem;
-      font-weight: 600;
-    }
-
-    nav {
-      margin-top: 0.65rem;
-    }
-
-    ul {
-      margin-bottom: 0.3rem;
-      padding-left: 1.25rem;
-    }
-
-    li {
-      font-size: 0.88rem;
-      line-height: 1.5;
-      margin-bottom: 0.25rem;
-    }
-  }
-
   .blog-post-block {
     background: var(--spml-paper-block-bg);
     border: 1px solid var(--spml-paper-block-border);
