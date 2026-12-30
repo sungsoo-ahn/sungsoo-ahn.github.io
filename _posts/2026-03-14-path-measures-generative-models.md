@@ -340,7 +340,7 @@ The large terms $$\lVert\Delta\mathbf{x}\rVert^2/\Delta t$$ cancel. Summing the 
 > \end{aligned}$$
 {: .block-lemma }
 
-The arrows matter. The first integral evaluates $$\mathbf{a}$$ at the left end of each step (an [Itô integral](/blog/2026/fokker-planck-equation/#ito-calculus)), and the second evaluates $$\mathbf{b}$$ at the right end.
+The arrows matter. The first integral evaluates $$\mathbf{a}$$ at the left end of each step (an [Itô integral](/blog/2026/ito-calculus/#ito-integral)), and the second evaluates $$\mathbf{b}$$ at the right end.
 
 **Recovering work.** For the bead, $$\sigma^2 = 2/\beta$$ and $$\mathbf{a} = -\nabla U$$. The reversed bead also slides downhill, but backward in time, so $$\mathbf{b} = +\nabla U$$. The squared terms cancel. The two integrals average the left-end and right-end rules, which is the Stratonovich integral $$\circ$$:
 

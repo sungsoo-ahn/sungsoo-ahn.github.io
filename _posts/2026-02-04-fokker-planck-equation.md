@@ -2,7 +2,7 @@
 layout: post
 title: "The Fokker-Planck Equation"
 date: 2026-02-04
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 description: "How a noisy process for one particle becomes an equation for the whole density, and how that equation yields the probability-flow ODE and the reverse-time SDE."
 post_type: tutorial
 selected: true
@@ -20,7 +20,7 @@ related_posts: false
 ---
 
 <p style="color: #666; font-size: 0.9em; margin-bottom: 1.5em;">
-<em>Note: This post is based on material I previously studied with <a href="https://scholar.google.com/citations?user=YS0xOOMAAAAJ&hl=ko">Minkyu Kim</a>. The main text uses only multivariate calculus and probability. An appendix gives the derivation with Itô calculus.</em>
+<em>Note: This post is based on material I previously studied with <a href="https://scholar.google.com/citations?user=YS0xOOMAAAAJ&hl=ko">Minkyu Kim</a>. The main text uses only multivariate calculus and probability. An appendix gives the derivation with <a href="/blog/2026/ito-calculus/">Itô calculus</a>.</em>
 </p>
 
 ## Introduction
@@ -266,43 +266,18 @@ Our argument matches only the marginals. <span id="cite-anderson1982"></span>[An
 
 ## Appendix: Derivation via Itô Calculus {#ito-calculus}
 
-The main derivation discretized the SDE and expanded the density without controlling the errors. Itô calculus gives a cleaner argument. It works with the exact process and puts the derivatives on a smooth test function instead of the unknown density. We introduce the two facts it needs and take Itô's lemma itself from the standard theory (<span id="cite-oksendal2003"></span>[Øksendal, 2003](#ref-oksendal2003)).
+The main derivation discretized the SDE and expanded the density without controlling the errors. Itô calculus gives a cleaner argument. It works with the exact process and puts the derivatives on a smooth test function instead of the unknown density.
 
-### The Itô integral
-
-Brownian paths are continuous but, with probability one, nowhere differentiable. The expression $$d\mathbf{w}/dt$$ has no meaning as an ordinary derivative, so an SDE is shorthand for an integral equation, and we must define integration against $$\mathbf{w}$$.
-
-> **Itô integral.** Let $$\mathbf{H}(t) \in \mathbb{R}^D$$ be continuous and depend only on information available up to time $$t$$. Then
->
-> $$\int_0^T \mathbf{H}(t) \cdot d\mathbf{w}(t) = \lim_{n \to \infty} \sum_{k=0}^{n-1} \mathbf{H}(t_k) \cdot \bigl[\mathbf{w}(t_{k+1}) - \mathbf{w}(t_k)\bigr]$$
->
-> where the limit is in probability as the partition is refined.
-{: .block-definition }
-
-The integrand is evaluated at the left endpoint, before the next increment is known. Two facts follow:
-
-- **Zero mean.** Each increment is independent of $$\mathbf{H}(t_k)$$ and has mean zero. If $$\mathbb{E}\int_0^T \lVert\mathbf{H}\rVert^2 dt < \infty$$, the integral is a martingale and its expectation is zero.
-- **Non-zero quadratic variation.** Increments have size $$\sqrt{dt}$$, so their squares add up to something of order one. The usual shorthand is $$dw_i\,dw_j = \delta_{ij}\,dt$$, with $$dt\,dt = dt\,dw_i = 0$$. This is the same scaling that kept the second derivative in Step 2.
-
-> **Example: $$\int_0^T w\,dw$$ in one dimension.** Write $$w_k = w(t_k)$$ and use $$a(b-a) = \frac{1}{2}(b^2 - a^2) - \frac{1}{2}(b-a)^2$$:
->
-> $$\begin{aligned} \sum_k w_k\,(w_{k+1} - w_k) &= \frac{1}{2}\,w(T)^2 - \frac{1}{2}\sum_k (w_{k+1} - w_k)^2 \\ &\longrightarrow\; \frac{1}{2}\,w(T)^2 - \frac{1}{2}\,T \end{aligned}$$
->
-> The squared increments have total mean $$T$$, and the variance of their sum vanishes as the partition is refined. Ordinary calculus would give only $$\frac{1}{2}w(T)^2$$.
->
-> Evaluating at the right endpoint instead gives $$\frac{1}{2}\,w(T)^2 + \frac{1}{2}\,T$$. This is the **backward Itô integral**, which appears when a process is described in reversed time. For smooth paths the two choices agree. Here they differ by the full quadratic variation $$T$$.
-{: .block-example }
-
-### Itô's lemma
-
-The example shows that the chain rule gains a second-order term. Itô's lemma states this in general.
+We need one result, the chain rule for noisy paths. The post on [Itô calculus](/blog/2026/ito-calculus/) derives it with pictures, and <span id="cite-oksendal2003"></span>[Øksendal (2003)](#ref-oksendal2003) gives a proof.
 
 > **Itô's lemma.** For $$d\mathbf{x} = \mathbf{f}\,dt + g\,d\mathbf{w}$$ and a smooth function $$\varphi(\mathbf{x})$$,
 >
 > $$d\varphi(\mathbf{x}(t)) = \Bigl(\mathbf{f} \cdot \nabla \varphi + \frac{g^2}{2}\,\Delta \varphi\Bigr)\,dt + g\,\nabla \varphi \cdot d\mathbf{w}$$
 {: .block-lemma }
 
-To remember the formula, expand $$\varphi$$ to second order and apply the multiplication rules. The quadratic term is $$\frac{1}{2}\sum_{i,j} \partial_i \partial_j \varphi\,dx_i\,dx_j = \frac{g^2}{2}\,\Delta\varphi\,dt$$, since only products with $$i = j$$ remain. This is a mnemonic, not a proof.
+The ordinary chain rule gives everything except the Laplacian. Each kick has size $$\sqrt{dt}$$, so its square is of order $$dt$$ and the second derivative of $$\varphi$$ does not vanish. This is the same scaling that kept the second derivative in Step 2.
+
+The last term is an [Itô integral](/blog/2026/ito-calculus/#ito-integral). Its integrand is evaluated before each kick arrives, so its expectation is zero whenever the integrand is bounded.
 
 ### From the lemma to the density
 

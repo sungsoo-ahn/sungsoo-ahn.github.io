@@ -1710,6 +1710,36 @@ details.code-collapse {
   }
 }
 
+/* Optional material in posts, closed until the reader opens it */
+details.post-toggle {
+  margin: 0 0 1rem;
+
+  > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 0.3rem 0;
+
+    &::before {
+      color: var(--global-text-color-light);
+      content: "\25B6\00a0";
+      font-size: 0.7rem;
+      vertical-align: middle;
+    }
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  &[open] > summary::before {
+    content: "\25BC\00a0";
+  }
+
+  &[open] > summary {
+    margin-bottom: 0.75rem;
+  }
+}
+
 /* Static cells exported from cleanly executed tutorial notebooks. */
 .notebook-cell {
   border: 1px solid var(--global-divider-color);
