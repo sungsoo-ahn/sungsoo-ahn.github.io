@@ -169,15 +169,15 @@ The rotated wave is a combination of the two original waves with the same freque
 
 $$\begin{bmatrix} a \\ b \end{bmatrix} \mapsto \begin{bmatrix} \cos m\alpha & -\sin m\alpha \\ \sin m\alpha & \cos m\alpha \end{bmatrix} \begin{bmatrix} a \\ b \end{bmatrix},$$
 
-which is the same matrix as before. To see this in a figure, we first need to draw a wave around the circle.
+which is the same matrix as before. To see this in a figure, we first need a way to draw a wave around the circle.
 
-How do we draw a function $$f(\phi)$$ on the circle? Starting at the center, look to the right and turn counterclockwise by $$\phi$$. In that direction, draw a line of length $$r = \lvert f(\phi)\rvert$$. Color it purple if $$f(\phi)$$ is positive and amber if it is negative. Where $$f(\phi)=0$$, the curve passes through the center. Repeating this for all directions gives the colored lobes in the figure.
-
-For example, take $$f(\phi)=\cos\phi$$. At $$\phi=120^\circ$$, we have $$\cos(120^\circ)=-1/2$$. The amber lobe therefore extends halfway from the center to the unit circle in that direction.
-
-Now let us turn the wave by $$\alpha$$. Each row shows a different frequency $$m$$. The two middle columns show the cosine and sine waves scaled by $$a=\cos(m\alpha)$$ and $$b=\sin(m\alpha)$$, respectively. Adding their signed values at the same $$\phi$$ gives the value of the rotated wave on the left.
+How do we draw a function $$f(\phi)$$ on the circle? Starting at the center, look to the right and turn counterclockwise by $$\phi$$. In that direction, draw a line of length $$r = \lvert f(\phi)\rvert$$. Color it purple if $$f(\phi)$$ is positive and amber if it is negative. Where $$f(\phi)=0$$, the curve passes through the center. Repeating this for all directions gives the colored lobes in the following figure.
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_circle.webp" still="assets/img/blog/eq_circle-still.webp" alt="At 120 degrees counterclockwise from the right, the cosine wave reaches halfway to the unit circle in amber, giving minus one half. For m equal to 1, 2, and 3, the rotated wave is the sum of the scaled cosine and sine waves. The coefficient arrow turns m times as fast." caption="Turning a wave by \(\alpha\). The angle \(\phi\) selects a direction. The radius gives the magnitude of the wave in that direction, and the color gives its sign (purple for positive, amber for negative). As the wave on the left turns by \(\alpha\), the coefficient vector \((a,b)\) on the right turns by \(m\alpha\)." %}
+
+The top of the figure shows how to read one value. Take $$f(\phi)=\cos\phi$$. At $$\phi=120^\circ$$, we have $$\cos(120^\circ)=-1/2$$. The amber lobe therefore extends halfway from the center to the unit circle in that direction.
+
+The rows below turn a wave by $$\alpha$$, each with a different frequency $$m$$. The two middle columns show the cosine and sine waves scaled by $$a=\cos(m\alpha)$$ and $$b=\sin(m\alpha)$$, respectively. Adding their signed values at the same $$\phi$$ gives the value of the rotated wave on the left.
 
 ### Irreducible Representations
 
@@ -219,21 +219,21 @@ Every finite-dimensional continuous representation of $$SO(3)$$ decomposes into 
 
 Let us repeat the same steps in three dimensions. Write the relative displacement as its length times a unit direction $$\hat{\mathbf{r}}=(x,y,z)$$. We now have six quadratic products $$x^2,y^2,z^2,xy,yz,xz$$. As on the circle, one combination is constant, namely $$x^2+y^2+z^2=1$$. What happens to the other five?
 
-Look at the degree-two row in the figure below. The three cross terms appear alongside two combinations of squares, $$3z^2-1$$ and $$x^2-y^2$$. These five functions transform together under 3D rotations, just as $$\cos(2\phi)$$ and $$\sin(2\phi)$$ did under planar rotations. They are examples of **spherical harmonics**, the analogue of circular harmonics on the unit sphere $$S^2$$.
+They are the three cross terms $$xy,yz,xz$$ and two combinations of squares, $$3z^2-1$$ and $$x^2-y^2$$. These five functions transform together under 3D rotations, just as $$\cos(2\phi)$$ and $$\sin(2\phi)$$ did under planar rotations. They are examples of **spherical harmonics**, the analogue of circular harmonics on the unit sphere $$S^2$$.
 
 The real spherical harmonics $$Y_\ell^m$$ form a complete orthonormal basis for square-integrable real functions on $$S^2$$.[^realsh] Each $$Y_\ell^m: S^2 \to \mathbb{R}$$ takes a direction and returns a real number. They are indexed by degree $$\ell \geq 0$$ and order $$-\ell \leq m \leq \ell$$, so for each degree $$\ell$$ there are $$2\ell + 1$$ spherical harmonics.
 
 The order $$m$$ is the frequency we saw on the circle. If we walk once around the $$z$$-axis and denote the angle around it by $$\varphi$$, then $$Y_\ell^m$$ changes as $$\cos(m\varphi)$$ for $$m \geq 0$$ and as $$\sin(\lvert m\rvert\varphi)$$ for $$m < 0$$. For example, $$x^2-y^2$$ and $$xy$$ are proportional to $$\cos 2\varphi$$ and $$\sin 2\varphi$$, corresponding to $$m = 2$$ and $$m = -2$$. Hence, a rotation around the $$z$$-axis by $$\alpha$$ only mixes the orders $$m$$ and $$-m$$, using the same $$2\times 2$$ matrix with angle $$m\alpha$$ as before. This will later allow us to compute messages efficiently. A rotation around any other axis mixes all $$2\ell+1$$ orders of a degree.
 
-We can draw a spherical harmonic in much the same way as we drew a wave on the circle. For each unit direction $$\hat{\mathbf{r}}=(x,y,z)$$, we draw a radius proportional to $$\lvert Y_\ell^m(\hat{\mathbf{r}})\rvert$$. Again, purple means positive and amber means negative. We scale each shape so that its longest radius has the same length.
-
-What is rotating in the following figure? Imagine putting each shape on a turntable with the $$x$$- and $$y$$-axes drawn on it. As the turntable spins about the vertical $$z$$-axis, the shape and its axes turn together. This lets us see the same function from different sides.
-
-For example, look at the shape labeled $$x$$ in the $$\ell=1$$ row. Its purple tip always points along the positive $$x$$-axis. After a quarter turn, the tip and the axis have both moved by $$90^\circ$$, so the formula in these coordinates is still $$x$$. The shape labeled $$z$$ looks the same throughout the turn because rotating about the $$z$$-axis leaves the height of every point unchanged.
+We can draw a spherical harmonic in much the same way as we drew a wave on the circle. For each unit direction $$\hat{\mathbf{r}}=(x,y,z)$$, we draw a radius proportional to $$\lvert Y_\ell^m(\hat{\mathbf{r}})\rvert$$. Again, purple means positive and amber means negative. We scale each shape so that its longest radius has the same length. The following figure shows all spherical harmonics up to degree three, one row for each degree.
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_harmonics.webp" still="assets/img/blog/eq_harmonics-still.webp" alt="Sixteen real spherical harmonics grouped by degree and order. Two views of the x harmonic track its positive tip as it turns with the x-axis about the vertical z-axis. The overhead view measures the angle from a dashed starting line." caption="Every real spherical harmonic up to degree three. The two insets follow the same point on the \(x\) harmonic. At left we look down the \(z\)-axis and measure the turn from the dashed line. At right we see the same turn from the viewpoint used for the table. Each formula is given up to a positive factor and uses \(x^2+y^2+z^2=1\). A higher degree has more lobes, so it resolves finer differences in direction." %}
 
-The three harmonics in the $$\ell=1$$ row are proportional to the Cartesian coordinates. In order of increasing $$m$$, we have $$Y_1^{-1}\propto y$$, $$Y_1^0\propto z$$, and $$Y_1^1\propto x$$. We refer to a feature that transforms like the degree-$$\ell$$ row as a *type-$$\ell$$ feature*. A type-1 feature therefore rotates like a 3D vector, with its components listed in the order $$(y,z,x)$$. This ordering is worth remembering when reading library code.
+What is rotating in this figure? Imagine putting each shape on a turntable with the $$x$$- and $$y$$-axes drawn on it. As the turntable spins about the vertical $$z$$-axis, the shape and its axes turn together. This lets us see the same function from different sides.
+
+For example, look at the shape labeled $$x$$ in the $$\ell=1$$ row. Its purple tip always points along the positive $$x$$-axis. After a quarter turn, the tip and the axis have both moved by $$90^\circ$$, so the formula in these coordinates is still $$x$$. The shape labeled $$z$$ looks the same throughout the turn because rotating about the $$z$$-axis leaves the height of every point unchanged.
+
+The $$\ell=2$$ row contains the five functions from the beginning of this section. The three harmonics in the $$\ell=1$$ row are proportional to the Cartesian coordinates. In order of increasing $$m$$, we have $$Y_1^{-1}\propto y$$, $$Y_1^0\propto z$$, and $$Y_1^1\propto x$$. We refer to a feature that transforms like the degree-$$\ell$$ row as a *type-$$\ell$$ feature*. A type-1 feature therefore rotates like a 3D vector, with its components listed in the order $$(y,z,x)$$. This ordering is worth remembering when reading library code.
 
 What do the five components of a type-2 feature represent? Let us start with a unit sphere and use a spherical harmonic to change its radius. In each direction $$\hat{\mathbf{r}}$$, we add a small positive multiple of the **signed** value of the harmonic to the radius. A positive value pushes the surface out and a negative value pulls it in.
 
@@ -281,9 +281,9 @@ More generally, each row gives an irreducible representation of $$SO(3)$$. Up to
 > Rotating a spherical harmonic of degree $$\ell$$ produces a linear combination of *same-degree* harmonics. Spherical harmonics of different degrees never mix; they transform independently.[^physicsh]
 {: .block-lemma }
 
-Why do spherical harmonics of different degrees transform independently? The formulas in the figure suggest an answer, since the harmonics of degree 2 are quadratic polynomials in $$x, y, z$$. Rotating the coordinates turns a quadratic polynomial into another quadratic polynomial, so it cannot produce, e.g., a cubic one.
+Why do spherical harmonics of different degrees transform independently? Their formulas suggest an answer. For example, the five harmonics of degree 2 are quadratic polynomials in $$x, y, z$$. Rotating the coordinates turns a quadratic polynomial into another quadratic polynomial, so it cannot produce, e.g., a cubic one.
 
-We saw that one combination of the six quadratic products, $$x^2+y^2+z^2$$, is constant on the sphere, so it belongs to degree 0. We can separate it from the other five using the Laplacian $$\Delta = \partial_x^2 + \partial_y^2 + \partial_z^2$$, the sum of the second derivatives along the three axes. It is nonzero for $$x^2+y^2+z^2$$ and zero for $$xy$$, $$x^2-y^2$$, and $$2z^2 - x^2 - y^2$$. The last one is the $$3z^2 - 1$$ in the figure, since $$x^2 + y^2 = 1 - z^2$$ on the sphere.
+We saw that one combination of the six quadratic products, $$x^2+y^2+z^2$$, is constant on the sphere, so it belongs to degree 0. We can separate it from the other five using the Laplacian $$\Delta = \partial_x^2 + \partial_y^2 + \partial_z^2$$, the sum of the second derivatives along the three axes. It is nonzero for $$x^2+y^2+z^2$$ and zero for $$xy$$, $$x^2-y^2$$, and $$2z^2 - x^2 - y^2$$. The last one is our harmonic $$3z^2 - 1$$, since $$x^2 + y^2 = 1 - z^2$$ on the sphere.
 
 In general, the degree-$$\ell$$ spherical harmonics are the polynomials whose terms all have degree $$\ell$$ and whose Laplacian is zero, restricted to the unit sphere. The Laplacian does not depend on the choice of axes, so a rotation preserves both properties. Hence, after rotation, we can still express the function as a linear combination of the same $$2\ell + 1$$ basis functions.
 
@@ -301,21 +301,23 @@ $$\mathbf{c}^\top Y^{(\ell)}(R^{-1}\hat{\mathbf{r}}) = \mathbf{c}^\top D^{(\ell)
 
 As in the case of the circle, we evaluate the original function at $$R^{-1}\hat{\mathbf{r}}$$ to compute the value of the rotated function at $$\hat{\mathbf{r}}$$. The first equality follows from the orthogonality of $$D^{(\ell)}(R)$$. Hence, both the vector of function evaluations and the vector of coefficients transform according to the same Wigner-D matrix.
 
-Let us check this with an example. Suppose we rotate $$Y_2^0$$ by $$R$$ while keeping the coordinate axes fixed. The deformation that originally pointed along the $$z$$-axis now points along the dark rod in the upper left of the figure. How can we express this tilted shape using the five degree-two harmonics in the original coordinates?
+Let us check this with an example. Suppose we rotate $$Y_2^0$$ by $$R$$ while keeping the coordinate axes fixed. How can we express this tilted shape using the five degree-two harmonics in the original coordinates?
 
 As in the example on the circle, we can write the rotated function as a linear combination of the original basis functions.
 
 $$Y_2^0(R^{-1}\hat{\mathbf{r}}) = \sum_{m=-2}^{2} c_m\, Y_2^m(\hat{\mathbf{r}})$$
 
-In the upper right, we start with a sphere and add the five terms in the middle row from left to right. In each direction, we add the changes in radius. Purple pushes the surface outward and amber pulls it inward. Once we have added all five terms, we recover the tilted shape on the left.
-
 Where do the five coefficients come from? Before the rotation, we only had $$Y_2^0$$. In the order $$m=-2,-1,0,1,2$$, its coefficient vector is the basis vector $$\mathbf{e}_0=(0,0,1,0,0)^\top$$. Applying the rotation $$R$$ to the shape amounts to applying the Wigner-D matrix to this vector.
 
 $$\mathbf{c}=D^{(2)}(R)\,\mathbf{e}_0$$
 
-Since the only nonzero entry of $$\mathbf{e}_0$$ is the middle one, this multiplication simply picks out the middle column of $$D^{(2)}(R)$$. Since the matrix is orthogonal, the five coefficients satisfy $$\sum_{m=-2}^2 c_m^2=1$$ for every rotation.
+The following figure shows both the sum and the coefficients.
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_mix.webp" still="assets/img/blog/eq_mix-still.webp" alt="The tilted shape at upper left is reconstructed at upper right by adding the five weighted degree-two harmonics in the middle row. At the bottom, the five weights match the outlined middle column of the Wigner-D matrix, selected by the basis vector for the upright shape." caption="A rotated \(Y_2^0\) as a linear combination of the five degree-two harmonics. Compare the tilted shape on the left with the sum on the right. The numbers under the five terms are the entries of \(\mathbf{c}=D^{(2)}(R)\mathbf{e}_0\), shown below. As \(R\) varies, the weights change and the two shapes continue to match." %}
+
+The rotated shape is at the upper left. The deformation that originally pointed along the $$z$$-axis now points along the dark rod. In the upper right, we start with a sphere and add the five terms in the middle row from left to right. In each direction, we add the changes in radius. Purple pushes the surface outward and amber pulls it inward. Once we have added all five terms, we recover the tilted shape on the left.
+
+The bottom row computes the coefficients. Since the only nonzero entry of $$\mathbf{e}_0$$ is the middle one, the multiplication simply picks out the middle column of $$D^{(2)}(R)$$, which is outlined. Since the matrix is orthogonal, the five coefficients satisfy $$\sum_{m=-2}^2 c_m^2=1$$ for every rotation.
 
 Going back to the message passing layer, evaluating the spherical harmonics at the direction from atom $$i$$ to atom $$j$$ gives us an edge feature with exactly the transformation property we wanted.
 
@@ -509,7 +511,7 @@ For each order, mixing the input and output degrees now takes $$O(L^2)$$ operati
 
 ## General Architectural Framework
 
-Let us now come back to the GNN layer in the introduction. We wanted to parameterize the message from atom $$j$$ to atom $$i$$ as a function of the feature of atom $$j$$ and the relative displacement $$\mathbf{r}_{ij}$$. We can now explicitly write down this function.
+Let us now come back to the GNN layer in the introduction. We wanted to parameterize the message from atom $$j$$ to atom $$i$$ as a function of the feature of atom $$j$$ and the relative displacement $$\mathbf{r}_{ij}$$. We can now explicitly write down this function. The following figure gives an overview of the whole layer, and the rest of this section explains its parts.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/eq_layer.svg" alt="Diagram of one layer. Brackets mark three equations. The neighbor feature, the direction encoded by spherical harmonics, and a function of the distance enter a product that forms the message. Messages are summed over neighbors. The sum and the atom's own feature enter an update with a linear map and a gate." class="img-fluid rounded bg-white" zoomable=true caption="One spherical equivariant layer, with the three equations above the boxes that compute them. In the message, the neighbor's feature \(\mathbf{h}_j\) meets the geometry of the edge \(\mathbf{r}_{ij}\) in a product \(\otimes_{\mathrm{cg}}\). The direction of the edge enters through spherical harmonics \(Y^{(\ell_f)}\), and its length through a learned function \(W\). After summing over neighbors, we combine the sum with the atom's own feature \(\mathbf{h}_i\) using an equivariant linear map and a gate." %}
 
@@ -532,7 +534,7 @@ Let $$\mathbf{h}_j^{(\ell)}$$ denote a type-$$\ell$$ feature of atom $$j$$, and 
 
 To verify the equivariance of this layer, consider an arbitrary rotation $$R$$. The distance between the atoms remains the same, and hence the weights remain unchanged. By construction of the CG tensor product, each summand transforms according to the same matrix $$D^{(\ell)}(R)$$. Factoring this matrix out of the sum, we can see that the message is indeed a type-$$\ell$$ spherical tensor for any choice of the learnable parameters.
 
-How does the choice of the filter degree $$\ell_f$$ affect the message? If we set $$\ell_f$$ to zero, the lower and upper bounds on the output degree coincide, and we can only obtain an output of the same type as the input. In particular, starting from the atom type embeddings, we would only obtain scalars. With a degree-1 filter, we can already construct a vector from a scalar feature and the edge direction.
+How does the choice of the filter degree $$\ell_f$$ affect the message? If we set $$\ell_f$$ to zero, the lower and upper bounds on the output degree coincide, and we can only obtain an output of the same type as the input. In particular, starting from the atom type embeddings, we would only obtain scalars. With a degree-1 filter, we can already construct a vector from a scalar feature and the edge direction. The following figure shows which outputs we can reach from each input for the first three filter degrees.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/eq_wiring.svg" alt="Three wiring diagrams between input degrees zero to three on the left and output degrees zero to three on the right. With filter degree zero the lines are horizontal. With filter degrees one and two, each input connects to a wider range of outputs." class="img-fluid rounded" zoomable=true caption="Each line is an allowed product. It goes from the input degree \(\ell_{\text{in}}\) on the left to an output degree \(\ell\) on the right that satisfies the rule at the top, with degree 0 in the first row and degree 3 in the last. Dark lines are the paths into degree 1. (a) A filter of degree 0 carries no direction, and each degree stays where it is. (b) A filter of degree 1 connects neighboring degrees. A scalar can only become a vector. (c) A filter of degree 2 reaches further." %}
 
