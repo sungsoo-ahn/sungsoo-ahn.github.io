@@ -56,6 +56,8 @@ Lecture notes belong in their standalone course repositories.
 Read a directory's `AGENTS.md` before changing its content. For posts, use
 [_posts/AGENTS.md](_posts/AGENTS.md). Choose only the skills relevant to the task:
 
+- [blog-outline](.agents/skills/blog-outline/SKILL.md): the plan the author approves
+  before a post is drafted or restructured, and the fixed checks on the draft.
 - [blog-writing](.agents/skills/blog-writing/SKILL.md): prose, mathematical
   explanations, citations, and humanizing edits.
 - [blog-figures](.agents/skills/blog-figures/SKILL.md): sourced or generated

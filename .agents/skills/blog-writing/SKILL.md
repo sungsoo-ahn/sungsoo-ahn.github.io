@@ -37,6 +37,9 @@ examples presented as observations, or facts to make the voice more personal.
 
 ## Load the relevant detail
 
+- For a new post, or a revision that adds, removes, moves or merges sections,
+  start with [blog-outline](../blog-outline/SKILL.md). Do not draft before the
+  author has approved the outline.
 - For a substantial rewrite or a request to humanize/remove slop, read
   [editorial review](references/editorial-review.md).
 - For a mathematical tutorial or a substantial derivation revision, read the
@@ -60,6 +63,9 @@ the content of cross-references, not just that their targets exist.
 For a substantial revision, review argument and voice once, then compare the
 result with the source for lost or added claims. Fix remaining concrete defects;
 do not create an open-ended sequence of stylistic rewrites.
+
+Then run the fixed checks in [blog-outline](../blog-outline/SKILL.md) and resolve
+every open item before showing the draft.
 
 Follow [_posts/AGENTS.md](../../../_posts/AGENTS.md) for publication metadata.
 If the user asks for pasted prose, return that prose. If editing repository
