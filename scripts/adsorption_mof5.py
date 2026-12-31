@@ -6,7 +6,8 @@
     python scripts/adsorption_mof5.py DATA_DIR movie       # one chain with slowly rising pressure
     python scripts/adsorption_mof5.py DATA_DIR routes      # 65 bar: snapshots and DFT steps (needs the others)
 
-Structure: Eddaoudi et al., Science 295, 469 (2002), space group Fm-3m, a = 25.832 A, rigid.
+Structure: scripts/cif/1516287.cif, X-ray diffraction of MOF-5 at 280 K (Lock et al., J. Phys. Chem. C 114,
+16181, 2010; Crystallography Open Database 1516287), a = 25.8247 A, rigid.
 Force field: Lennard-Jones, Dubbeldam et al., Angew. Chem. Int. Ed. 46, 4496 (2007), with
 Lorentz-Berthelot mixing, cut at 12 A and shifted. Methane is one bead. Pressure is converted
 to fugacity and bulk density with the Peng-Robinson equation. Needs numpy, scipy, numba
@@ -20,10 +21,11 @@ import sys
 import numpy as np
 from numba import njit
 
-A, T, CUT = 25.832, 298.0, 12.0
-SITES = {"Zn": (0.2934, 0.2066, 0.2066), "O1": (0.25, 0.25, 0.25), "O2": (0.2819, 0.2181, 0.1340),
-         "C1": (0.25, 0.25, 0.1113), "C2": (0.25, 0.25, 0.0538), "C3": (0.2829, 0.2171, 0.0269),
-         "H": (0.3049, 0.1951, 0.0448)}
+import crystal
+
+LABELS, _, ATOMS, CELL = crystal.read("1516287")
+A, T, CUT = float(CELL[0, 0]), 298.0, 12.0
+NAMES = {"Zn1": "Zn", "O1": "O1", "O2": "O2", "C1": "C1", "C2": "C2", "C3": "C3", "H3": "H"}     # CIF label: force field site
 LJ = {"Zn": (0.42, 2.7), "O1": (700.0, 2.98), "O2": (70.5, 3.11), "C1": (47.0, 3.74), "C2": (47.86, 3.47),
       "C3": (47.86, 3.47), "H": (7.65, 2.85)}
 METHANE, HELIUM = (158.5, 3.72), (10.9, 2.64)
@@ -34,17 +36,8 @@ GRID = 96
 
 
 def framework():
-    """All atoms of the cubic cell: apply the 48 cube symmetries and the face centering."""
-    kinds, xyz = [], []
-    axes = [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)]
-    signs = np.array(np.meshgrid([1, -1], [1, -1], [1, -1])).reshape(3, -1).T
-    shifts = np.array([[0, 0, 0], [0, .5, .5], [.5, 0, .5], [.5, .5, 0]])
-    for name, r in SITES.items():
-        pts = np.concatenate([(np.array(r)[list(p)] * signs)[:, None] + shifts for p in axes]).reshape(-1, 3) % 1
-        pts = np.unique(np.round(pts, 6) % 1, axis=0)
-        kinds += [name] * len(pts)
-        xyz.append(pts)
-    return kinds, np.concatenate(xyz) * A
+    """All atoms of the cubic cell, as in the CIF."""
+    return [NAMES[k] for k in LABELS], ATOMS
 
 
 def mixed(kinds, guest):
@@ -81,6 +74,8 @@ def energy(r, atoms, e, s, box, skip, n):
             if d > box / 2:
                 d = box - d
             d2 += d * d
+        if d2 < 1.0:
+            return 200.0
         if d2 < c2:
             s2 = s[i] * s[i]
             q = (s2 / d2) ** 3
@@ -172,7 +167,7 @@ def run(job):
 
 
 def isotherm(folder):
-    with ProcessPoolExecutor(8) as pool:
+    with ProcessPoolExecutor(4) as pool:
         res = list(pool.map(run, [(p, 1, 12_000_000) for p in PRESSURES]))
     volume = (A / GRID) ** 3
     n, err = np.array([r[0] for r in res]), np.array([r[1] for r in res])
@@ -185,7 +180,7 @@ def isotherm(folder):
 
 def check():
     kinds, atoms = framework()
-    print({k: kinds.count(k) for k in SITES}, len(kinds), "atoms")
+    print({k: kinds.count(k) for k in LJ}, len(kinds), "atoms")
     pts = np.random.default_rng(0).random((400_000, 3)) * A
     # RASPA's helium example uses another published parameter set, listed in its output file.
     he = {"Zn": (26.07971, 2.55077), "O1": (22.9112, 2.83657), "O2": (22.9112, 2.83657), "C1": (22.83928, 3.05649),

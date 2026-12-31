@@ -1,7 +1,7 @@
 ---
 layout: page
 permalink: /blog/
-title: blog
+title: blogs
 nav: true
 nav_order: 1
 wide: true

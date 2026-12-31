@@ -2,12 +2,9 @@
 
 Beads of diameter 1 move on a line inside a tube of length L with attractive ends, in contact
 with a gas of beads at activity z. Energies are in kT. Percus' functional is exact for this
-system, so classical DFT, Monte Carlo, and exact sums over N must all agree.
+system, so classical DFT, Monte Carlo, and exact sums over N must all agree. Used for `ads_twins` in the MADField post.
 Needs numpy and numba (numba is not in pyproject.toml).
 """
-
-from pathlib import Path
-import sys
 
 import numpy as np
 from numba import njit
@@ -147,48 +144,5 @@ def check():
               f"ideal {(z * np.exp(-v)) @ WEIGHT:.2f}  insertions accepted {tries[:, 2].mean():.4f}")
 
 
-def movie(folder, bulk=0.3, shown=20, lapse=34, seed=11):
-    """Frames for the 3D animation: single moves first, then a time lapse of the same chain."""
-    z = activity(bulk)
-    log, _, old = gcmc(z, 20_000, 20, seed, L, DEPTH, RANGE)
-    inside, mark, extra, label, step = [], [], [], [], []
-
-    def add(beads, marks, top, text, m):
-        inside.append(beads), mark.append(marks), extra.append(top), label.append(text), step.append(m)
-
-    m, count = 400, 0
-    while count < shown:
-        kind, where, ok, _ = log[m]
-        beads, after = old[m], old[m + 1]
-        n = (beads >= 0).sum()
-        if n == 0 and kind != 1:
-            m += 1
-            continue
-        color = 1 if ok else 2
-        marks, top = np.zeros(12, int), (-1.0, 0)
-        name = ("move", "insert", "delete")[int(kind)]
-        why = "accepted" if ok else "rejected"
-        if kind == 1:
-            top = (where, color)
-            if not ok and (np.abs(beads[:n] - where) < 1).any():
-                why = "rejected (no room)"
-        elif kind == 2:
-            marks[np.argmin(np.abs(beads - where))] = color
-        else:
-            top = (where, color) if 0 <= where <= L else top
-        add(beads, marks, top, f"{name}: {why}", m)
-        add(after, np.zeros(12, int), (-1.0, 0), f"{name}: {why}", m + 1)
-        m += 1
-        count += 1
-    last = m
-    for q in np.geomspace(30, 19_000 - last, lapse).astype(int):
-        add(old[last + q], np.zeros(12, int), (-1.0, 0), "time lapse", last + q)
-    np.savez(folder / "tube.npz", inside=inside, mark=mark, extra=extra, label=label, step=step, length=L,
-             start=400, old=old, bulk=bulk)
-    print(label[: 2 * shown: 2])
-
-
 if __name__ == "__main__":
     check()
-    if len(sys.argv) > 1:
-        movie(Path(sys.argv[1]))
