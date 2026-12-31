@@ -6,7 +6,7 @@
     python scripts/enhanced_sampling_plane.py DATA_DIR
     blender -b --factory-startup -P scripts/render_enhanced_sampling.py -- DATA_DIR round
     python scripts/alanine_routes.py DATA_DIR
-    blender -b --factory-startup -P scripts/render_alanine_dipeptide.py -- DATA_DIR --routes
+    blender -b --factory-startup -P scripts/render_alanine_dipeptide.py -- DATA_DIR --routes      # and again with --straight
     python scripts/simulate_alanine_dipeptide.py DATA_DIR
     blender -b --factory-startup -P scripts/render_alanine_dipeptide.py -- DATA_DIR
     python scripts/generate_md_sampling_figures.py DATA_DIR [name ...]
@@ -392,7 +392,7 @@ def pull_error(folder):
     ax.text(-0.62, exact - 0.18, "exact", va="top", fontsize=11)
     ax.axvline(len(keys) - 1.2, color=bfs.SPINE, lw=1)
     ax.set(xlim=(-0.65, len(keys) + 0.1), ylim=(0.6, 7.2), yticks=[2, 4, 6], xticks=place,
-           xticklabels=[f"{t:g}" for t in d["times"]] + ["11 held\nsprings"])
+           xticklabels=[f"{t:g}" for t in d["times"]] + ["11 fixed\nsprings"])
     frame(ax, "duration of one pull (time units)", r"estimate ($k_BT$)", "every estimate uses 400 time units")
     ax.xaxis.set_label_coords(0.40, -0.17)
     save(fig, "md_pull_error")
@@ -494,27 +494,66 @@ def round_hills(folder):
     animate("md_round", frames, [1000] + [110] * (len(frames) - 2) + [2600], len(frames) - 1)
 
 
-def routes(folder):
-    """Alanine dipeptide between two shapes: atoms in straight lines, against turning two bonds."""
-    e = np.load(folder / "ala_routes.npz")["energy"].reshape(2, -1)
-    n = e.shape[1]
+def molecule(fig, box, path):
+    ax = picture(fig, box, path)
+    ax.set(xlim=(60, 520), ylim=(470, 60))
+    return ax
+
+
+def straight(folder):
+    """Alanine dipeptide from shape A to shape B, with every atom moving in a straight line."""
+    e = np.load(folder / "ala_routes.npz")["energy"].reshape(2, -1)[0]
+    n = len(e)
     t = np.linspace(0, 1, n)
     frames = []
     for i in range(n):
-        fig = figure(7.2, 3.0)
-        for k, (name, color) in enumerate((("straight lines", ROSE), ("turning bonds", bfs.TEAL))):
-            ax = picture(fig, [-0.01 + 0.325 * k, 0.02, 0.32, 0.84], folder / f"route_{k * n + i:03d}.png")
-            ax.set(xlim=(60, 520), ylim=(470, 60))
-            ax.set_title(name, color=color, y=1.0)
-        ax = fig.add_axes([0.715, 0.19, 0.27, 0.66])
-        for k, color in enumerate((ROSE, bfs.TEAL)):
-            ax.plot(t[:i + 1], e[k, :i + 1], color=color, lw=2.2, clip_on=False)
-            ax.plot(t[i], e[k, i], "o", color=color, ms=6, clip_on=False, zorder=5)
-        ax.set(xlim=(0, 1), ylim=(0, 2500), xticks=[0, 1], xticklabels=["start", "end"], yticks=[0, 1000, 2000])
+        fig = figure(7.2, 2.6)
+        for k, (f, name) in enumerate(((0, "shape A"), (i, "straight line"), (n - 1, "shape B"))):
+            ax = molecule(fig, [0.0 + 0.232 * k, 0.03, 0.228, 0.80], folder / f"straight_{f:03d}.png")
+            ax.set_title(name, color=ROSE if k == 1 else bfs.TEXT, y=1.0)
+        ax = fig.add_axes([0.775, 0.20, 0.205, 0.61])
+        ax.plot(t[:i + 1], e[:i + 1], color=ROSE, lw=2.2, clip_on=False)
+        ax.plot(t[i], e[i], "o", color=ROSE, ms=6, clip_on=False, zorder=5)
+        ax.set(xlim=(0, 1), ylim=(0, 2500), xticks=[0, 1], xticklabels=["A", "B"], yticks=[0, 1000, 2000])
         frame(ax, "", "", "energy ($k_BT$)")
         frames.append(canvas(fig))
         plt.close(fig)
-    animate("md_routes", frames, [1000] + [80] * (n // 2 - 1) + [1500] + [80] * (n - n // 2 - 2) + [2400], n // 2)
+    animate("md_straight", frames, [1000] + [80] * (n // 2 - 1) + [1500] + [80] * (n - n // 2 - 2) + [2400], n // 2)
+
+
+def angles(folder):
+    """The same change of shape by turning two bonds, as a dot in the plane of the two angles."""
+    from alanine_routes import END, START
+    e = np.load(folder / "ala_routes.npz")["energy"].reshape(2, -1)
+    n = e.shape[1]
+    t = np.linspace(0, 1, n)
+    way = np.array(START) + t[:, None] * (np.array(END) - np.array(START))
+    frames = []
+    for i in range(n):
+        fig = figure(7.2, 2.9)
+        ax = molecule(fig, [0.0, 0.02, 0.33, 0.82], folder / f"route_{n + i:03d}.png")
+        ax.set_title("turning two bonds", color=bfs.PURPLE, y=1.0)
+        ax = fig.add_axes([0.42, 0.20, 0.235, 0.61])
+        ax.plot(*way.T, color=bfs.SPINE, lw=1.2, ls=(0, (3, 2)))
+        ax.plot(*way[:i + 1].T, color=bfs.PURPLE, lw=2.2)
+        ax.plot(*way[i], "o", color=bfs.PURPLE, ms=7, zorder=5)
+        ax.text(START[0], START[1] - 16, "A", ha="center", va="top", fontsize=13)
+        ax.text(END[0] + 14, END[1] + 14, "B", ha="center", va="bottom", fontsize=13)
+        ax.set(xlim=(-180, 180), ylim=(-180, 180), xticks=[-90, 0, 90], yticks=[-90, 0, 90])
+        frame(ax, r"angle $\phi$ (degrees)", r"angle $\psi$", "two numbers")
+        ax.xaxis.label.set_color(bfs.TEAL)
+        ax.yaxis.label.set_color(bfs.AMBER)
+        ax.yaxis.labelpad = -4
+        ax = fig.add_axes([0.755, 0.20, 0.225, 0.61])
+        ax.plot(t, e[0], color=ROSE, lw=1.6, alpha=0.45, clip_on=False)
+        ax.text(0.5, 1250, "straight\nline", color=ROSE, ha="center", va="center", fontsize=10.5)
+        ax.plot(t[:i + 1], e[1, :i + 1], color=bfs.PURPLE, lw=2.4, clip_on=False, zorder=4)
+        ax.plot(t[i], e[1, i], "o", color=bfs.PURPLE, ms=6, clip_on=False, zorder=5)
+        ax.set(xlim=(0, 1), ylim=(0, 2500), xticks=[0, 1], xticklabels=["A", "B"], yticks=[0, 1000, 2000])
+        frame(ax, "", "", "energy ($k_BT$)")
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("md_angles", frames, [1000] + [80] * (n - 2) + [2400], n - 1)
 
 
 def pull_profile(_):
@@ -578,7 +617,7 @@ def score(folder):
 
 
 ALL = dict(stuck=stuck, reweight=reweight, umbrella=umbrella, fill=fill, wrong=wrong, alanine=alanine, committor=committor,
-           steer=steer, pull_error=pull_error, grid=grid, round=round_hills, routes=routes, pull_profile=pull_profile, score=score)
+           steer=steer, pull_error=pull_error, grid=grid, round=round_hills, straight=straight, angles=angles, pull_profile=pull_profile, score=score)
 
 if __name__ == "__main__":
     data, names = Path(sys.argv[1]), sys.argv[2:] or list(ALL)

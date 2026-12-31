@@ -5,7 +5,7 @@ status: approved 2026-12-31
 
 # Outline: Escaping Energy Valleys: Enhanced Sampling for ML Researchers
 
-The author gave the new order on 2026-12-31: a two-dimensional part that needs no collective variable (steered molecular dynamics, then umbrella sampling, then metadynamics), then collective variables for high-dimensional problems, with umbrella sampling redefined and alanine dipeptide as the high-dimensional example. That request is the approval recorded above. The exact section titles are proposals.
+The author gave the new order on 2026-12-31: a two-dimensional part that needs no collective variable (steered molecular dynamics, then umbrella sampling, then metadynamics), then collective variables for high-dimensional problems, with umbrella sampling redefined and alanine dipeptide as the high-dimensional example. That request is the approval recorded above. Later the same day they asked for umbrella sampling to be explained as non-adaptive metadynamics, not as waiting for equilibrium: place springs to go over the transition states, then the adaptive version. They also asked for the collective variable section to start with the high-dimensional example and only then turn to the two angles. The exact section titles are proposals.
 
 ## Main point
 
@@ -58,29 +58,29 @@ The bias, its construction, and the coordinate can all be learned, but we still 
 
 - Needed because: the fixed bias used our knowledge of the ridge, and now we only know where A and B are
 - Gives the reader: the quadratic bias, the work, Jarzynski's equality, and why fast pulls give weights with a high variance and a systematic error
-- Used later by: Umbrella Sampling: Stopping the Spring
+- Used later by: Umbrella Sampling: Placing Springs over the Ridge
 - Figure: fast and slow pulls with the work of each (md_steer); the estimate against the duration of a pull (md_pull_error)
 
-### Umbrella Sampling: Stopping the Spring
+### Umbrella Sampling: Placing Springs over the Ridge
 
-- Needed because: slower pulls have a smaller systematic error, so we take the limit
-- Gives the reader: held springs without work, pieces of the density, and how overlaps fix their scales
-- Used later by: Metadynamics: Filling the Valleys
+- Needed because: the moving spring helped by carrying the bead over the transition states, and fixed springs can do this without work
+- Gives the reader: springs placed from A to B and over the ridge, pieces of the density, and how overlaps fix their scales
+- Used later by: Metadynamics: Placing the Bias Adaptively
 - Figure: a grid of springs and the pieces of the density (md_grid)
 
-### Metadynamics: Filling the Valleys
+### Metadynamics: Placing the Bias Adaptively
 
-- Needed because: the grid of springs has to be planned in advance
-- Gives the reader: a bias that is built during the run, and its well-tempered version
+- Needed because: the springs have to be placed before the first sample
+- Gives the reader: the adaptive counterpart of umbrella sampling, and its well-tempered version
 - Used later by: Collective Variables
 - Figure: round hills in the plane (md_round)
 
 ### Collective Variables
 
-- Needed because: the grid and the hills cover the plane, which is impossible for the 66 coordinates of alanine dipeptide, and a straight line of springs breaks the molecule
-- Gives the reader: the collective variable, its free energy profile, and the biased density
+- Needed because: the springs and hills cover the plane, and we want to know what happens for the 66 coordinates of a molecule
+- Gives the reader: the failure of springs on all coordinates (grid, then straight line), then the two angles that describe the transition, then the collective variable, its free energy profile, and the biased density
 - Used later by: Enhanced Sampling Along a Collective Variable
-- Figure: straight lines against turning bonds (md_routes)
+- Figure: the straight line from A to B (md_straight), without the angles; then turning two bonds as a dot in a plane (md_angles)
 
 ### Enhanced Sampling Along a Collective Variable
 
@@ -163,15 +163,18 @@ The bias, its construction, and the coordinate can all be learned, but we still 
 ## Terms
 
 - work: Steered Molecular Dynamics: Dragging the Bead
-- hills: Metadynamics: Filling the Valleys
+- hills: Metadynamics: Placing the Bias Adaptively
 - profile: Collective Variables
 
 ## Removed from the current post
 
-- Umbrella Sampling, Many Small Problems -> Umbrella Sampling: Stopping the Spring
-- Metadynamics, Fill the Valleys -> Metadynamics: Filling the Valleys
+- Umbrella Sampling, Many Small Problems -> Umbrella Sampling: Placing Springs over the Ridge
+- Metadynamics, Fill the Valleys -> Metadynamics: Placing the Bias Adaptively
 - Pulling, What the Work Tells Us -> Steered Molecular Dynamics: Dragging the Bead
 - md_pulls: split into md_steer and md_pull_error in two dimensions, and md_pull_profile along x
 - Appendix: the author did not see why it exists. The landscape and the correction of the metadynamics weights moved to the main text; the settings are in the scripts, and the other formulas are in the cited papers
+- Umbrella Sampling, Stopping the Spring -> Umbrella Sampling: Placing Springs over the Ridge
+- Metadynamics, Filling the Valleys -> Metadynamics: Placing the Bias Adaptively
+- md_routes: split into md_straight and md_angles, so that the molecule comes before the angles
 
 ## Accepted exceptions
