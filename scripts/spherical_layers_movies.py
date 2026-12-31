@@ -87,12 +87,17 @@ def mix(folder):
         spin = turn(swing, 2 * np.pi * max(f - 5 * ADD, 0) / (TUMBLE + 1))
         matrix.append(wigner(2, spin @ start))
         c = matrix[-1][:, 2]
-        parts = [BASIS[2][:, k] * c[k] for k in range(5)] + [BASIS[2] @ (u * c), BASIS[2] @ c]
+        # Rotate the z-axis in Y_2^0 directly, independently of the coefficient reconstruction.
+        n = spin @ pole
+        target = peak * (3 * (GRID @ n) ** 2 - 1) / 2
+        assert np.allclose(BASIS[2] @ c, target, atol=1e-12, rtol=0)
+        parts = [BASIS[2][:, k] * c[k] for k in range(5)] + [BASIS[2] @ (u * c), target]
         size = [0.72] * 5 + [1.12] * 2
         radius.append([r * (1 + 0.42 * v / peak) for r, v in zip(size, parts)])
         tone.append([1.25 * v / peak for v in parts])
-        n = spin @ pole
-        rods.append([[*(p - 1.95 * n), *(p + 1.95 * n)] for p in large])
+        # A partial sum need not have the target's symmetry axis.
+        rods.append([[*(p - 1.95 * n), *(p + 1.95 * n)] if i == 1 or np.all(u == 1)
+                     else [*FAR, *FAR] for i, p in enumerate(large)])
         weights.append(c), done.append(u)
     print("coefficients at the start", weights[0].round(2), "sum of squares", np.sum(weights[0] ** 2).round(12))
     np.savez(Path(folder) / "mix_numbers.npz", weights=weights, done=done, matrix=matrix)

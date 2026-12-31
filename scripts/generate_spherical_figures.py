@@ -4,8 +4,8 @@
     blender -b --factory-startup -P scripts/render_spherical_layers.py -- DATA_DIR NAME   # for each NAME
     uv run python scripts/generate_spherical_figures.py DATA_DIR [name ...]
 
-Needs LaTeX. Colors: purple is a positive value and amber a negative one, and stronger means larger. Arrows and outlines
-are dark. The opening figure compares two models in teal and rose.
+Needs LaTeX. Purple is positive and amber is negative. In the circular wave plots, the radius gives
+the magnitude. Arrows and outlines are dark. The opening figure compares two models in teal and rose.
 """
 
 from pathlib import Path
@@ -13,7 +13,7 @@ import sys
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import FancyBboxPatch, Rectangle
+from matplotlib.patches import Circle, FancyBboxPatch, Rectangle
 import numpy as np
 from PIL import Image
 
@@ -61,8 +61,8 @@ def key(fig, x, y, low="negative", high="positive", width=0.13):
     label(fig, x + width / 2 + 0.012, y, high, 11, bfs.PURPLE, ha="left")
 
 
-def page(h, equation, size=14.5):
-    """A figure measured in inches, with the equation that it draws in a band on top."""
+def page(h, equation, size=14.5, *, header=0):
+    """A figure measured in inches, with the equation in a band below any header."""
     fig = plt.figure(figsize=(W, h), dpi=200, facecolor="white")
     layers = []
     for z in (-1, 5):
@@ -71,9 +71,10 @@ def page(h, equation, size=14.5):
         ax.axis("off")
         layers.append(ax)
     under, over = layers
-    under.add_patch(FancyBboxPatch((0.08, h - 0.56), W - 0.16, 0.48, boxstyle="round,pad=0,rounding_size=0.1", fc=bfs.PURPLE_LIGHT, ec="none"))
+    band_top = h - header
+    under.add_patch(FancyBboxPatch((0.08, band_top - 0.56), W - 0.16, 0.48, boxstyle="round,pad=0,rounding_size=0.1", fc=bfs.PURPLE_LIGHT, ec="none"))
     if equation:
-        write(over, W / 2, h - 0.32, equation, size)
+        write(over, W / 2, band_top - 0.32, equation, size)
     return fig, under, over
 
 
@@ -171,18 +172,45 @@ def forces(folder):
 
 def circle(_, n=90):
     """The turned wave as a sum of the two waves at rest, with the coefficients as a turning arrow."""
-    phi, frames, h, r0 = np.linspace(0, 2 * np.pi, 721), [], 5.85, 0.5
-    where = dict(turned=1.25, a=3.0, b=4.62, dial=6.35)
+    phi, frames, h, r0 = np.linspace(0, 2 * np.pi, 721), [], 5.58, 0.5
+    where = dict(turned=1.33, a=3.0, b=4.62, dial=6.35)
 
-    def disc(under, x, y, values):
-        under.plot(x + r0 * np.cos(phi), y + r0 * np.sin(phi), color=bfs.SPINE, lw=0.8)
-        for sign, color in ((1, bfs.PURPLE), (-1, "#EFA02F")):
-            q = r0 * np.where(sign * values > 0, np.abs(values), 0)
+    header, amber = 2.04, "#EFA02F"
+
+    def disc(under, x, y, values, radius=r0):
+        under.plot(x + radius * np.cos(phi), y + radius * np.sin(phi), color=bfs.SPINE, lw=0.8)
+        for sign, color in ((1, bfs.PURPLE), (-1, amber)):
+            q = radius * np.where(sign * values > 0, np.abs(values), 0)
             under.fill(x + q * np.cos(phi), y + q * np.sin(phi), color=color, lw=0)
+        under.plot(x, y, "o", ms=3, color=INK, zorder=3)
+
+    def reading_example(under, over):
+        # Use the same polar plot as the rows below, with a fixed angle and no rotation.
+        c, radius = np.array([1.24, h + 1.04]), 0.89
+        angle = np.deg2rad(120)
+        ray = radius * np.array([np.cos(angle), np.sin(angle)])
+        edge = c + abs(np.cos(angle)) * ray
+        disc(under, *c, np.cos(phi), radius)
+        over.plot(*np.array([c, c + [radius, 0]]).T, color=INK, lw=1.2)
+        write(over, c[0] + radius + 0.15, c[1], r"$0^\circ$", 13)
+        over.plot(*np.array([edge, c + ray]).T, color=INK, ls="--", lw=1.2)
+        over.plot(*np.array([c, edge]).T, "o-", color=INK, lw=2.6, ms=6, mec="white", mew=0.9)
+        write(over, c[0] - 0.28, c[1] + 0.13, "$r$", 16)
+        arc(over, c, 0.31, angle)
+        write(over, c[0] + 0.14, c[1] + 0.52, r"$\phi$", 16)
+        write(over, 2.70, h + 1.73, r"For $f(\phi)=\cos\phi$, $f(120^\circ)=-\frac{1}{2}$.", 16, ha="left")
+        for y, name in ((1.24, "Direction"), (0.83, "Radius"), (0.42, "Sign")):
+            write(over, 2.70, h + y, name, 13.5, bfs.MUTED, ha="left")
+        write(over, 3.90, h + 1.24, r"$\phi=120^\circ$ counterclockwise from $0^\circ$", 13, ha="left")
+        write(over, 3.90, h + 0.83, r"$r=|f(\phi)|=\frac{1}{2}$ (outer circle $=1$)", 13.5, ha="left")
+        for x, color, sign in ((3.99, amber, "negative"), (5.55, bfs.PURPLE, "positive")):
+            over.plot(x, h + 0.42, "s", ms=12, color=color)
+            write(over, x + 0.18, h + 0.42, sign, 13.5, ha="left")
 
     for f in range(n):
         al = 2 * np.pi * f / n
-        fig, under, over = page(h, None)
+        fig, under, over = page(h + header, None, header=header)
+        reading_example(under, over)
         top = h - 0.32
         write(over, where["turned"], top, r"$\cos(m(\phi-\alpha))$", 14)
         write(over, 2.17, top, "$=$", 15), write(over, 3.81, top, "$+$", 15)
@@ -193,7 +221,7 @@ def circle(_, n=90):
         write(over, where["dial"], h - 0.73, r"turned by $m\alpha$", 10.5, bfs.MUTED)
         for k, m in enumerate((1, 2, 3)):
             y, a, b = h - 1.62 - 1.52 * k, np.cos(m * al), np.sin(m * al)
-            write(over, 0.32, y, rf"$m={m}$", 12.5, bfs.PURPLE_STRONG)
+            write(over, 0.275, y, rf"$m={m}$", 12.5, bfs.PURPLE_STRONG)
             assert np.allclose(np.cos(m * (phi - al)), a * np.cos(m * phi) + b * np.sin(m * phi))
             disc(under, where["turned"], y, np.cos(m * (phi - al)))
             tick = np.array([np.cos(al), np.sin(al)])
@@ -213,11 +241,10 @@ def circle(_, n=90):
             write(over, d[0] + r1 + 0.2, y, "$a$", 11, bfs.MUTED), write(over, d[0], y + r1 + 0.17, "$b$", 11, bfs.MUTED)
             tip = d + r1 * np.array([a, b])
             for low, high, v in ((d, (tip[0], y), a), (d, (d[0], tip[1]), b)):          # the two coefficients along the axes
-                over.plot([low[0], high[0]], [low[1], high[1]], color=bfs.PURPLE if v > 0 else "#EFA02F", lw=3.2, zorder=4)
+                over.plot([low[0], high[0]], [low[1], high[1]], color=bfs.PURPLE if v > 0 else amber, lw=3.2, zorder=4)
             over.plot([tip[0], tip[0], d[0]], [y, tip[1], tip[1]], color=bfs.MUTED, lw=0.8, ls=(0, (2, 2)), zorder=4)
             arrow(over, d, tip, INK, lw=2.2)
             write(over, d[0], y - 0.69, rf"angle ${angle}$", 11)
-        key(fig, 0.5, 0.17 / h)
         frames.append(canvas(fig))
         plt.close(fig)
     animate("eq_circle", frames, [110] * n, n // 9, quality=80)
@@ -225,6 +252,38 @@ def circle(_, n=90):
 
 FORMULAS = [["1"], ["y", "z", "x"], ["xy", "yz", "3z^2-1", "xz", "x^2-y^2"],
             [r"y(3x^2-y^2)", "xyz", "y(5z^2-1)", "z(5z^2-3)", "x(5z^2-1)", "z(x^2-y^2)", "x(x^2-3y^2)"]]
+
+
+def pyramid_views(fig, over, render, angle, top):
+    """Track the positive x tip in two views of the same degree-one harmonic."""
+    # Keep screen-right aligned with the Blender camera when looking down from +z.
+    start = np.arctan2(-RIGHT[1], RIGHT[0])
+    center = np.array([1.49, top - 1.80])
+    axis = np.array([np.cos(start + angle), np.sin(start + angle)])
+    initial = np.array([np.cos(start), np.sin(start)])
+    radius = 0.56
+    write(over, center[0], top - 0.83, r"$x$ from above", 13)
+    for sign, color in ((1, bfs.PURPLE), (-1, "#EFA02F")):
+        over.add_patch(Circle(center + sign * radius * axis / 2, radius / 2, fc=color, ec="none"))
+    over.plot(*np.array([center, center + 0.74 * initial]).T, color=bfs.MUTED, ls="--", lw=1.3)
+    arc(over, center, 0.68, angle, start=start)
+    degrees = round(np.degrees(angle))
+    write(over, center[0], top - 2.72, rf"turn of $ {degrees}^\circ$", 13)
+
+    # Use the actual x harmonic from the table and overlay its projected axes.
+    c, scale = np.array([6.27, top - 1.86]), 0.99
+    cut(fig, render, 10.6, (1.5, 0.76), (0.74, 0.62), c, scale)
+    write(over, c[0], top - 0.83, r"$x$ in the table", 13)
+    x = turn([0, 0, 1], angle)[:, 0]
+    projected = np.array([x @ RIGHT, x @ UP])
+    over.plot([c[0], c[0]], [c[1] - 0.57, c[1]], color=bfs.MUTED, lw=1.2, ls="--")
+    arrow(over, c, c + [0, 0.63], INK, lw=1.6)
+    write(over, c[0] + 0.15, c[1] + 0.60, "$z$", 14)
+    write(over, c[0], top - 2.72, r"dot marks $+x$", 12.5)
+    for origin, tip in ((center, center + radius * axis), (c, c + 0.66 * scale * projected)):
+        over.plot(*np.array([origin, tip]).T, color=INK, lw=1.8, zorder=6)
+        over.plot(*tip, "o", color=INK, ms=7, mec="white", mew=1.1, zorder=7)
+    over.plot(*center, "o", color="white", ms=5, mec=INK, mew=1, zorder=7)
 
 
 def pyramid(folder):
@@ -240,40 +299,28 @@ def pyramid(folder):
             ratio = ours @ theirs / (theirs @ theirs)
             assert ratio > 0 and np.allclose(ours, ratio * theirs, atol=1e-9), text
     frames, unit, h, n = [], 0.93 * W / 10.6, 5.95, count(folder, "pyramid")
-    theta = np.linspace(0, 2 * np.pi, 361)
+    footer = 0.42
+    top = h + footer
     for f in range(n):
-        fig, under, over = page(h, r"distance from the center in direction $\hat{\mathbf{r}}\;=\;\lvert Y_\ell^m(\hat{\mathbf{r}})\rvert$", 14)
+        fig, under, over = page(top, r"Each shape turns with its axes about the vertical $z$-axis", 15)
         render = on_white(Image.open(folder / f"pyramid_{f:03d}.png"))
         for l in range(4):
-            yy = h - 1.10 - 1.24 * l
+            yy = top - 1.10 - 1.24 * l
             cut(fig, render, 10.6, (0, 2.28 - 1.52 * l), ((l + 0.5) * 1.5 + 0.02, 0.74), (3.85, yy), unit)
             write(over, 0.32, yy, rf"$\ell={l}$", 13.5, bfs.PURPLE_STRONG)
             for m in range(-l, l + 1):
                 write(over, 3.85 + unit * 1.5 * m, yy - 0.59, rf"${FORMULAS[l][m + l]}$", 11 if l < 3 else 9.5, INK)
         for m in range(-3, 4):
-            write(over, 3.85 + unit * 1.5 * m, 0.24, rf"$m={m}$", 11.5, bfs.MUTED)
-        # how to read one shape: a cut through Y_1^0 with a sweeping direction
-        under.add_patch(FancyBboxPatch((0.68, h - 2.78), 1.62, 2.08, boxstyle="round,pad=0,rounding_size=0.1", fc="none", ec=bfs.SPINE, lw=0.9))
-        write(over, 1.49, h - 0.86, "how to read a shape", 11, bfs.MUTED)
-        c, s = np.array([1.49, h - 1.75]), 0.5
-        for sign, color in ((1, bfs.PURPLE), (-1, "#EFA02F")):
-            q = s * np.where(sign * np.sin(theta) > 0, np.abs(np.sin(theta)), 0)
-            under.fill(c[0] + q * np.cos(theta), c[1] + q * np.sin(theta), color=color, alpha=0.35, lw=0)
-        t = np.pi / 2 + 1.15 * np.sin(2 * np.pi * f / n)
-        d = np.array([np.cos(t), np.sin(t)])
-        over.plot(*np.array([c, c + 0.62 * d]).T, color=bfs.MUTED, lw=1.0, ls=(0, (2, 2)))
-        over.plot(*np.array([c, c + s * abs(d[1]) * d]).T, color=INK, lw=3)
-        write(over, *(c + 0.73 * d), r"$\hat{\mathbf{r}}$", 12.5)
-        write(over, c[0], c[1] - 0.75, r"dark length: $\lvert Y_1^0(\hat{\mathbf{r}})\rvert$", 11)
-        # what the turning means here
-        spin = turn([0, 0, 1], 2 * np.pi * f / n)
-        triad(over, np.array([6.2, h - 1.62]), 0.42, spin)
-        for k, text in enumerate(("axes and shapes", "turn together, only", "to show all sides")):
-            write(over, 6.27, h - 2.12 - 0.19 * k, text, 10.5, bfs.MUTED)
-        key(fig, 6.2 / W, (h - 0.86) / h, width=0.07)
+            write(over, 3.85 + unit * 1.5 * m, footer + 0.24, rf"$m={m}$", 11.5, bfs.MUTED)
+        pyramid_views(fig, over, render, 2 * np.pi * f / n, top)
+        write(over, 1.85, 0.22, r"radius $\propto \lvert Y_\ell^m(\hat{\mathbf{r}})\rvert$", 13)
+        for x, color, sign in ((3.77, bfs.PURPLE, "positive"), (5.40, "#EFA02F", "negative")):
+            over.plot(x, 0.22, "s", ms=12, color=color)
+            write(over, x + 0.18, 0.22, sign, 13, ha="left")
         frames.append(canvas(fig))
         plt.close(fig)
-    animate("eq_harmonics", frames, [90] * len(frames), 6, quality=62, whole=True)
+    durations = [700 if (4 * f) % n == 0 else 90 for f in range(n)]
+    animate("eq_harmonics", frames, durations, n // 4, quality=68, whole=True)
 
 
 def stretch(folder):
@@ -298,61 +345,91 @@ def stretch(folder):
 
 
 def mix(folder):
-    """D times the coefficients of the upright shape gives the coefficients of the turned one."""
-    d, frames, times, h = np.load(folder / "mix_numbers.npz"), [], [], 7.1
-    c, done, matrix = np.round(d["weights"], 2) + 0.0, d["done"], d["matrix"]
-    assert np.allclose(matrix[:, :, 2], d["weights"])
+    """Show the tilted target, its five-term reconstruction, then the coefficient rotation."""
+    d, frames, times, h = np.load(folder / "mix_numbers.npz"), [], [], 8.1
+    c, done, matrix = d["weights"], d["done"], d["matrix"]
+    e0 = np.eye(5)[:, 2]
+    assert np.allclose(matrix @ e0, c)
+    assert np.allclose(np.linalg.norm(c, axis=1), 1)
     upright = on_white(Image.open(folder / "upright_000.png"))
     built, unit = int(np.argmax(done.min(1) >= 1)), W / 12.0
-    cell, base = 0.225, h - 1.40                                          # the matrix equation
-    left = 3.72
+
     for f in range(len(c)):
-        fig, under, over = page(h, r"$Y_2^0(R^{-1}\hat{\mathbf{r}}) \;=\; \sum_{m} c_m\,Y_2^m(\hat{\mathbf{r}}), \qquad \mathbf{c} = D^{(2)}(R)\,\mathbf{e}_0$", 14)
+        fig, under, over = page(h, None)
         render = on_white(Image.open(folder / f"mix_{f:03d}.png"))
-        # 1. where the numbers come from
-        cut(fig, upright, 4.4, (0, 0), (1.75, 2.0), (0.92, base), 0.36)
-        write(over, 1.72, base + 0.27, r"upright shape $Y_2^0$", 11.5, ha="left")
-        write(over, 1.72, base + 0.0, r"$\mathbf{e}_0$: only $m=0$", 11.5, ha="left")
-        write(over, 1.72, base - 0.27, r"$R$ tilts it, see below", 11.5, ha="left")
-        def cells(x, values, limit=1.0, mark=None):
-            values = np.asarray(values)
+        full = np.all(done[f] == 1)
+        added = np.count_nonzero(done[f])
+        left, right, y = 1.87, 5.33, h - 1.73
+        write(over, left, h - 0.32, r"$Y_2^0$ rotated by $R$", 15)
+        if full:
+            status = "Sum of all five terms"
+        elif added == 0:
+            status = "Start with a sphere"
+        elif done[f, added - 1] == 1:
+            status = f"{added} of 5 terms added"
+        else:
+            status = f"Adding term {added} of 5"
+        write(over, right, h - 0.32, status, 14)
+        # The directly rotated target is the right-hand object in the Blender render.
+        for source, x in ((2.75, left), (-2.75, right)):
+            cut(fig, render, 12.0, (source, -1.45), (2.05, 1.80), (x, y), unit)
+        if full:
+            write(over, W / 2, y, "$=$", 27)
+        key(fig, 0.5, (h - 2.98) / h, "pulled in", "pushed out", width=0.17)
+
+        def band(y, text):
+            under.add_patch(FancyBboxPatch((0.08, y - 0.25), W - 0.16, 0.50,
+                            boxstyle="round,pad=0,rounding_size=0.1", fc=bfs.PURPLE_LIGHT, ec="none"))
+            write(over, W / 2, y, text, 14)
+
+        band(4.66, r"Decompose the rotated shape $\quad Y_2^0(R^{-1}\hat{\mathbf{r}})=\sum_{m=-2}^{2} c_m Y_2^m(\hat{\mathbf{r}})$")
+        for k, m in enumerate(range(-2, 3)):
+            x, y = W / 2 + 2.3 * m * unit, 3.52
+            active = 0 < done[f, k] < 1
+            if active:
+                under.add_patch(FancyBboxPatch((x - 0.587, y - 0.83), 1.174, 1.66,
+                                boxstyle="round,pad=0,rounding_size=0.05", fc="none", ec=bfs.PURPLE, lw=1.3))
+            cut(fig, render, 12.0, (2.3 * m, 2.05), (0.95, 0.97), (x, y), unit, 1 if done[f, k] else 0.38)
+            value = c[f, k]
+            write(over, x, y + 0.67, rf"$c_{{{m}}}\,Y_2^{{{m}}}$", 13)
+            color = bfs.PURPLE_STRONG if value > 0 else AMBER if value < 0 else bfs.MUTED
+            write(over, x, y - 0.66, "$" + signed(value) + "$", 13, color, usetex=False, math_fontfamily="stix")
+            if k:
+                write(over, x - 1.15 * unit, y, "$+$", 16)
+
+        band(2.33, r"Rotate the coefficient vector $\quad \mathbf{c}=D^{(2)}(R)\,\mathbf{e}_0$")
+        cut(fig, upright, 4.4, (0, 0), (1.75, 2.0), (6.30, 1.18), 0.36)
+        write(over, 6.30, 0.33, r"upright $Y_2^0$", 12)
+        # Identical colors link the weights to the column selected by the one in e_0.
+        base, cell = 1.20, 0.285
+        def cells(x, values, width, mark=None):
             for (i, j), v in np.ndenumerate(values):
-                over.add_patch(Rectangle((x + j * cell, base + (1.5 - i) * cell), cell, cell, fc=SIGNED(0.5 + 0.5 * v / limit), ec="white", lw=1.0, zorder=3))
-            wide = values.shape[1] * cell
+                over.add_patch(Rectangle((x + j * width, base + (1.5 - i) * cell), width, cell,
+                               fc=SIGNED(0.5 + 0.5 * v), ec="white", lw=1.0, zorder=3))
+            wide = values.shape[1] * width
             over.add_patch(Rectangle((x, base - 2.5 * cell), wide, 5 * cell, fill=False, ec=bfs.SPINE, lw=1.0, zorder=4))
             if mark is not None:
-                over.add_patch(Rectangle((x + mark * cell, base - 2.5 * cell), cell, 5 * cell, fill=False, ec=INK, lw=2.0, zorder=5))
+                over.add_patch(Rectangle((x + mark * width, base - 2.5 * cell), width, 5 * cell, fill=False, ec=INK, lw=2.0, zorder=5))
             return x + wide / 2
-        write(over, cells(left, matrix[f], mark=2), base - 0.76, r"$D^{(2)}(R)$", 12)
-        write(over, cells(left + 1.42, np.eye(5)[:, 2:3]), base - 0.76, r"$\mathbf{e}_0$", 12)
-        write(over, left + 1.88, base, "$=$", 15)
-        write(over, cells(left + 2.1, c[f][:, None]), base - 0.76, r"$\mathbf{c}$", 12)
-        for i in range(5):
-            write(over, left + 2.42, base + (2 - i) * cell, rf"$c_{{{i - 2}}}={signed(c[f, i])}$", 11, ha="left")
-        # 2. the five terms
-        yy = h - 3.35
-        for k in range(5):
-            x, on = W / 2 + 2.3 * (k - 2) * unit, 0.25 + 0.75 * done[f, k]
-            cut(fig, render, 12.0, (2.3 * (k - 2), 2.05), (1.02, 1.05), (x, yy), unit, on)
-            value = c[f, k]
-            write(over, x, yy + 0.77, rf"$c_{{{k - 2}}}\,Y_2^{{{k - 2}}}$", 13, alpha=on)
-            write(over, x, yy - 0.74, rf"${signed(value)}$", 12, bfs.PURPLE if value > 0 else AMBER if value < 0 else bfs.MUTED, alpha=on)
-            if k:
-                write(over, x - 1.15 * unit, yy, r"$+$", 17, alpha=on)
-        # 3. their sum
-        full, added = done[f].min() >= 1, int((done[f] > 0.5).sum())
-        low = 1.72
-        for x, side in ((-2.75, -1), (2.75, 1)):
-            cut(fig, render, 12.0, (x, -1.45), (2.05, 1.8), (W / 2 + x * unit, low), unit)
-        write(over, W / 2 - 2.75 * unit, 0.52, r"sphere $+\sum_m c_m Y_2^m$" if full else "a plain sphere" if added == 0 else f"sphere + {added} of 5 terms", 12.5)
-        write(over, W / 2 + 2.75 * unit, 0.52, r"sphere $+\;Y_2^0(R^{-1}\hat{\mathbf{r}})$, turned by $R$", 12.5)
-        write(over, W / 2, low, r"$=$", 26, alpha=1.0 if full else 0.12)
-        key(fig, 0.5, 0.17 / h, "negative, pulled in", "positive, pushed out")
+
+        weights = cells(0.94, c[f, :, None], 0.70)
+        write(over, weights, 0.29, r"$\mathbf{c}$", 14)
+        write(over, 2.02, base, "$=$", 17)
+        write(over, cells(2.42, matrix[f], cell, mark=2), 0.29, r"$D^{(2)}(R)$", 13)
+        write(over, 4.20, base, r"$\times$", 15)
+        initial = cells(4.55, e0[:, None], 0.35)
+        write(over, initial, 0.29, r"$\mathbf{e}_0$", 13)
+        for k, value in enumerate(c[f]):
+            y = base + (2 - k) * cell
+            write(over, 0.78, y, rf"$c_{{{k - 2}}}$", 12, ha="right")
+            write(over, weights, y, "$" + signed(value) + "$", 11.5, "white" if abs(value) > 0.72 else INK,
+                  usetex=False, math_fontfamily="stix")
+            write(over, initial, y, str(int(e0[k])), 12, "white" if e0[k] else INK)
         frames.append(canvas(fig))
         plt.close(fig)
-        settled = f <= built and np.all((done[f] == 0) | (done[f] == 1))
-        times.append(2600 if f == built else 1800 if f == 0 else 600 if settled else 75)
-    animate("eq_mix", frames, [t if t != 75 or i <= built else 110 for i, t in enumerate(times)], built, quality=62, whole=True)
+        settled = np.all((done[f] == 0) | (done[f] == 1))
+        times.append(3000 if f == built else 1600 if f == 0 else 110 if f > built else 600 if settled else 85)
+    animate("eq_mix", frames, times, built, quality=70, whole=True)
 
 
 def number(value):
@@ -791,6 +868,66 @@ def align(folder):
     animate("eq_align", [frames[i] for i in order], [80] * (n - 1) + [2200] + [45] * (len(order) - n), n - 1, whole=True)
 
 
+def message_passing(_):
+    """Compare the same three operations in a standard and a spherical GNN."""
+    fig = plt.figure(figsize=(W, 4.02), dpi=200, facecolor="white")
+    ax = fig.add_axes([0, 0, 1, 1], xlim=(0, W), ylim=(0, 4.02))
+    ax.axis("off")
+    cols = (2.21, 4.12, 6.10)
+    muted, purple = bfs.MUTED, bfs.PURPLE_STRONG
+    for x, title in zip(cols, ("Send a message", "Sum messages", "Update atom $i$")):
+        write(ax, x, 3.81, title, 13)
+    # The same three neighbors surround i throughout. Highlight one edge,
+    # then all incoming edges, then the updated atom.
+    for stage, x in enumerate(cols):
+        center = np.array([x, 2.98])
+        neighbors = center + np.array([[-0.61, 0.36], [0.61, 0.27], [-0.11, -0.52]])
+        for j, point in enumerate(neighbors):
+            active = stage == 1 or (stage == 0 and j == 0)
+            color = TEAL if stage == 1 else bfs.PURPLE
+            ax.plot(*np.array([point, center]).T, color=bfs.GRID, lw=2.2, zorder=1)
+            if active:
+                d = (center - point) / np.linalg.norm(center - point)
+                arrow(ax, point + 0.14 * d, center - 0.18 * d, color, lw=2.1)
+            ax.add_patch(Circle(point, 0.125, fc=bfs.TEAL_LIGHT if stage == 1 else bfs.PURPLE_LIGHT if active else bfs.PURPLE_SOFT,
+                                ec=color if active else bfs.SPINE, lw=1.3, zorder=3))
+        ax.add_patch(Circle(center, 0.155, fc=bfs.PURPLE if stage == 2 else "white",
+                            ec=bfs.PURPLE if stage == 2 else INK, lw=1.6, zorder=3))
+        write(ax, *center, "$i$", 14, "white" if stage == 2 else INK)
+        if stage == 0:
+            write(ax, *neighbors[0], "$j$", 13, purple)
+            write(ax, x - 0.21, 3.36, r"$\mathbf{m}_{ij}$", 12, purple)
+        if stage == 1:
+            write(ax, x + 0.36, 2.76, r"$\mathbf{m}_i$", 13, TEAL)
+        if stage == 2:
+            write(ax, x + 0.36, 2.76, r"$\mathbf{h}'_i$", 13, purple)
+    for x in (3.17, 5.09):
+        arrow(ax, (x - 0.15, 2.98), (x + 0.15, 2.98), muted, lw=1.4)
+    ax.plot([0.10, 7.10], [2.18, 2.18], lw=0.9, color=bfs.GRID)
+    for y, label1, label2, eq in ((1.73, "Standard", "GNN", False), (0.92, "Spherical", "GNN", True)):
+        color = purple if eq else INK
+        write(ax, 0.59, y + 0.11, label1, 12.5, color)
+        write(ax, 0.59, y - 0.11, label2, 12.5, color)
+        sub = r"_{\rm eq}" if eq else ""
+        terms = (r"$\phi" + sub + r"(\mathbf{h}_j,\mathbf{r}_{ij})$",
+                 r"$\sum_{j}\mathbf{m}_{ij}$",
+                 r"$\psi" + sub + r"(\mathbf{h}_i,\mathbf{m}_i)$")
+        for k, (x, width, term) in enumerate(zip(cols, (1.78, 1.33, 1.95), terms)):
+            edge, fill, ink = (TEAL, bfs.TEAL_LIGHT, INK) if k == 1 else (
+                (bfs.PURPLE, bfs.PURPLE_LIGHT, purple) if eq else (bfs.SPINE, "white", INK))
+            ax.add_patch(FancyBboxPatch((x - width / 2, y - 0.30), width, 0.60,
+                          boxstyle="round,pad=0,rounding_size=0.09", fc=fill, ec=edge, lw=1.35))
+            write(ax, x, y, term, 14, ink)
+        for x0, x1 in ((3.16, 3.40), (4.84, 5.07)):
+            arrow(ax, (x0, y), (x1, y), muted, lw=1.4)
+    for x, line1, line2, color in zip(cols, ("Equivariant", "Same", "Equivariant"),
+                                        ("message", "neighbor sum", "update"), (purple, TEAL, purple)):
+        write(ax, x, 0.39, line1, 12, color)
+        write(ax, x, 0.18, line2, 12, color)
+    with plt.rc_context({"savefig.transparent": False, "savefig.facecolor": "white"}):
+        save(fig, "eq_message_passing")
+
+
 def layer(_):
     """One layer, from a neighbor to the updated atom."""
     fig = plt.figure(figsize=(W, 4.2), facecolor="white")
@@ -857,7 +994,7 @@ def wiring(folder):
 
 
 ALL = dict(forces=forces, circle=circle, pyramid=pyramid, mix=mix, stretch=stretch, table=table, area=area, pieces=pieces, blocks=blocks,
-           neighbors=neighbors, align=align, layer=layer, wiring=wiring)
+           neighbors=neighbors, align=align, message_passing=message_passing, layer=layer, wiring=wiring)
 if __name__ == "__main__":
     data = Path(sys.argv[1])
     for name in sys.argv[2:] or ALL:
