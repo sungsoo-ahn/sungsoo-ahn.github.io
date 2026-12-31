@@ -374,7 +374,37 @@ We can therefore apply $$\mathbf{C}$$ to the products once and pass the resultin
 > for every degree $$\ell$$ from $$\lvert\ell_1 - \ell_2\rvert$$ to $$\ell_1 + \ell_2$$. The entries of $$\mathbf{C}$$ are called the *Clebsch-Gordan coefficients*. They are computed once and never trained.
 {: .block-definition }
 
-For two vectors, the parts of type 0 and type 1 are the dot product and the cross product, up to constant factors.[^norm]
+What does $$\mathbf{C}$$ look like for two vectors? We have already found its rows without writing them down. The sum of the diagonal, the differences between mirrored cells, and the symmetric rest are all sums of the nine products with fixed coefficients. We only need to scale each row to unit length. For example, the outputs of order $$m=0$$ are
+
+$$\begin{aligned}
+f^{(0)}_0 &= \tfrac{1}{\sqrt{3}}\,(x_1y_1+x_2y_2+x_3y_3), \\
+f^{(1)}_0 &= \tfrac{1}{\sqrt{2}}\,(x_1y_2-x_2y_1), \\
+f^{(2)}_0 &= \tfrac{1}{\sqrt{6}}\,(2x_3y_3-x_1y_1-x_2y_2).
+\end{aligned}$$
+
+Up to constant factors, the first is the dot product, and the second is the third component of the cross product.[^norm]
+
+In what sense is this a change of basis? As before, we can use the nine outputs as the coefficients of a function on the sphere, which we call $$F$$. Each output is a sum over the products $$x_ay_b$$, so we can also collect the terms of $$F$$ that belong to the same product.
+
+$$\begin{aligned}
+F(\hat{\mathbf{r}}) &= \note{purple}{\sum_{\ell,m} f^{(\ell)}_m\,Y_\ell^m(\hat{\mathbf{r}})}{nine harmonics} \\[2.8em]
+&= \note{gray}{\sum_{a,b} x_ay_b\,B_{ab}(\hat{\mathbf{r}})}{nine mixed shapes} \\[2.8em]
+B_{ab}(\hat{\mathbf{r}}) &= \sum_{\ell,m} C^{(\ell,m)}_{ab}\,Y_\ell^m(\hat{\mathbf{r}})
+\end{aligned}$$
+
+Here, $$C^{(\ell,m)}_{ab}$$ is the entry of $$\mathbf{C}$$ in the row of $$f^{(\ell)}_m$$ and the column of $$x_ay_b$$. Both sums give the same function $$F$$, but they build it from different shapes. The products are its coefficients in the basis $$B_{ab}$$, and the outputs are its coefficients in the basis of harmonics. The following figure shows the two bases, the matrix between them, and the function itself.
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_basis.webp" still="assets/img/blog/eq_basis-still.webp" alt="Top: a row of nine products, each below a small shape. Middle: a nine by nine matrix with fixed numbers, a column of nine outputs, a formula for each output, and the spherical harmonic it multiplies, grouped into degrees zero, one, and two. Bottom: a lobed shape equals a ball plus two lobes plus a stretched shape. As the vectors turn, the matrix and the ball stay the same, and the other large shapes turn." caption="The change of basis for two vectors. Top: the nine products \(x_ay_b\) and the shapes \(B_{ab}\) they multiply. Middle: each row of \(C\) gives one output, written out on the right next to its harmonic \(Y_\ell^m\). Empty cells are zero. Bottom: the function \(F\) and its parts of degree 0, 1, and 2. The distance from the center is the size of the function in that direction. When \(\mathbf{x}\) and \(\mathbf{y}\) turn, the products change, but \(C\) and the small shapes do not." %}
+
+Let us first read a row of the matrix. The first row has the entry $$1/\sqrt{3}\approx 0.58$$ in the columns of $$x_1y_1$$, $$x_2y_2$$, and $$x_3y_3$$, which gives the formula for $$f^{(0)}_0$$ on its right. The next three rows are the components of the cross product. They appear in the order 2, 3, 1 because the harmonics of degree 1 are ordered as $$(y,z,x)$$.
+
+A column tells us what a mixed shape is made of. For example, the first column has three nonzero entries, so
+
+$$B_{11} \approx 0.58\,Y_0^0 - 0.41\,Y_2^0 + 0.71\,Y_2^2.$$
+
+This is the shape above $$x_1y_1$$, with two lobes along the first axis. It contains degrees 0 and 2, so the product $$x_1y_1$$ alone does not belong to a single degree. This is why we could not read off the types from the original nine products.
+
+The bottom row shows $$F$$ on the left, before we split it by degree. When we rotate $$\mathbf{x}$$ and $$\mathbf{y}$$, the outputs of each degree are multiplied by their own $$D^{(\ell)}(R)$$, so $$F$$ rotates without changing its shape. After the change of basis, we can see how each degree contributes. The ball stays the same, whereas the two lobes and the stretch rotate with the vectors. Since the three parts never mix, a network can multiply each of them by its own weight without breaking equivariance. We will use this in the message.
 
 ---
 

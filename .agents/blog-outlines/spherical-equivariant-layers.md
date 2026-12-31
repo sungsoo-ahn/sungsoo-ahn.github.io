@@ -128,7 +128,7 @@ We know how every feature transforms whatever the weights are, which is why the 
 - Needed because: the features of a layer have other degrees than one.
 - Gives the reader: the allowed degrees and the CG tensor product.
 - Used later by: The Message
-- Figure: the matrix of a rotation before and after the change of basis.
+- Figure: the matrix of a rotation before and after the change of basis; the matrix C with its rows written out, and one function in both bases.
 
 ### The Equivariant Layer
 

@@ -104,14 +104,16 @@ def sand(height, lo, hi, n, seed, edges=()):
     return np.array(points)
 
 
-def animate(name, frames, durations, still, quality=72, whole=False):
+def animate(name, frames, durations, still, quality=72, whole=False, refresh=None):
     """Write frames (PIL images) as a looping animated WebP plus a still (index or image).
 
     `whole` stores every frame in full, which avoids ghost blocks on smooth shading.
+    `refresh` stores a full frame at least that often, which is lighter and still clears them.
     """
     with tempfile.TemporaryDirectory() as tmp:
         cmd = ["img2webp", "-loop", "0"]
         cmd += ["-kmin", "0", "-kmax", "1"] if whole else []
+        cmd += ["-kmin", str(refresh - 1), "-kmax", str(refresh)] if refresh else []
         for i, (im, d) in enumerate(zip(frames, durations)):
             path = Path(tmp) / f"{i:04d}.png"
             im.convert("RGB").save(path)

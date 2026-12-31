@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from spherical_layers_model import XYZ_TO_ONE, fibonacci, harmonics, wigner
+from spherical_layers_model import XYZ_TO_ONE, fibonacci, full_basis, harmonics, wigner
 
 PURPLE, AMBER, TEAL, ROSE = "#7A53EC", "#EFA02F", "#17A398", "#D9486B"
 GREY, INK = "#B4A9C4", "#3A2E4D"      # purple and amber always mean positive and negative
@@ -199,6 +199,42 @@ def pieces(folder, frames=72):
           rod_color=[GREY] * 12 + [PURPLE] * 3 + [AMBER] * 3, rod_width=[0.013] * 12 + [0.035] * 6)
 
 
+# The matrix C with its columns in the plain order x1y1, x1y2, ..., x3y3 (axes 1, 2, 3 are x, y, z).
+CHANGE = full_basis(1, 1) @ np.kron(XYZ_TO_ONE, XYZ_TO_ONE)
+DEGREES = (slice(0, 1), slice(1, 4), slice(4, 9))                        # which rows of C belong to degrees 0, 1 and 2
+BASIS_FRAMES = 90
+
+
+def basis_vectors(f):
+    """The two vectors of `basis`, turned together."""
+    spin = turn((0.55, 0.25, 1.0), 2 * np.pi * f / BASIS_FRAMES)
+    a, b = np.array([0.55, 0.45, 0.80]), np.array([0.90, -0.35, 0.45])
+    return spin, spin @ a / np.linalg.norm(a), spin @ b / np.linalg.norm(b)
+
+
+def basis(folder):
+    """One function on the sphere in two bases: the nine products weight mixed shapes, or C turns them into weights of harmonics."""
+    pure, fine = np.concatenate(BASIS[:3], axis=1), fibonacci(20000)
+    for name, values in (("harmonics", pure), ("mixed", pure @ CHANGE)):
+        r, t = zip(*[lobes(v / np.abs(v).max(), 0.66) for v in values.T])
+        scene(folder, f"basis_{name}", (1800, 200), 12.6, blob_center=[place(1.4 * (k - 4)) for k in range(9)],
+              blob_radius=[r], blob_tone=[t])
+    first = CHANGE @ np.kron(*basis_vectors(0)[1:])
+    top = np.abs(np.concatenate([harmonics(l, fine) for l in range(3)], axis=1) @ first).max()
+    radius, tone = [], []
+    for f in range(BASIS_FRAMES):
+        spin, a, b = basis_vectors(f)
+        products = np.kron(a, b)
+        whole, weights = (pure @ CHANGE) @ products, CHANGE @ products
+        parts = [pure[:, rows] @ weights[rows] for rows in DEGREES]
+        assert np.allclose(whole, sum(parts))                           # both bases give the same function
+        assert np.allclose(whole, np.concatenate([harmonics(l, GRID @ spin) for l in range(3)], axis=1) @ first)    # it turns rigidly
+        shapes = [lobes(v / top, 1.0) for v in (whole, *parts)]
+        radius.append([s[0] for s in shapes]), tone.append([s[1] for s in shapes])
+    scene(folder, "basis_shapes", (1600, 400), 9.6, blob_center=[place(2.4 * (k - 1.5)) for k in range(4)],
+          blob_radius=radius, blob_tone=tone)
+
+
 NEIGHBORS, NEIGHBOR_AXIS = [[1.0, 0.1, 0.35], [-0.55, 0.75, 0.55], [0.15, -0.1, -1.0]], (0.3, -0.25, 1.0)
 
 
@@ -316,7 +352,7 @@ def forces(folder, frames=90, samples=6000):
           arrow_width=[0.05] * 6 + [0.035] * 3)
 
 
-ALL = dict(pyramid=pyramid, mix=mix, upright=upright, stretch=stretch, table=table, pieces=pieces, neighbors=neighbors, align=align, forces=forces)
+ALL = dict(pyramid=pyramid, mix=mix, upright=upright, stretch=stretch, table=table, pieces=pieces, basis=basis, neighbors=neighbors, align=align, forces=forces)
 if __name__ == "__main__":
     Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or ALL:

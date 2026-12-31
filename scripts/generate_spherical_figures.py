@@ -9,6 +9,7 @@ the magnitude. Arrows and outlines are dark. The opening figure compares two mod
 """
 
 from pathlib import Path
+import re
 import sys
 
 import matplotlib.pyplot as plt
@@ -20,7 +21,7 @@ from PIL import Image
 import blog_figure_style as bfs
 import spherical_layers_model as model
 from generate_fokker_planck_figures import animate, arrow, canvas, save
-from spherical_layers_movies import AXIS, COLUMNS, NEIGHBOR_AXIS, NEIGHBORS, RIGHT, SIDES, STEP, UP, VIEW, on_page, split_table, turn
+from spherical_layers_movies import AXIS, BASIS_FRAMES, CHANGE, COLUMNS, DEGREES, basis_vectors, NEIGHBOR_AXIS, NEIGHBORS, RIGHT, SIDES, STEP, UP, VIEW, on_page, split_table, turn
 
 AMBER, TEAL, ROSE, INDIGO, INK = "#D98410", "#17877E", "#C93F62", "#4F62E0", "#3A2E4D"
 SIGNED = LinearSegmentedColormap.from_list("signed", ["#D98410", "#F6CD8F", "#FFFFFF", "#B9A3F6", "#6B40E8"])
@@ -974,6 +975,76 @@ def blocks(_, n=90):
     animate("eq_blocks", frames, [110] * n, 11, quality=80)
 
 
+# The rows of C: a sum of products over the square root of a whole number.
+CHANGE_ROWS = [("x1y1+x2y2+x3y3", 3), ("x3y1-x1y3", 2), ("x1y2-x2y1", 2), ("x2y3-x3y2", 2),
+               ("x1y2+x2y1", 2), ("x2y3+x3y2", 2), ("2x3y3-x1y1-x2y2", 6), ("x1y3+x3y1", 2), ("x1y1-x2y2", 2)]
+
+
+def basis(folder):
+    """The matrix C, its rows written out, and the function on the sphere that both sides describe."""
+    for (text, root), row in zip(CHANGE_ROWS, CHANGE):                   # every printed formula is a row of C
+        printed = np.zeros(9)
+        for sign, times, a, b in re.findall(r"([+-]?)(\d?)x(\d)y(\d)", text):
+            printed[3 * (int(a) - 1) + int(b) - 1] = (-1 if sign == "-" else 1) * int(times or 1) / np.sqrt(root)
+        assert np.allclose(printed, row), text
+    formulas = [rf"$\frac{{1}}{{\sqrt{{{root}}}}}\,(" + re.sub(r"([xy])(\d)", r"\1_\2", text) + ")$" for text, root in CHANGE_ROWS]
+    h, cell, x0, low, frames = 7.80, 0.345, 0.15, 2.67, []
+    pure, mixed = (on_white(Image.open(folder / f"basis_{name}_000.png")) for name in ("harmonics", "mixed"))
+    top = low + 9 * cell
+    products_at, weights_at = top + 0.12, x0 + 9 * cell + 0.12
+    for f in range(BASIS_FRAMES):
+        _, a, b = basis_vectors(f)
+        products = np.kron(a, b)
+        weights = CHANGE @ products
+        fig, under, over = page(h, r"$F(\hat{\mathbf{r}}) \;=\; \sum_{a,b}\, x_a y_b\; B_{ab}(\hat{\mathbf{r}}) \;=\; \sum_{\ell,m}\, f^{(\ell)}_m\; Y_\ell^m(\hat{\mathbf{r}})$")
+
+        def box(x, y, value, limit, text=None):
+            over.add_patch(Rectangle((x, y), cell, cell, fc=SIGNED(0.5 + 0.5 * value / limit), ec="white", lw=0.8, zorder=3))
+            if text:
+                write(over, x + cell / 2, y + cell / 2, text, 9)
+
+        def frame(x, y, w, t, color=INK, lw=1.7):
+            over.add_patch(Rectangle((x, y), w, t, fill=False, ec=color, lw=lw, zorder=6))
+
+        write(over, x0, h - 0.80, r"original order: weights $x_a y_b$ of nine mixed shapes $B_{ab}$", 12, ha="left")
+        for k in range(9):
+            middle = x0 + (k + 0.5) * cell
+            cut(fig, mixed, 12.6, (1.4 * (k - 4), 0), (0.69, 0.69), (middle, products_at + cell + 0.44), cell / 1.38)
+            write(over, middle, products_at + cell + 0.14, rf"$x_{k // 3 + 1}y_{k % 3 + 1}$", 10.5)
+            box(x0 + k * cell, products_at, products[k], 0.8)
+        frame(x0, products_at, 9 * cell, cell, bfs.SPINE, 1.0)
+        for (i, j), value in np.ndenumerate(CHANGE):
+            box(x0 + j * cell, top - (i + 1) * cell, value, 1.0, number(value) if abs(value) > 1e-6 else None)
+        write(over, x0 + 4.5 * cell, low - 0.18, "change of basis $C$: it never changes", 11.5)
+        write(over, weights_at + cell / 2, top + 0.18, "$f$", 13)
+        write(over, 4.80, top + 0.18, r"$= C\,(\mathbf{x}\otimes\mathbf{y})$, row by row", 11.5)
+        write(over, 6.20, top + 0.18, r"$Y_\ell^m$", 12.5)
+        for k in range(9):
+            y = top - (k + 0.5) * cell
+            box(weights_at, y - cell / 2, weights[k], 0.8)
+            write(over, weights_at + cell + 0.12, y, "$=$", 11)
+            write(over, weights_at + cell + 0.26, y, formulas[k], 11.5, ha="left")
+            cut(fig, pure, 12.6, (1.4 * (k - 4), 0), (0.69, 0.69), (6.20, y), cell / 1.38)
+        for l, rows in enumerate(DEGREES):
+            high, bottom = top - rows.start * cell, top - rows.stop * cell
+            frame(weights_at, bottom, cell, high - bottom), frame(x0, bottom, 9 * cell, high - bottom, lw=1.2)
+            over.plot([6.45, 6.51, 6.51, 6.45], [high - 0.05, high - 0.05, bottom + 0.05, bottom + 0.05], color=INK, lw=1.3, zorder=6)
+            write(over, 6.60, (high + bottom) / 2, rf"$\ell={l}$", 12, bfs.PURPLE_STRONG, ha="left")
+        write(over, 5.42, products_at + cell + 0.40, rf"$\mathbf{{x}}$ and $\mathbf{{y}}$ turned by ${360 * f // BASIS_FRAMES}^\circ$", 12)
+        key(fig, 5.42 / W, (products_at + cell + 0.10) / h)
+
+        shapes, y = on_white(Image.open(folder / f"basis_shapes_{f:03d}.png")), 1.42
+        for k, (x, name) in enumerate(((1.05, "original function $F$"), (3.00, r"$\ell=0$: stays"), (4.55, r"$\ell=1$: turns"), (6.15, r"$\ell=2$: turns"))):
+            cut(fig, shapes, 9.6, (2.4 * (k - 1.5), 0), (1.02, 1.02), (x, y), 0.86)
+            write(over, x, 0.42, name, 12, bfs.PURPLE_STRONG if k else INK)
+        for x, sign in ((2.25, "$=$"), (3.62, "$+$"), (5.28, "$+$")):
+            write(over, x, y, sign, 18)
+        write(over, W / 2, 0.13, "All four shapes are drawn at the same scale.", 10, bfs.MUTED)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("eq_basis", frames, [110] * BASIS_FRAMES, 13, quality=90, refresh=10)
+
+
 def neighbors(folder):
     """The pattern around an atom, and the numbers that describe it."""
     frames, h, n = [], 5.15, count(folder, "neighbors")
@@ -1177,7 +1248,7 @@ def wiring(folder):
     save(fig, "eq_wiring")
 
 
-ALL = dict(forces=forces, compose=compose, represent=represent, triangle=triangle, circle=circle, pyramid=pyramid, mix=mix, stretch=stretch, table=table, area=area, pieces=pieces, blocks=blocks,
+ALL = dict(forces=forces, compose=compose, represent=represent, triangle=triangle, circle=circle, pyramid=pyramid, mix=mix, stretch=stretch, table=table, area=area, pieces=pieces, blocks=blocks, basis=basis,
            neighbors=neighbors, align=align, message_passing=message_passing, layer=layer, wiring=wiring)
 if __name__ == "__main__":
     data = Path(sys.argv[1])
