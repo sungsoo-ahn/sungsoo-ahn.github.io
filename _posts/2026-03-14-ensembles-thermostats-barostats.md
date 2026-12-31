@@ -43,7 +43,7 @@ In this post, I will explain how this distribution is determined by the macrosco
 
 ## Microscopic and Macroscopic Descriptions
 
-A **microstate** is everything about the atoms at one instant: the positions $$\mathbf{r}$$ and velocities $$\mathbf{v}$$ of all $$N$$ atoms. We write $$\mathbf{x} = (\mathbf{r},\mathbf{v})$$. Its energy is kinetic plus potential:
+Let us first make the two descriptions precise. A **microstate** is everything about the atoms at one instant: the positions $$\mathbf{r}$$ and velocities $$\mathbf{v}$$ of all $$N$$ atoms. We write $$\mathbf{x} = (\mathbf{r},\mathbf{v})$$. Its energy is kinetic plus potential:
 
 $$H(\mathbf{x}) = \note{gray}{\sum_{i=1}^{N}\frac{1}{2}m_i\lVert\mathbf{v}_i\rVert^2}{kinetic} + \note{gray}{U(\mathbf{r})}{potential}$$
 
@@ -53,11 +53,11 @@ $$\frac{d\mathbf{r}_i}{dt} = \mathbf{v}_i, \qquad m_i\frac{d\mathbf{v}_i}{dt} = 
 
 Note that the kinetic and potential energies can change along the trajectory, while their sum $$H$$ is conserved.
 
-A **macrostate** is what we can control or measure from outside: a few numbers such as the energy $$E$$, the volume $$V$$, and the atom count $$N$$. One macrostate is compatible with an enormous number of microstates, and the atoms run through them far too quickly for us to follow.
+In contrast, a **macrostate** is what we can control or measure from outside: a few numbers such as the energy $$E$$, the volume $$V$$, and the atom count $$N$$. One macrostate is compatible with an enormous number of microstates, and the atoms run through them far too quickly for us to follow.
 
 ## From Atoms to Macroscopic Quantities
 
-How do we obtain a macroscopic quantity from the microstates? In this section, we answer this question for the pressure, the entropy, the temperature, and the chemical potential, one at a time. We start with the pressure since we have already seen it in the introduction.
+We want to describe the surroundings of our small system by numbers such as a temperature and a pressure, so we first need to know what these numbers say about the atoms. How do we obtain a macroscopic quantity from the microstates? In this section, we answer this question for the pressure, the entropy, the temperature, and the chemical potential, one at a time. We start with the pressure since we have already seen it in the introduction.
 
 ### Pressure: the average push on a wall
 
@@ -85,7 +85,7 @@ As a toy example, suppose that the box contains three atoms and that energy come
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ens_entropy.svg" alt="Three rows of small tiles. Each tile shows three atoms with stacks of energy units above them. The row for one unit of energy has 3 tiles, the row for two units has 6, and the row for three units has 10. The logarithms 1.10, 1.79, and 2.30 are listed on the right." class="img-fluid rounded" zoomable=true caption="All microstates of three atoms (purple dots) that share one, two, or three units of energy (amber blocks). Each tile is one microstate, and each row is one macrostate." %}
 
-There are 3, 6, and 10 microstates for one, two, and three units of energy, respectively. Now consider two such boxes, one with a single unit of energy and one with three units. Each microstate of the first can be combined with each microstate of the second, so together they have $$3 \times 10 = 30$$ microstates. It is convenient to take the logarithm, which turns the product into a sum, $$1.10 + 2.30 = 3.40$$. This is the entropy:
+There are 3, 6, and 10 microstates for one, two, and three units of energy, respectively. We wanted to know how two systems share their energy, so now consider two such boxes, one with a single unit of energy and one with three units. Each microstate of the first can be combined with each microstate of the second, so together they have $$3 \times 10 = 30$$ microstates. It is convenient to take the logarithm, which turns the product into a sum, $$1.10 + 2.30 = 3.40$$. This is the entropy:
 
 > **Boltzmann's entropy.**
 >
@@ -94,7 +94,7 @@ There are 3, 6, and 10 microstates for one, two, and three units of energy, resp
 
 Note how this differs from the energy. We can pick any tile in the figure and read off its energy by counting the blocks. However, we cannot read off its entropy, since the entropy is the logarithm of the number of tiles in the row. In other words, the energy is a property of a microstate, whereas the entropy is a property of the whole set of microstates.
 
-The basic assumption of statistical mechanics is that an isolated box in equilibrium is equally likely to be in any of its $$\Omega$$ microstates. All the results below follow from this assumption.
+So far, we have only counted the microstates. To say which of them we will observe, we need the basic assumption of statistical mechanics: an isolated box in equilibrium is equally likely to be in any of its $$\Omega$$ microstates. All the results below follow from this assumption.
 
 ### Temperature: how fast entropy grows with energy
 
@@ -112,7 +112,7 @@ $$\beta = \frac{1}{k_BT} = \frac{\partial\ln\Omega}{\partial E}$$
 
 In the figure, box 1 initially has 72% of the energy but only a third of the atoms, so it is hot. If it gives one unit of energy to box 2, $$\ln\Omega_1$$ decreases by about 0.46, while $$\ln\Omega_2$$ increases by about 2.38. The number of joint microstates grows, so this is the direction in which we will observe the energy flow. The flow stops when the loss equals the gain, i.e., when the two slopes agree. This is the peak of the teal curve, where the atoms in both boxes have the same energy on average.
 
-Note that $$\beta$$ measures the *relative* increase in the number of accessible microstates per unit increase in energy. Transferring a small amount of energy from a hotter system to a colder one increases the total number of joint microstates, since the colder system has a larger $$\beta$$. The precise form $$1/k_BT$$ is chosen to agree with the ideal gas law, as we will verify at the end of this section.
+Note that $$\beta$$ measures the *relative* increase in the number of accessible microstates per unit increase in energy. Transferring a small amount of energy from a hotter system to a colder one increases the total number of joint microstates, since the colder system has a larger $$\beta$$. This also answers our question about the gas and the crystal. The definition only requires that we can count microstates, so it applies to both, and in thermal equilibrium their slopes are equal. The precise form $$1/k_BT$$ is chosen to agree with the ideal gas law, as we will verify at the end of this section.
 
 ### Pressure and chemical potential: the other two slopes
 
@@ -146,7 +146,7 @@ The first says $$E = \frac{3}{2}Nk_BT$$: each of the $$3N$$ directions of motion
 
 ## The Boltzmann Distribution
 
-We can now return to the separation we made in the introduction, where we keep track of the atoms in a small system and describe its surroundings by a few numbers. For example, when simulating a protein in water, how much of the surrounding water should we include in the simulation?
+We can now return to the separation we made in the introduction, where we keep track of the atoms in a small system and describe its surroundings by a few numbers. For example, when simulating a protein in water, how much of the surrounding water should we include in the simulation? To answer this, we need to know what the surroundings do to the molecules that we keep.
 
 Suppose we explicitly simulate 1,000 water molecules at 300 K. By specifying the temperature, we are implicitly assuming that the molecules can exchange energy with their surroundings. Since the surroundings may contain on the order of $$10^{23}$$ molecules, their temperature remains approximately constant throughout the simulation.
 
@@ -176,7 +176,7 @@ $$p(\mathbf{x}) \propto \Omega_{\text{env}}\bigl(E_{\text{tot}}-H(\mathbf{x})\bi
 
 Here, we neglected the interaction energy between the system and its surroundings. This is reasonable if only a thin layer at the boundary feels the outside. It also answers our question about the protein. A protein interacts strongly with the water next to it, so we should explicitly simulate enough water that the protein does not feel the boundary. The rest only enters through its temperature.
 
-The surroundings are huge, so $$H(\mathbf{x})$$ is a tiny change for them and a first-order expansion of the logarithm is enough:
+It remains to see how the number of options depends on $$H(\mathbf{x})$$. The surroundings are huge, so $$H(\mathbf{x})$$ is a tiny change for them and a first-order expansion of the logarithm is enough:
 
 $$\ln\Omega_{\text{env}}(E_{\text{tot}}-\shade{amber}{H}) \approx \ln\Omega_{\text{env}}(E_{\text{tot}}) - \note{teal}{\beta H}{drop}$$
 
@@ -184,7 +184,7 @@ $$\ln\Omega_{\text{env}}(E_{\text{tot}}-\shade{amber}{H}) \approx \ln\Omega_{\te
 
 In the figure, the amber segment is the energy $$H$$ that the system takes from the surroundings, and the teal segment is the resulting drop $$\beta H$$ in $$\ln\Omega_{\text{env}}$$. This is the same effect as in the toy example, where each unit held by the first atom left fewer ways for the others.
 
-Recall that the derivative in the second term is precisely $$\beta$$ of the surroundings. Hence, we can characterize the effect of the surroundings on the distribution of the subsystem by a single scalar. Exponentiating both sides, we obtain the **Boltzmann distribution**.
+Recall that $$\beta$$ in the second term is the slope of $$\ln\Omega_{\text{env}}$$, i.e., it is a property of the surroundings alone. Hence, we can characterize the effect of the surroundings on the distribution of the subsystem by a single scalar. Exponentiating both sides, we obtain the **Boltzmann distribution**.
 
 > **Boltzmann distribution.** A system that exchanges energy with large surroundings at temperature $$T$$ has
 >
@@ -223,11 +223,11 @@ Hence, we recover the pressure exerted on the wall of the container by consideri
 
 ## Computing Macroscopic Quantities from the Partition Function
 
-If you are familiar with energy-based models, you might think of $$Z$$ as a normalization constant that we would like to avoid computing. In statistical mechanics, computing this quantity is often the main objective. To see why, recall that the Boltzmann distribution belongs to the **exponential family**, with sufficient statistic $$H$$ and natural parameter $$-\beta$$. We can therefore compute the moments of the energy by differentiating $$\ln Z$$. In particular, the first derivative gives the average energy, $$-\partial\ln Z/\partial\beta = \langle H\rangle$$.
+We now know the distribution of each ensemble up to its normalization constant. If you are familiar with energy-based models, you might think of $$Z$$ as a normalization constant that we would like to avoid computing. In statistical mechanics, computing this quantity is often the main objective. To see why, recall that the Boltzmann distribution belongs to the **exponential family**, with sufficient statistic $$H$$ and natural parameter $$-\beta$$. We can therefore compute the moments of the energy by differentiating $$\ln Z$$. In particular, the first derivative gives the average energy, $$-\partial\ln Z/\partial\beta = \langle H\rangle$$.
 
 ### Free energy: how much probability a set of microstates has
 
-Suppose that a protein can be either folded or unfolded. Which of the two will we observe more often? Each of them is a set of microstates. Let $$Z_A$$ denote the integral of $$e^{-\beta H}$$ over a set $$A$$. The probability of observing the protein in this set is $$P(A) = Z_A/Z$$. As with the entropy, it is convenient to take the logarithm. We define the **free energy** of the set as
+Besides averages, we often want to know in which of several states we will find the system. Suppose that a protein can be either folded or unfolded. Which of the two will we observe more often? Each of them is a set of microstates. Let $$Z_A$$ denote the integral of $$e^{-\beta H}$$ over a set $$A$$. The probability of observing the protein in this set is $$P(A) = Z_A/Z$$. As with the entropy, it is convenient to take the logarithm. We define the **free energy** of the set as
 
 $$F_A = -k_BT\ln Z_A$$
 
@@ -249,13 +249,13 @@ When the microstates have different energies, the same decomposition holds with 
 
 $$F = -k_BT\ln Z = \note{amber}{\langle H\rangle}{average energy} - T\,\note{gray}{S}{entropy}$$
 
-This also explains why the two quantities differ in difficulty. Given samples from the Boltzmann distribution, it is straightforward to estimate the average energy. On the other hand, estimating $$F$$ itself is difficult, since evaluating the unnormalized density of a sample still leaves the normalization constant unknown. Fortunately, in many applications we only need the difference in free energy between two sets, as in the example of the protein.
+This also explains why $$F$$ is harder to estimate than the average energy. Given samples from the Boltzmann distribution, it is straightforward to estimate the average energy. On the other hand, estimating $$F$$ itself is difficult, since evaluating the unnormalized density of a sample still leaves the normalization constant unknown. Fortunately, in many applications we only need the difference in free energy between two sets, as in the example of the protein.
 
 ### Why do we call it free energy?
 
-In the laboratory, a drop in $$F$$ is the most work we can extract from a system at fixed temperature. What does this have to do with a normalizer? To do work, we need to change the system from outside, e.g., by moving a wall or stretching a molecule. This changes the energy function $$H$$ itself. As an example, consider a particle in a bowl $$U = \frac{1}{2}\kappa x^2$$. If we stiffen the bowl from $$\kappa$$ to $$\kappa + d\kappa$$, the energy of a particle at $$x$$ increases by $$\frac{1}{2}x^2 d\kappa$$ even if the particle does not move.
+So far, $$F$$ only tells us about probabilities, and this does not explain its name. The name comes from the laboratory, where a drop in $$F$$ is the most work we can extract from a system at fixed temperature. What does this have to do with a normalizer? To do work, we need to change the system from outside, e.g., by moving a wall or stretching a molecule. This changes the energy function $$H$$ itself. As an example, consider a particle in a bowl $$U = \frac{1}{2}\kappa x^2$$. If we stiffen the bowl from $$\kappa$$ to $$\kappa + d\kappa$$, the energy of a particle at $$x$$ increases by $$\frac{1}{2}x^2 d\kappa$$ even if the particle does not move.
 
-The average energy $$\langle H\rangle = \int p\,H\,d\mathbf{x}$$ has two factors, so it can change in two ways:
+However, the energy of the particle can also change without any work, e.g., when its surroundings become warmer. To separate the two, note that the average energy $$\langle H\rangle = \int p\,H\,d\mathbf{x}$$ has two factors, so it can change in two ways:
 
 $$d\langle H\rangle = \note{gray}{\int p\,dH\,d\mathbf{x}}{work we do} + \note{gray}{\int H\,dp\,d\mathbf{x}}{heat we add}$$
 
@@ -332,7 +332,7 @@ Nosé-Hoover dynamics also leaves the Boltzmann distribution unchanged. However,
 
 In the middle panel, the Nosé-Hoover thermostat gives $$\langle v^2\rangle = 1.00$$, which agrees with the target value. However, if we look at the distribution of the samples, we can see that the trajectory visits neither the center nor the outer region of the distribution. In fact, the empirical value of $$\langle x^2\rangle$$ is $$0.78$$, whereas the target value is $$1$$. This is an example where we obtain the correct temperature even though we fail to sample from the target distribution. The problem is similar to a Markov chain with the correct stationary distribution that fails to mix. Nosé-Hoover does not involve any randomness, so it relies on the motion of the atoms to explore all the microstates, a property called **ergodicity**. The motion of a single particle in a bowl is too regular for this. With many interacting atoms, the motion is usually chaotic, and Nosé-Hoover is widely used for such systems. The random kicks of Langevin dynamics help even in the case of a single particle.
 
-Thermostats also change the motion itself. Friction slows diffusion, for example. When rates or transport matter, a common practice is to equilibrate with a thermostat and then measure in NVE, or to use very weak coupling.
+Even if a thermostat samples from the correct distribution, it changes the motion itself. Friction slows diffusion, for example. When rates or transport matter, a common practice is to equilibrate with a thermostat and then measure in NVE, or to use very weak coupling.
 
 ### Barostats
 
@@ -385,7 +385,7 @@ How do these moves find the right number of atoms? For an ideal gas, $$\Delta U 
 
 With fewer than 40 atoms, every insertion is accepted, while many deletions are rejected, so $$N$$ tends to increase. With more than 40 atoms, the opposite happens. As a result, $$N$$ fluctuates around 40, and the samples match the exact distribution.
 
-This also tells us how to choose $$\mu$$ in practice. For the ideal gas, the average number of atoms is $$\langle N\rangle = Ve^{\beta\mu}/\Lambda^3$$. Combining this with $$PV = Nk_BT$$ gives
+However, we asked for the uptake at a given pressure, whereas the rules contain $$\mu$$. The ideal gas also tells us how the two are related. Its average number of atoms is $$\langle N\rangle = Ve^{\beta\mu}/\Lambda^3$$. Combining this with $$PV = Nk_BT$$ gives
 
 $$P = k_BT\,\frac{e^{\beta\mu}}{\Lambda^3}$$
 
@@ -401,7 +401,7 @@ Note that the sequence of microstates does not describe how the gas enters the p
 
 ## What a Generative Model Learns
 
-Let us return to the example of a molecular dataset generated in the NVT ensemble at 300 K. Assuming that the simulation has equilibrated and explored the relevant states, the density of the microstates is proportional to $$e^{-\beta H}$$ for the corresponding value of $$\beta$$.
+We can now return to the question in the introduction, namely what it means to sample molecular configurations at 300 K and 1 bar. Let us start with the temperature alone, i.e., with a dataset generated in the NVT ensemble at 300 K. Assuming that the simulation has equilibrated and explored the relevant states, the density of the microstates is proportional to $$e^{-\beta H}$$ for the corresponding value of $$\beta$$.
 
 In practice, we often train a generative model using only the positions of the atoms. What distribution are we modeling in this case? Since $$H$$ is the sum of the kinetic and potential energies, the Boltzmann distribution factorizes into a Gaussian distribution over the velocities and the following distribution over the positions.
 
@@ -415,13 +415,13 @@ $$\nabla\ln p(\mathbf{r}) = -\beta\nabla U(\mathbf{r}) = \beta\,\mathbf{F}(\math
 
 In other words, the score of the equilibrium distribution is simply the force divided by $$k_BT$$. For a diffusion model, this correspondence holds at zero noise.
 
-How about the dataset in the introduction, which was generated at 300 K and 1 bar? In the NPT ensemble, the size of the box varies from one sample to another. Hence, the positions alone do not specify a sample, and the model should generate the volume together with the positions.
+What changes when we add the pressure of 1 bar? In the NPT ensemble, the size of the box varies from one sample to another. Hence, the positions alone do not specify a sample, and the model should generate the volume together with the positions.
 
 $$p(\mathbf{r}, V) \propto e^{-\beta\,(U(\mathbf{r};V)\,+\,PV)}$$
 
 Note that the parameters $$T$$, $$P$$, and $$\mu$$ determine the distribution we are trying to learn. A model trained at 300 K does not describe 400 K. If the energy function is known, its samples can be reweighted by $$e^{-(\beta'-\beta)U}$$, which works while the two distributions overlap.
 
-Suppose that our generative model reproduces the average energy of the reference simulation. Can we also use it to predict the heat capacity? As we saw in the thermostat example, matching the mean does not guarantee that the variance is correct. To estimate the heat capacity, we need to reproduce the fluctuations in energy as well.
+What can we compute from the samples at the temperature of the training data? Suppose that our generative model reproduces the average energy of the reference simulation. Can we also use it to predict the heat capacity? As we saw in the thermostat example, matching the mean does not guarantee that the variance is correct. To estimate the heat capacity, we need to reproduce the fluctuations in energy as well.
 
 Also note that the formula contains the variance of the total energy, whereas a model of the positions only gives us the potential energy $$U$$. Since the velocities are independent of the positions, we can add their known contribution.
 

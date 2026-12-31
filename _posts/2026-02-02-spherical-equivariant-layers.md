@@ -53,11 +53,11 @@ Here, $$\mathbf{m}_{ij}$$ is the message sent from atom $$j$$ to atom $$i$$, $$\
 
 Consider the edge function $$\phi$$. When we rotate the molecule, the relative displacement changes from $$\mathbf{r}_{ij}$$ to $$R\mathbf{r}_{ij}$$. The node feature can also change, depending on what it represents. For example, the atom type remains the same, whereas a feature representing a force rotates along with the relative displacement.
 
-We would like to parameterize $$\phi$$ such that the resulting message transforms in a prescribed manner under this simultaneous transformation of the inputs. We denote such an edge function by $$\phi_{\mathrm{eq}}$$. We also need to impose the corresponding constraints on the node update $$\psi$$ and the final readout.
+We would like to parameterize $$\phi$$ such that the resulting message transforms in a prescribed manner under this simultaneous transformation of the inputs. We denote such an edge function by $$\phi_{\mathrm{eq}}$$. We also need to impose the corresponding constraints on the node update $$\psi$$ and the final readout. The following figure shows the layer that we will arrive at.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/eq_layer.svg" alt="Diagram of one layer. Brackets mark three equations. The neighbor feature, the direction encoded by spherical harmonics, and a function of the distance enter a product that forms the message. Messages are summed over neighbors. The sum and the atom's own feature enter an update with a linear map and a gate." class="img-fluid rounded" zoomable=true caption="One spherical equivariant layer, with the three equations above the boxes that compute them. The degree says how a feature reacts to a rotation: degree 0 is a number that does not change, and degree 1 is a 3D vector that turns with the molecule. In the message, the neighbor's feature \(\mathbf{h}_j\) meets the geometry of the edge \(\mathbf{r}_{ij}\) in a product \(\otimes_{\mathrm{cg}}\). The direction of the edge enters through spherical harmonics \(Y^{(\ell_f)}\), and its length through a learned function \(W\). The rest of the post explains each box." %}
 
-For example, suppose we use a multilayer perceptron (MLP) to map a 3D vector to another 3D vector. In general, rotating the input and applying the MLP gives a different result from applying the MLP and rotating the output. We would like the two results to coincide for any rotation. This motivates the following definition.
+A standard choice of $$\phi$$ does not satisfy such a constraint. For example, suppose we use a multilayer perceptron (MLP) to map a 3D vector to another 3D vector. In general, rotating the input and applying the MLP gives a different result from applying the MLP and rotating the output. We would like the two results to coincide for any rotation. This motivates the following definition.
 
 > **Equivariance.** A function $$\phi$$ is equivariant with respect to a symmetry, such as rotation, if transforming the input and then applying $$\phi$$ gives the same result as applying $$\phi$$ first and then transforming the output. For example, if we rotate a molecule $$\mathbf{x}$$ by a rotation $$R$$ and then predict forces, we should obtain the same result as predicting forces first and then rotating them:
 >
@@ -155,7 +155,7 @@ So far, we have specified how a feature of each degree should transform under ro
 
 ### Spherical Harmonics
 
-We can decompose the relative displacement $$\mathbf{r}_{ij}$$ into its length and its direction $$\hat{\mathbf{r}}_{ij}$$. We already know how these two quantities transform. The length is a scalar and the direction is a 3D vector. To construct features of higher degrees, we will consider functions of the direction.
+We can decompose the relative displacement $$\mathbf{r}_{ij}$$ into its length and its direction $$\hat{\mathbf{r}}_{ij}$$. We already know how these two quantities transform. The length is a scalar and the direction is a 3D vector, so they give us features of degrees 0 and 1. To construct features of higher degrees, we will consider functions of the direction.
 
 Which functions should we use? We would like a small set of functions whose rotated versions can be written in terms of the same set, since the rotation then acts on the features by a matrix. Let us first look for them in two dimensions, where we can represent a direction by an angle $$\phi$$. If you are familiar with Fourier series, you may recall that the circular harmonics $$e^{im\phi} = \cos(m\phi) + i\sin(m\phi)$$ form a basis for square-integrable functions on the unit circle $$S^1$$.
 
@@ -175,7 +175,7 @@ In the following figure, each row corresponds to a different frequency $$m$$. Th
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_circle.webp" still="assets/img/blog/eq_circle-still.webp" alt="Three rows for m equal to one, two, and three. Each row shows a wave turned by alpha, an equals sign, a cosine wave scaled by a, a plus sign, and a sine wave scaled by b, with the values of a and b below. At the end of each row, a and b form an arrow that turns by m times alpha." caption="Turning a wave by \(\alpha\). Each wave is drawn as a radius that depends on the angle \(\phi\). In every row, the turned wave on the left equals \(a\) times the cosine wave plus \(b\) times the sine wave. When the wave turns once, its coefficient arrow \((a, b)\) turns \(m\) times." %}
 
-On the unit sphere $$S^2$$, **spherical harmonics** play the same role as the Fourier basis on the circle $$S^1$$.
+The direction $$\hat{\mathbf{r}}_{ij}$$ of an edge is a point on the unit sphere $$S^2$$ rather than on a circle. There, **spherical harmonics** play the same role as the Fourier basis on the circle $$S^1$$.
 
 The spherical harmonics $$Y_\ell^m$$ are special functions on the unit sphere $$S^2$$ that form a complete orthonormal basis.[^realsh] Each $$Y_\ell^m: S^2 \to \mathbb{R}$$ takes a direction and returns a real number. They are indexed by degree $$\ell \geq 0$$ and order $$-\ell \leq m \leq \ell$$, so for each degree $$\ell$$ there are $$2\ell + 1$$ spherical harmonics.
 
@@ -208,7 +208,7 @@ In the following figure, we vary one coefficient $$f_m^{(2)}$$ at a time while f
 
 A linear combination of the five basis functions allows us to represent a quadrupolar deformation in an arbitrary orientation. For example, consider the polarizability of a molecule, represented by a symmetric $$3 \times 3$$ matrix. Among its six degrees of freedom, one corresponds to the isotropic component (degree 0) and the remaining five characterize its anisotropy (degree 2).
 
-Recall that on the circle, the two coefficients corresponding to a given frequency transform independently of the other frequencies. The same property holds on the sphere if we group the spherical harmonics by degree. In particular, for a rotation $$R \in SO(3)$$, the transformation of the degree-$$\ell$$ spherical harmonics is given by the Wigner-D matrix $$D^{(\ell)}(R)$$.
+Since the five functions cover every orientation, rotating such a deformation gives another combination of the same five functions. This is what we saw on the circle, where the two coefficients corresponding to a given frequency transform independently of the other frequencies. The same property holds on the sphere if we group the spherical harmonics by degree. In particular, for a rotation $$R \in SO(3)$$, the transformation of the degree-$$\ell$$ spherical harmonics is given by the Wigner-D matrix $$D^{(\ell)}(R)$$.
 
 > **Spherical harmonic transformation.** If $$\hat{\mathbf{r}}$$ is a unit direction vector, evaluating a degree-$$\ell$$ spherical harmonic at the rotated direction $$R\hat{\mathbf{r}}$$ is equivalent to mixing the spherical harmonics at the original direction:
 >
@@ -239,7 +239,7 @@ Let us check this with $$Y_2^0$$, which corresponds to a deformation along the $
 
 $$Y_2^0(R^{-1}\hat{\mathbf{r}}) = \sum_{m=-2}^{2} c_m\, Y_2^m(\hat{\mathbf{r}}), \qquad \mathbf{c} = D^{(2)}(R)\,\mathbf{e}_0$$
 
-In the left panel, we compute the five coefficients by multiplying the Wigner-D matrix by $$\mathbf{e}_0$$ and add the corresponding terms one at a time. In the right panel, we directly rotate the original function. As we vary $$R$$, the two surfaces coincide once we include all five terms.
+The following figure compares the two sides of this equation. On the left, we compute the five coefficients by multiplying the Wigner-D matrix by $$\mathbf{e}_0$$ and add the corresponding terms one at a time. On the right, we directly rotate the original function. As we vary $$R$$, the two surfaces coincide once we include all five terms.
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_mix.webp" still="assets/img/blog/eq_mix-still.webp" alt="Top: an upright stretched sphere, and a five by five matrix whose middle column is outlined, multiplied by a vector with a single nonzero entry, which gives five numbers. Middle: five slightly stretched spheres joined by plus signs, each with one of these numbers. Bottom: a plain sphere that changes shape as the five terms are added, until it equals the tilted shape on the right. Then the shape turns while the matrix and the numbers change." caption="A turned \(Y_2^0\) as a sum of the five harmonics of degree two. Top: \(D^{(2)}(R)\) times \(\mathbf{e}_0\) picks the outlined column, and this gives the five coefficients \(c_m\). Middle: each term \(c_m Y_2^m\), drawn as a change of a sphere. Bottom left: the terms added up. Bottom right: \(Y_2^0\) turned by \(R\), with its long axis along the dark rod. The squares of the five coefficients always add up to one, because \(D^{(2)}(R)\) is orthogonal." %}
 
@@ -276,7 +276,7 @@ We are now ready to discuss how to combine the feature of a neighboring atom wit
 
 An obvious answer is to take the dot product. Interestingly, we cannot achieve this using an equivariant linear layer alone. By Schur's lemma, a linear map $$A$$ between two irreps satisfying $$A\,D^{(\ell_1)}(R) = D^{(\ell_2)}(R)\,A$$ for every rotation is zero if $$\ell_1 \neq \ell_2$$ and a scalar multiple of the identity if $$\ell_1 = \ell_2$$. To see why, consider a linear map from a vector $$\mathbf{v}$$ to a scalar, i.e., $$\mathbf{a}^\top\mathbf{v}$$. If the output does not change when we rotate $$\mathbf{v}$$, the vector $$\mathbf{a}$$ cannot point in any particular direction, so it has to be zero. Similarly, a matrix that maps vectors to vectors cannot treat one direction differently from another, so it can only scale all of them equally. Hence, with multiple channels, an equivariant linear layer can mix the channels of a given type, but it cannot transfer information across different types.
 
-In the dot product, we first multiply the corresponding components of the two vectors and then sum the results. Can we generalize this operation to arbitrary input and output types?
+The dot product is not restricted in this way because it multiplies the two features with each other. We first multiply the corresponding components of the two vectors and then sum the results. Can we generalize this operation to arbitrary input and output types?
 
 ### The Idea
 
@@ -286,7 +286,7 @@ Recall the example where we mixed the energy and the force by a change of basis.
 
 ### The Naive Tensor Product
 
-Consider two spherical tensors $$\mathbf{x}^{(\ell_1)}$$ and $$\mathbf{y}^{(\ell_2)}$$ of types $$\ell_1$$ and $$\ell_2$$. Recall that a type-$$\ell$$ feature has $$2\ell + 1$$ components, indexed by order $$m$$ ranging from $$-\ell$$ to $$\ell$$. We write $$x^{(\ell_1)}_{m_1}$$ for the $$m_1$$-th component of $$\mathbf{x}^{(\ell_1)}$$.
+To ask this question for arbitrary types, consider two spherical tensors $$\mathbf{x}^{(\ell_1)}$$ and $$\mathbf{y}^{(\ell_2)}$$ of types $$\ell_1$$ and $$\ell_2$$. Recall that a type-$$\ell$$ feature has $$2\ell + 1$$ components, indexed by order $$m$$ ranging from $$-\ell$$ to $$\ell$$. We write $$x^{(\ell_1)}_{m_1}$$ for the $$m_1$$-th component of $$\mathbf{x}^{(\ell_1)}$$.
 
 The tensor product $$\otimes$$ computes all pairwise products of their components:
 
@@ -302,7 +302,7 @@ To understand the geometric meaning of these products, let us first restrict bot
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_area.webp" still="assets/img/blog/eq_area-still.webp" alt="Left: two dark arrows in a plane with two numbered axes. Right: a two by two table whose cells are rectangles, filled one by one. The rectangle of the cell in row 1, column 2 moves into the plane, and the rectangle of the mirrored cell is cut away from it. What remains leans over until it is the parallelogram with the two arrows as sides. Then the arrows turn. The four rectangles change, but the area of the parallelogram stays the same." caption="Each product is the area of a rectangle. Take the rectangle \(x_1 y_2\) and remove the area of the mirrored one, \(x_2 y_1\). What is left has the same area as the parallelogram with the two arrows as sides. When the arrows turn, all four cells change, but this area does not." %}
 
-Consider the following two linear combinations of the four entries.
+When we rotate the two vectors, all four products change. We are looking for combinations of them that transform in a simpler way, and the following two have a familiar meaning.
 
 - Summing the diagonal entries gives the **dot product** $$x_1 y_1 + x_2 y_2$$, which vanishes when the two vectors are orthogonal. For example, if $$\mathbf{x}$$ is a constant force and $$\mathbf{y}$$ is a displacement, their dot product is the work done by the force.
 - Taking the difference of the off-diagonal entries gives $$x_1 y_2 - x_2 y_1$$, the **signed area** of the parallelogram spanned by the two vectors. This quantity is negative when $$\mathbf{y}$$ is clockwise from $$\mathbf{x}$$ and vanishes for parallel vectors. If $$\mathbf{x}$$ is a lever arm and $$\mathbf{y}$$ is a force, it gives the component of the torque perpendicular to the plane.
@@ -360,7 +360,7 @@ where the output degrees $$\ell'$$ range from $$\lvert\ell_1 - \ell_2\rvert$$ to
 
 Why this range? Multiplying two waves on the circle gives the sum and the difference of their frequencies, e.g., $$2\cos(m_1\varphi)\cos(m_2\varphi) = \cos((m_1+m_2)\varphi) + \cos((m_1-m_2)\varphi)$$. Since the order is the frequency around the $$z$$-axis, the products contain no order larger than $$\ell_1 + \ell_2$$, and hence no higher degree. Counting the dimensions tells us where the range stops at the other end. For example, a type-1 and a type-2 feature give $$3 \times 5 = 15$$ products, which is exactly $$3 + 5 + 7$$, i.e., degrees 1, 2, and 3.
 
-This motivates the definition of the Clebsch-Gordan (CG) tensor product $$\otimes_{\text{cg}}$$, which applies the change of basis directly:
+Since the same matrix $$\mathbf{C}$$ works for every rotation, we can apply it to the products once and pass the result on to the next layer. This motivates the definition of the Clebsch-Gordan (CG) tensor product $$\otimes_{\text{cg}}$$, which applies the change of basis directly:
 
 $$\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes_{\text{cg}} \mathbf{y}^{(\ell_2)}) \;=\; \mathbf{C}\;\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})$$
 
@@ -402,7 +402,7 @@ To see this, recall that we are free to rotate the inputs, compute the message, 
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_align.webp" still="assets/img/blog/eq_align-still.webp" alt="Left: an arrow from atom i to atom j turns until it lies on the vertical z axis. Right: sixteen bars for the harmonics of degrees zero to three. As the arrow reaches the axis, all bars shrink to zero except the middle bar of each degree." caption="Turning the edge from atom \(i\) to atom \(j\) onto the \(z\) axis. Each bar is one number \(Y_\ell^m(R\,\hat{\mathbf{r}}_{ij})\). When the edge lies on the axis, only the bar with \(m = 0\) survives in each degree." %}
 
-After aligning the edge, we can still rotate the coordinate system around the edge without changing its direction. These rotations form a subgroup of $$SO(3)$$ isomorphic to $$SO(2)$$. Since they leave the edge feature unchanged, they act only on the other input and on the output, and they do so independently for each frequency. An output of order $$m$$ can therefore only depend on inputs of orders $$m$$ and $$-m$$.
+After aligning the edge, we can still rotate the coordinate system around the edge without changing its direction. These rotations form a subgroup of $$SO(3)$$ isomorphic to $$SO(2)$$. Since they leave the edge feature unchanged, they act only on the other input and on the output. As we saw earlier, a rotation around the $$z$$-axis acts independently on each frequency. An output of order $$m$$ can therefore only depend on inputs of orders $$m$$ and $$-m$$.
 
 We have now restricted the orders, but the sum still runs over three degrees: that of the input, that of the edge feature, and that of the output. The degree of the edge feature can be removed as well. In the message passing layer, we will add up the contributions of all edge degrees with learned weights. After the alignment, each edge degree contributes only one fixed number, its $$m=0$$ entry. For a given input degree, output degree, and order, all the edge degrees therefore multiply the same pair of input components, and we can replace their sum by a single pair of learned weights.[^escnweights] eSCN learns these weights directly, so it needs neither the CG coefficients nor the sum over the edge degrees.
 

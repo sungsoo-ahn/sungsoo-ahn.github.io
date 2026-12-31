@@ -30,19 +30,19 @@ Suppose that we are given a porous material, a gas species, a temperature, and a
 
 The crystal in this example is MOF-5 (<span id="cite-eddaoudi2002"></span>[Eddaoudi et al., 2002](#ref-eddaoudi2002)), a **metal-organic framework** (MOF) consisting of metal clusters (purple) connected by organic linkers. By varying the metal clusters and the linkers, we can construct a large number of different MOFs (<span id="cite-furukawa2013"></span>[Furukawa et al., 2013](#ref-furukawa2013)). One of the main applications of these materials is gas storage and separation, e.g., methane storage and carbon dioxide capture.
 
-To discuss how to predict this number, let me first introduce some terminology commonly used in the literature.
+For these applications, we would like to predict how much gas a given MOF can hold. To discuss this, let me first introduce some terminology commonly used in the literature.
 
 The accumulation of gas molecules on a surface is called **adsorption**. We refer to the solid as the **adsorbent** and the gas being adsorbed as the **adsorbate**. In the above example, MOF-5 and methane correspond to the adsorbent and the adsorbate, respectively.
 
 The amount of gas adsorbed at a given temperature and pressure is called the **uptake**. By varying the pressure while fixing the temperature, we obtain a curve called an **isotherm**, shown on the right in the animation.
 
-How much do we gain by introducing the adsorbent? In our simulation, a unit cell of MOF-5 contains approximately 75 methane molecules at 35 bar. An empty box of the same volume at the same temperature and pressure contains only about 16 molecules. Interestingly, even though the framework occupies part of the volume available to the gas, we can store almost five times as many molecules.
+For gas storage, we should compare the uptake with the amount of gas in an empty tank. How much do we gain by introducing the adsorbent? In our simulation, a unit cell of MOF-5 contains approximately 75 methane molecules at 35 bar. An empty box of the same volume at the same temperature and pressure contains only about 16 molecules. Interestingly, even though the framework occupies part of the volume available to the gas, we can store almost five times as many molecules.
 
 From an ML perspective, predicting the uptake seems to be a scalar regression problem. However, the uptake is the integral of a more informative quantity, the equilibrium density field $$\rho(\mathbf{r})$$, which gives the average number of molecules per unit volume at position $$\mathbf{r}$$. In particular, knowing the density also tells us where the molecules tend to be adsorbed.
 
 In this post, I will introduce two widely used approaches for computing this density. **Grand canonical Monte Carlo** (GCMC) estimates the density by sampling molecular configurations, whereas **classical density functional theory** (cDFT) directly optimizes over density functions. Both approaches are used to generate training data for ML models, and it is useful to understand the assumptions made in generating these labels.
 
-We will first consider a one-dimensional example, a narrow tube in which the molecules line up in a single row. We can compute the exact solution for this example and use it to check both methods. We will then apply them to the methane adsorption problem introduced above.
+To see whether a method gives the right density, we need a case where we know the answer. We will therefore first consider a one-dimensional example, a narrow tube in which the molecules line up in a single row. For this example, we can compute the exact solution and use it to check both methods. We will then apply them to the methane adsorption problem introduced above.
 
 ## How Does Pressure Affect Adsorption?
 
@@ -76,6 +76,8 @@ If the tube were closed, $$n$$ would be fixed and the Boltzmann factor $$e^{-U(x
 
 $$E(x)=U(x)-\mu n$$
 
+The Boltzmann factor of this energy gives the distribution over configurations with any number of molecules.
+
 > **Grand canonical distribution.** At fixed volume, temperature and chemical potential,
 >
 > $$\pi(x)\propto\frac{e^{-E(x)}}{n!}$$
@@ -93,7 +95,7 @@ The two methods below are two ways to compute this average. For the tube, we can
 
 ## Adsorption in the Low-Pressure Limit
 
-Let us first consider the low-pressure limit, where we can neglect the interaction between gas molecules, i.e., $$u=0$$. In this case, $$E(x)=\sum_i\left(v(\mathbf{r}_i)-\mu\right)$$, and the grand canonical distribution becomes a product.
+For a real material, we cannot compute this average exactly, because the gas–gas term couples all the molecules. Let us first see what we obtain without it. This is the low-pressure limit, where we can neglect the interaction between gas molecules, i.e., $$u=0$$. In this case, $$E(x)=\sum_i\left(v(\mathbf{r}_i)-\mu\right)$$, and the grand canonical distribution becomes a product.
 
 $$\pi(x) \propto \frac{1}{n!}\prod_{i=1}^n e^{\mu-v(\mathbf{r}_i)}$$
 
@@ -203,7 +205,7 @@ This is called the **grand potential**. It is a functional, i.e., it takes a who
 
 There is no approximation here. Every trial distribution has some density, so finding the best one for each density and then the best density covers all of them. The overall winner is $$\pi$$, and the density we find is the density of $$\pi$$.
 
-What does it mean that many distributions share one density? The following figure shows two of them for the tube, with five configurations each.
+The first stage searches among many distributions that share one density. To see how they can differ, the following figure shows two of them for the tube, with five configurations each.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_sharing.svg" class="img-fluid" zoomable=true alt="Five configurations of beads in the tube from each of two distributions. On the left the beads are placed independently and some of them overlap. On the right they never overlap. The density drawn below is the same for both." caption="Two trial distributions for the tube with the same average density. Left: the number of beads and their positions are drawn independently, so some beads overlap (rose). Right: configurations from the grand canonical distribution, in which beads never overlap. Averaged over many configurations, both give the density at the bottom." %}
 
@@ -223,7 +225,7 @@ These are the same for every $$\nu$$ with density $$\rho$$, so we can take them 
 
 $$\Omega[\rho]=\min_{\nu\to\rho}\left\{\mathbb{E}_{\nu}\left[\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)\right]-S[\nu]\right\}+\int v\rho\,d\mathbf{r}-\mu N$$
 
-Consider first the case without interaction, $$u=0$$, which is called an ideal gas. Then we are looking for the distribution with the largest entropy among those with density $$\rho$$. The candidate is the one on the left of the figure, which places the molecules independently:
+This is still a search over distributions, but there is one case in which we can solve it. Without interaction, i.e., $$u=0$$, the gas is called an ideal gas, and we are looking for the distribution with the largest entropy among those with density $$\rho$$. The candidate is the one on the left of the figure, which places the molecules independently:
 
 $$\nu_{\rho}(x)=\frac{e^{-N}}{n!}\prod_{i=1}^n\rho(\mathbf{r}_i)$$
 
@@ -247,7 +249,7 @@ Note that $$F_{\mathrm{gg}}$$ is not only an energy. In the tube, configurations
 
 ### Approximating the gas–gas term
 
-The definition of $$F_{\mathrm{gg}}$$ involves neither the framework nor the reservoir. Hence, once we have it for a given gas and temperature, we can use it for every material and every pressure. But the definition is a search over distributions and not a formula that we can evaluate.
+Fortunately, the definition of $$F_{\mathrm{gg}}$$ involves neither the framework nor the reservoir. Hence, once we have it for a given gas and temperature, we can use it for every material and every pressure. But the definition is a search over distributions and not a formula that we can evaluate.
 
 For beads on a line, <span id="cite-percus1976"></span>[Percus (1976)](#ref-percus1976) found the exact formula. For realistic three-dimensional molecules, we generally do not have one, and we replace $$F_{\mathrm{gg}}$$ by an approximation $$\widetilde{F}_{\mathrm{gg}}$$ that we can compute:
 
@@ -301,9 +303,9 @@ At 1 bar, the three methods give similar estimates since the interactions betwee
 
 You might notice that below about 40 bar, classical DFT predicts a larger uptake than the low-pressure approximation. If we only corrected for crowding, the uptake should decrease. However, the low-pressure approximation also neglects the attraction between methane molecules, which draws additional molecules into the pores. At 10 bar, the two effects nearly cancel in the Monte Carlo result. My functional overestimates the attraction, so its curve lies above the others until crowding takes over.
 
-**Monte Carlo becomes slow.** At 1 bar, where the cell is nearly empty, one insertion in three is accepted. At 100 bar it is one in twenty, because most random positions are already taken. The answer is still right, but each useful sample costs more. For larger molecules or tighter pores, almost every insertion fails, and special moves are needed. The statistical error here is below 0.2 molecules at every pressure, because methane is small and the pores of MOF-5 are wide.
+**Monte Carlo becomes slow.** The Monte Carlo curve includes all of these interactions, and the right panel shows what this costs. At 1 bar, where the cell is nearly empty, one insertion in three is accepted. At 100 bar it is one in twenty, because most random positions are already taken. The answer is still right, but each useful sample costs more. For larger molecules or tighter pores, almost every insertion fails, and special moves are needed. The statistical error here is below 0.2 molecules at every pressure, because methane is small and the pores of MOF-5 are wide.
 
-**Classical DFT is biased.** It finds 29% too many molecules at 35 bar and 13% too many at 100 bar. The reason is in my simple functional. It lets each molecule feel the *average* attraction of the density around it. In a small pocket that holds one molecule at most, that average includes the molecule itself, so the molecule attracts itself. The cost comes out too low, and the pocket fills too early.
+**Classical DFT is biased.** Classical DFT does not insert molecules, so it has no rejected insertions. However, its uptake is too high. It finds 29% too many molecules at 35 bar and 13% too many at 100 bar. The reason is in my simple functional. It lets each molecule feel the *average* attraction of the density around it. In a small pocket that holds one molecule at most, that average includes the molecule itself, so the molecule attracts itself. The cost comes out too low, and the pocket fills too early.
 
 Better functionals reduce this error. A common one is based on **PC-SAFT**, an equation of state for real fluids (<span id="cite-gross2001"></span>[Gross and Sadowski, 2001](#ref-gross2001); <span id="cite-sauer2017"></span>[Sauer and Gross, 2017](#ref-sauer2017)), and it has been tested against GCMC on porous materials (<span id="cite-dufour2025"></span>[Dufour-Decieux et al., 2025](#ref-dufour2025)). So the size of the error in my figure belongs to my functional, not to classical DFT in general. However, some error typically remains in three dimensions, since the exact functional is unknown.
 
@@ -337,7 +339,7 @@ In this post, we considered how to compute the uptake of a gas in a porous mater
 
 GCMC accounts for these interactions by sampling configurations with a varying number of molecules, although inserting a molecule becomes increasingly difficult at high densities. Classical DFT rewrites the same problem as an optimization over the density, in which only the gas–gas term has to be approximated. The density obtained from either method gives us both the adsorption sites and, upon integration, the absolute uptake. When comparing with experimental measurements of excess uptake, we need to subtract the contribution of the bulk gas occupying the accessible volume.
 
-The density is also a natural target for a machine learning model. I explain why, and how to combine the two methods for training, in the post on [MADField](/blog/2026/madfield-adsorption/).
+The density is also a natural target for a machine learning model. The post on [MADField](/blog/2026/madfield-adsorption/) explains why, and how to combine the two methods for training.
 
 ## Appendix
 

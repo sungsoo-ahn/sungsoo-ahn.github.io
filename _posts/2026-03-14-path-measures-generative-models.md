@@ -39,7 +39,7 @@ Surprisingly, the same formula describes a physical process. Suppose that we cha
 
 $$\langle e^{-\beta W}\rangle = e^{-\beta\Delta F}$$
 
-where $$\Delta F$$ is the *free energy difference* between the two states, which is $$-\frac{1}{\beta}\ln\frac{Z_K}{Z_0}$$. This is **Jarzynski's equality** (<span id="cite-jarzynski1997"></span>[Jarzynski, 1997](#ref-jarzynski1997)). It is usually stated in continuous time, where the potential changes smoothly instead of in steps. We can thus learn a property of two equilibrium states from the work we spend while moving between them, even if we move so fast that the particle is never in equilibrium on the way.
+where $$\Delta F$$ is the *free energy difference* between the two states, which is $$-\frac{1}{\beta}\ln\frac{Z_K}{Z_0}$$. This is **Jarzynski's equality** (<span id="cite-jarzynski1997"></span>[Jarzynski, 1997](#ref-jarzynski1997)). It says that we can learn a property of two equilibrium states from the work we spend while moving between them, even if we move so fast that the particle is never in equilibrium on the way. It is usually stated in continuous time, where the potential changes smoothly instead of in steps.
 
 Note that the equality averages the exponential of the work. The average of the work itself is never smaller than $$\Delta F$$, and it is usually larger. As we will see, the excess measures how easily we can tell a process from its reverse. The same measure is what we minimize when we train a diffusion model.
 
@@ -81,17 +81,17 @@ In panel (a), none of the 60 samples from $$p_0$$ reaches the target $$p_K$$, wh
 
 ### The AIS setup
 
-AIS bridges two distributions with a sequence of unnormalized densities $$\hat{p}_0, \hat{p}_1, \ldots, \hat{p}_K$$, whose normalizers $$Z_k$$ we do not know. The forward chain works as follows:
+What we still need is a way to move the samples along these distributions. In general, AIS bridges two distributions with a sequence of unnormalized densities $$\hat{p}_0, \hat{p}_1, \ldots, \hat{p}_K$$, whose normalizers $$Z_k$$ we do not know. The forward chain works as follows:
 
 1. Draw $$\mathbf{x}_0 \sim p_0 = \hat{p}_0/Z_0$$.
 2. For $$k = 0, \ldots, K-1$$, **shift** the density from $$\hat{p}_k$$ to $$\hat{p}_{k+1}$$ while the sample stays at $$\mathbf{x}_k$$. Then **relax** the sample by drawing $$\mathbf{x}_{k+1} \sim T_{k+1}(\cdot\mid\mathbf{x}_k)$$, where the MCMC kernel $$T_{k+1}$$ leaves $$p_{k+1}$$ invariant, i.e., samples from $$p_{k+1}$$ remain samples from $$p_{k+1}$$.
-3. Record how much the density changed in each shift, and add up the logarithms:
+3. To obtain the weight of the run, record how much the density changed in each shift, and add up the logarithms:
 
 $$\ln w = \sum_{k=0}^{K-1} \bigl[\ln \hat{p}_{k+1}(\mathbf{x}_k) - \ln \hat{p}_k(\mathbf{x}_k)\bigr]$$
 
 In our example, the kernel is one Metropolis step: propose a small random move and accept or reject it according to $$\hat{p}_{k+1}$$. Increasing the penalty from $$\lambda_k$$ to $$\lambda_{k+1}$$ changes $$\ln w$$ by $$-(\lambda_{k+1}-\lambda_k)\max(3-x_k,\,0)$$. A run pays at every shift for how far it falls short of 3 at that moment, and it pays nothing while it is above 3. The last shift makes the penalty infinite, so the weight becomes zero for every run that is still below 3.
 
-Two runs have different weights because each one follows a different random path. This form of the weight looks different from the one in the introduction, and it is not clear yet why it should correct the samples. One Metropolis step is far too short to reach equilibrium, so the samples lag behind the sequence. To see how the weight makes up for this, we compare whole paths instead of last points.
+Two runs have different weights because each one follows a different random path. This form of the weight looks different from the one in the introduction, and it is not clear yet why it should correct the samples. One Metropolis step is far too short to reach equilibrium, so the samples lag behind the sequence. The weight depends on where the sample was along the way, so to see how it makes up for the lag, we compare whole paths instead of last points.
 
 ### Forward and reverse path measures
 
@@ -117,7 +117,7 @@ In words, going from $$\mathbf{x}$$ to $$\mathbf{y}$$ under $$T_k$$ is as likely
 
 ### The path measure ratio
 
-How much more likely is a path under one process than under the other? Dividing the two path measures gives
+Recall that importance sampling compares the density we want with the density we sampled from. Here, a sample is a whole path, so we ask how much more likely the path is under one process than under the other. Dividing the two path measures gives
 
 $$\begin{aligned}
 \ln\frac{\mathcal{P}_F}{\mathcal{P}_R} ={}& \ln\frac{p_0(\mathbf{x}_0)}{p_K(\mathbf{x}_K)}\\
@@ -169,7 +169,7 @@ The average weight of the 200,000 runs is 0.00133, compared to the exact probabi
 
 ### The ELBO and its gap
 
-Unbiased does not mean accurate. How far from the answer is a typical run? Averaging the logarithm of the weight instead of the weight itself, Jensen's inequality gives
+Unbiased does not mean accurate. How far from the answer is a typical run? The average weight does not tell us, since a few runs with a large weight can dominate it. We therefore average the logarithm of the weight instead. Jensen's inequality gives
 
 $$\langle\ln w\rangle_F \le \ln\frac{Z_K}{Z_0}$$
 
@@ -188,7 +188,7 @@ When the gap is large, most runs have a weight far below $$Z_K/Z_0$$, and a few 
 
 ## From Weights to Work
 
-So far, the sequence of distributions was a trick that we made up to estimate a number. Is there a system in nature where the distribution really moves, and the samples follow it with a delay?
+So far, the sequence of distributions was a trick that we made up to estimate a number. To find the same weight in physics, we need a system where the distribution really moves, and the samples follow it with a delay.
 
 ### The weight is work
 
@@ -215,7 +215,7 @@ The work is the energy we spend on changing the distribution, evaluated at the p
 
 $$\ln w = -\beta W$$
 
-The introduction split the weight into two factors. Together, work and heat account for the entire energy change of the bead, $$\Delta U = U_K(\mathbf{x}_K) - U_0(\mathbf{x}_0) = W + Q$$. This is the first law of thermodynamics. The end over the start is $$e^{-\beta\Delta U}$$, and by the definition of $$\tilde{T}_k$$, the steps back over the steps forward are $$e^{\beta Q}$$:
+The heat does not appear here, although the introduction related the second factor of the weight to it. To see where it went, note that work and heat together account for the entire energy change of the bead, $$\Delta U = U_K(\mathbf{x}_K) - U_0(\mathbf{x}_0) = W + Q$$. This is the first law of thermodynamics. The end over the start is $$e^{-\beta\Delta U}$$, and by the definition of $$\tilde{T}_k$$, the steps back over the steps forward are $$e^{\beta Q}$$:
 
 $$\begin{aligned}
 w &= \note{gray}{e^{-\beta\Delta U}}{end over start}\times\note{gray}{e^{\beta Q}}{steps back over steps forward}\\[2.8em]
@@ -226,7 +226,7 @@ The heat cancels for the same reason that the MCMC kernels canceled, and only th
 
 ### Comparing two states
 
-The average of $$w = e^{-\beta W}$$ is a ratio of normalizers, as we showed for AIS. What does this ratio mean for a physical system? Let $$\mathbf{x}$$ be the positions of all atoms in a system, and $$U(\mathbf{x})$$ its potential energy. In equilibrium, the positions follow the Boltzmann distribution
+The average of $$w = e^{-\beta W}$$ is a ratio of normalizers, as we showed for AIS. What does this ratio mean for a physical system? The answer is not specific to the bead, so let $$\mathbf{x}$$ be the positions of all atoms in a system, and $$U(\mathbf{x})$$ its potential energy. In equilibrium, the positions follow the Boltzmann distribution
 
 $$p(\mathbf{x}) = \frac{e^{-\beta U(\mathbf{x})}}{Z}, \qquad Z = \int e^{-\beta U(\mathbf{x})}\,d\mathbf{x}$$
 
@@ -260,7 +260,7 @@ Let us first describe the bead without steps. Let the center of the bowl $$\math
 > The bead starts in equilibrium, $$\mathbf{x}(0) \sim p_0 \propto e^{-\beta U(\cdot,0)}$$. The figures use $$\beta = 1$$ and $$L = 3$$.
 {: .block-example }
 
-The drift pulls the bead toward the center, and the noise makes it jitter. More generally, consider a process with drift $$\mathbf{a}(\mathbf{x},t)$$ and constant noise strength $$\sigma$$. For the bead, $$\mathbf{a} = -\nabla U$$ and $$\sigma^2 = 2/\beta$$. Over a small step $$\Delta t$$, it moves by
+The drift pulls the bead toward the center, and the noise makes it jitter. To cover learned drifts as well, we consider a general process with drift $$\mathbf{a}(\mathbf{x},t)$$ and constant noise strength $$\sigma$$. For the bead, $$\mathbf{a} = -\nabla U$$ and $$\sigma^2 = 2/\beta$$. Over a small step $$\Delta t$$, it moves by
 
 $$\begin{aligned}
 &\mathbf{x}_{k+1} = \mathbf{x}_k + \mathbf{a}_k\,\Delta t + \sigma\sqrt{\Delta t}\,\mathbf{z},\\
@@ -282,7 +282,7 @@ $$\langle f\rangle_{\mathcal{P}} = \left\langle \frac{d\mathcal{P}}{d\mathcal{Q}
 
 ### Two processes in the same direction: Girsanov's theorem
 
-Let us start with two processes that both run forward from the same initial distribution, one with drift $$\mathbf{a}$$ and one with drift $$\tilde{\mathbf{a}}$$. For one step, the normalizers of the two Gaussian kernels cancel, and so does $$\lVert\Delta\mathbf{x}_k\rVert^2$$ when we expand the squares:
+In the simplest case, both processes run forward from the same initial distribution, one with drift $$\mathbf{a}$$ and one with drift $$\tilde{\mathbf{a}}$$. For one step, the normalizers of the two Gaussian kernels cancel, and so does $$\lVert\Delta\mathbf{x}_k\rVert^2$$ when we expand the squares:
 
 $$\begin{aligned}
 &\frac{\lVert\Delta\mathbf{x}_k-\tilde{\mathbf{a}}_k\Delta t\rVert^2 - \lVert\Delta\mathbf{x}_k-\mathbf{a}_k\Delta t\rVert^2}{2\sigma^2\Delta t}\\[8pt]
@@ -339,7 +339,7 @@ This is the counterpart of the path measure ratio of AIS. It also consists of a 
 
 ### When the ratio is one: Nelson's relation
 
-Which reverse process cannot be told apart from the forward one? The ratio above has to be one on every path. This is the case for exactly one choice (<span id="cite-nelson1967"></span>[Nelson, 1967](#ref-nelson1967)):
+The ratio above holds for any reverse process with the same noise strength. Which one cannot be told apart from the forward process? The ratio then has to be one on every path. This is the case for exactly one choice (<span id="cite-nelson1967"></span>[Nelson, 1967](#ref-nelson1967)):
 
 > **Nelson's relation.** Let $$\rho_t$$ be the density of the forward process at time $$t$$. Then $$\mathcal{P}_F = \mathcal{P}_R$$ if and only if $$\nu = \rho_T$$ and
 >
@@ -348,7 +348,7 @@ Which reverse process cannot be told apart from the forward one? The ratio above
 
 This is the exact time reversal of a process, even if it is far from equilibrium. We will see that this is how a diffusion model generates data.
 
-The bowl that moves back is a different process. Its bead slides downhill as well, but backward in time, so $$\mathbf{b} = +\nabla U$$, and it starts from the equilibrium distribution of the last bowl. When do the two agree? If the forward bead stays in equilibrium throughout, then $$\rho_t\propto e^{-\beta U}$$, and Nelson's relation with $$\sigma^2 = 2/\beta$$ gives $$\mathbf{b} = -\nabla U + 2\nabla U = +\nabla U$$. If the bead lags behind, the two processes differ, and the ratio tells us by how much.
+However, this exact reversal is in general not the reverse process of AIS. For the bead, that process starts from the equilibrium distribution of the last bowl, and then the bowl moves back. The bead slides downhill as well, but backward in time, so $$\mathbf{b} = +\nabla U$$. When do the two reverse processes agree? If the forward bead stays in equilibrium throughout, then $$\rho_t\propto e^{-\beta U}$$, and Nelson's relation with $$\sigma^2 = 2/\beta$$ gives $$\mathbf{b} = -\nabla U + 2\nabla U = +\nabla U$$. If the bead lags behind, the two processes differ, and the ratio tells us by how much.
 
 ### Recovering the work
 
@@ -416,7 +416,7 @@ Let us first try to make this decision ourselves. Consider the following two sim
 
 Film B corresponds to the second simulation. Notice that in film A, the beads tend to be on the left of the center of the bowl. This is quite natural since it takes some time for the beads to follow the movement of the bowl. For the same reason, when we move the bowl to the left, the beads tend to be on the right. Reversing the order of the frames preserves this spatial relationship.
 
-The paths in film A follow $$\mathcal{P}_F$$, and the paths in film B follow $$\mathcal{P}_R$$. How do these relate to what we see in a single frame? There are two distributions over the position of a bead at a given time.
+We recognized the films by where the beads sit in a frame. The path ratio, however, is about whole paths: those in film A follow $$\mathcal{P}_F$$, and those in film B follow $$\mathcal{P}_R$$. How do these relate to what we see in a single frame? There are two distributions over the position of a bead at a given time.
 
 The first is the target set by the bowl. If the bowl stopped at time $$t$$ and we waited, the beads would settle into $$p_t \propto e^{-\beta U(\cdot,t)}$$. The second is the distribution of the beads themselves. If we freeze the film at time $$t$$, the many beads in the picture show a density $$\rho_t$$. It chases the target but does not have to match it.
 
@@ -513,11 +513,13 @@ The integral is a score matching loss. In the end, however, we care about the ge
 
 $$\mathrm{KL}(p_{\text{data}}\,\Vert\,p_\theta) \le \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_\theta)$$
 
-This is how a regression on scores becomes a bound on the likelihood (<span id="cite-songml2021"></span>[Song et al., 2021](#ref-songml2021)).
+This is how a regression on scores becomes a bound on the likelihood (<span id="cite-songml2021"></span>[Song et al., 2021](#ref-songml2021)). The following figure shows the effect of the two replacements on the samples.
 
 {% include animation.liquid path="assets/img/blog/pm_diffusion_reverse.webp" still="assets/img/blog/pm_diffusion_reverse-still.webp" alt="Three looping panels in which a cloud of Gaussian noise gathers into a two-armed spiral. The first two panels end in the same sharp spiral. The third ends in a blurred, thick spiral." caption="All panels run from \(t = T\) to \(t = 0\). Left: the noising process, shown in reverse time. Middle: samples generated from noise with the exact score. Right: samples generated with the score of a blurred spiral, as if the network could not resolve the arms. The first two have the same path measure up to the small mismatch at \(t = T\). The third does not, and the path KL measures by how much. It is about 0.7 nats, which corresponds to odds of about two to one per path. A single path is weak evidence, although the whole cloud is clearly different." %}
 
-Two remarks connect this to practice. The true score is unknown, but denoising score matching replaces it with the score of $$p(\mathbf{x}_t\mid\mathbf{x}_0)$$. At each time, this changes the loss only by a constant that does not depend on the model. Since this constant can grow without bound as $$t\to 0$$, we typically start the integral at a small positive time. Also, the bound requires the weight $$g^2/2$$. The simplified loss of DDPM (<span id="cite-ho2020"></span>[Ho et al., 2020](#ref-ho2020)) uses a different weight over time. It has the same ideal solution, but it is no longer this KL.
+The middle panel replaces only the distribution at $$t = T$$ and still ends in the sharp spiral of the left panel. The right panel also replaces the score, and the arms become blurred. This is the error that the score matching term measures.
+
+Two remarks connect this loss to practice. The true score is unknown, but denoising score matching replaces it with the score of $$p(\mathbf{x}_t\mid\mathbf{x}_0)$$. At each time, this changes the loss only by a constant that does not depend on the model. Since this constant can grow without bound as $$t\to 0$$, we typically start the integral at a small positive time. Also, the bound requires the weight $$g^2/2$$. The simplified loss of DDPM (<span id="cite-ho2020"></span>[Ho et al., 2020](#ref-ho2020)) uses a different weight over time. It has the same ideal solution, but it is no longer this KL.
 
 ### Importance weights and the ELBO
 
@@ -535,7 +537,7 @@ Suppose now that we have no data, only an unnormalized density $$\hat{p}_K$$ to 
 
 ### Carrying the beads
 
-The beads lag because only the noise and the slope of the bowl move them. What if we also push each bead with the velocity of the bowl?
+To see what a better forward process looks like, let us return to the bowl. The beads lag because only the noise and the slope of the bowl move them. What if we also push each bead with the velocity of the bowl?
 
 {% include animation.liquid path="assets/img/blog/pm_escorted.webp" still="assets/img/blog/pm_escorted-still.webp" alt="Two looping films of a bowl sliding right. On the left, the beads trail behind the bottom of the bowl. On the right, the beads stay centered in the bowl as it moves." caption="The same bowl and the same speed, without and with a push. On the right, every bead receives the extra drift \(\mathbf{u} = \dot{\mathbf{c}}\). The beads stay in equilibrium with the moving bowl, and every run has the same weight." %}
 
@@ -545,7 +547,7 @@ $$d\mathbf{x} = \bigl[\nabla\ln\pi_t + \mathbf{u}_\theta\bigr]dt + \sqrt{2}\,d\m
 
 and removes the same push in the reversed process, i.e., while the forward process moves by $$\mathbf{u}_\theta\,\Delta t$$ in a small step, the reversed one moves by $$-\mathbf{u}_\theta\,\Delta t$$. In the notation of the forward-backward ratio, $$\mathbf{a} = \nabla\ln\pi_t+\mathbf{u}_\theta$$, $$\mathbf{b} = -\nabla\ln\pi_t+\mathbf{u}_\theta$$, and $$\sigma^2 = 2$$. By Nelson's relation, the two processes agree exactly when the density of the forward process is $$\rho_t = \pi_t$$, i.e., when the samples no longer lag behind. We therefore train $$\mathbf{u}_\theta$$ so that $$\mathcal{P}_F = \mathcal{P}_R$$.
 
-How does the push change the weight of a path? Recall that one step of AIS shifts the target at a fixed position and then relaxes. We now move the particle by $$\mathbf{u}\,\Delta t$$ during the shift. As in a normalizing flow, the weight compares the new density at the new position, multiplied by the change in volume, with the old density at the old position:
+A learned push may not be perfect, so we still need the weight of a path to correct the samples. How does the push change this weight? Recall that one step of AIS shifts the target at a fixed position and then relaxes. We now move the particle by $$\mathbf{u}\,\Delta t$$ during the shift. As in a normalizing flow, the weight compares the new density at the new position, multiplied by the change in volume, with the old density at the old position:
 
 $$\ln\frac{\hat{\pi}_{t+\Delta t}(\mathbf{x}+\mathbf{u}\,\Delta t)\,\bigl(1+\nabla\cdot\mathbf{u}\,\Delta t\bigr)}{\hat{\pi}_t(\mathbf{x})} \approx \bigl[\partial_t\ln\hat{\pi}_t + \mathbf{u}\cdot\nabla\ln\pi_t + \nabla\cdot\mathbf{u}\bigr]\Delta t$$
 

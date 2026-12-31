@@ -366,7 +366,7 @@ $$\varphi(x_{k+1}) - \varphi(x_k) \approx \note{amber}{\varphi'(x_k)\,\Delta x_k
 
 The first-order part is the change along the tangent line. The second-order part is there because the curve bends away from its tangent. For the quadratic function, $$\varphi' = 2ax + b$$ and $$\frac{1}{2}\varphi'' = a$$, so these are the two terms from above, and the expansion is exact.
 
-**What cancels.** A kick to the right and a kick to the left are equally likely, so we compare the two. Take $$\varphi = x^2$$, the case $$a = 1$$ and $$b = c = 0$$, and let the position start at $$x_k = 1$$. A point on the graph shows the position $$x$$ on the horizontal axis and its square $$\varphi(x)$$ as the height. There are three points to look at:
+**What cancels.** For a small kick, the second-order part is much smaller than the first-order part. To see why we still have to keep it, we compare a kick to the right with a kick to the left, which are equally likely. Take $$\varphi = x^2$$, the case $$a = 1$$ and $$b = c = 0$$, and let the position start at $$x_k = 1$$. A point on the graph shows the position $$x$$ on the horizontal axis and its square $$\varphi(x)$$ as the height. There are three points to look at:
 
 - **Start:** the position is 1, and the height is $$\varphi(1) = 1^2 = 1$$.
 - **After a right kick,** $$\Delta x_k = +1$$: the position is 2, and the height is $$\varphi(2) = 2^2 = 4$$.
@@ -450,9 +450,13 @@ The sum of second derivatives $$\nabla^2\varphi$$ is the **Laplacian**. (The Fok
 
 What happened to the mixed derivatives $$\partial_i\partial_j\varphi$$? They multiply the product of two different kicks, $$\Delta w_i\,\Delta w_j$$, which averages to zero when $$i \neq j$$. This alone is not enough to drop them, since a single kick $$\Delta w_i$$ also averages to zero, and we keep it as the noise term. The difference is their size. The product has variance $$\Delta t^2$$, so the variance of its sum over $$T/\Delta t$$ steps is $$T\,\Delta t$$, which vanishes. A single kick has variance $$\Delta t$$, so the variance of its sum is $$T$$, which does not. In shorthand, $$dw_i\,dw_j = \delta_{ij}\,dt$$, where $$\delta_{ij}$$ is one if $$i=j$$ and zero otherwise.
 
+So the Laplacian is all that is left of the second derivatives. It answers a simple question: is the average over nearby points higher or lower than the value here?
+
 {% include figure.liquid loading="eager" path="assets/img/blog/ito_surfaces.webp" alt="Three translucent surfaces, each with a dark center point and eight points around it. On the bowl all eight are higher and an arrow points up. On the saddle two are higher, two are lower, and four are level. On the hill all eight are lower and an arrow points down." class="img-fluid rounded" zoomable=true caption="Eight equally likely kicks of the same length from the dark center point. Teal points are higher than the center, red points are lower, and purple points are level with it. The arrow goes from the center to the average height of the eight points. (a) A bowl curves up in both directions. (b) On this saddle, \(x^2 - y^2\), the two curvatures cancel. (c) A hill curves down in both directions." %}
 
-The Laplacian answers a simple question: is the average over nearby points higher or lower than the value here? On the saddle in the figure, one direction curves up and the other curves down by the same amount. A single kick can still change the height, but the average change is zero. If one of the two curvatures were stronger, it would decide the sign of the average.
+On the bowl, the average is higher, and on the hill, it is lower. On the saddle, one direction curves up and the other curves down by the same amount. A single kick can still change the height, but the average change is zero. If one of the two curvatures were stronger, it would decide the sign of the average.
+
+With the gradient in place of the slope and the Laplacian in place of the second derivative, the lemma becomes
 
 > **Itô's lemma.** For $$d\mathbf{x} = \mathbf{f}(\mathbf{x},t)\,dt + g(t)\,d\mathbf{w}$$ in $$\mathbb{R}^D$$ and a smooth function $$\varphi(\mathbf{x}, t)$$,
 >
@@ -528,7 +532,7 @@ Einstein's formula from the introduction is a third case. His particle has no dr
 
 ### Moving the generator onto the density
 
-The averages are taken over the density $$p_t$$ of $$\mathbf{x}(t)$$. Write them as integrals:
+We now know how the average of every $$\varphi$$ changes, and we want to turn this into an equation for the density $$p_t$$ of $$\mathbf{x}(t)$$. Both averages in $$\frac{d}{dt}\,\mathbb{E}[\varphi] = \mathbb{E}[\mathcal{L}_t\varphi]$$ are taken over this density, so we write them as integrals:
 
 $$\int \varphi\,\frac{\partial p_t}{\partial t}\,d\mathbf{x} = \int (\mathcal{L}_t\varphi)\,p_t\,d\mathbf{x}$$
 

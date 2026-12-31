@@ -128,13 +128,13 @@ This is the main idea behind GFlowNets. We would like to learn the local transit
 
 ### DAG of States
 
-In the ticket example, the difficulty came from an object with two construction routes. Does this happen when we build an actual molecule? Suppose we start with a benzene ring and attach two groups on opposite sides of the ring. At each step we choose either a hydroxyl group (–OH) or a methyl group (–CH₃). How many different molecules can we make?
+Before we can split the weight of a molecule, we need to describe the routes that lead to it. In the ticket example, the middle object had two of them. Does this happen when we build an actual molecule? Suppose we start with a benzene ring and attach two groups on opposite sides of the ring. At each step we choose either a hydroxyl group (–OH) or a methyl group (–CH₃). How many different molecules can we make?
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_molecules.svg" alt="Benzene branches to phenol or toluene. Both lead to p-cresol. Phenol can also give hydroquinone, and toluene can also give p-xylene." class="img-fluid mx-auto d-block" zoomable=true caption="The purple path adds –OH first and the teal path adds –CH₃ first. Both end at p-cresol. This example illustrates the construction process in <a href='https://jmlr.org/papers/v24/22-0364.html'>Bengio et al. (2023)</a>." %}
 
 There are four sequences of choices but only three molecules. Look at p-cresol. Can we tell from its structure whether we went through phenol or toluene? The molecule keeps no record of which group we added first. If the three molecules had equal weights, soft RL would generate p-cresol with probability $$1/2$$ and each of the other two with probability $$1/4$$.
 
-A GFlowNet represents this construction process as a **directed acyclic graph (DAG)**. Each node is a molecular structure and each arrow is an action that adds one group. The benzene ring itself contains a cycle, but the construction graph is acyclic because each step increases the number of groups on the ring.
+To split the weight of p-cresol, we therefore have to look at the construction process and not only at the final molecule. A GFlowNet represents this process as a **directed acyclic graph (DAG)**. Each node is a molecular structure and each arrow is an action that adds one group. The benzene ring itself contains a cycle, but the construction graph is acyclic because each step increases the number of groups on the ring.
 
 - The **initial state** $$s_0$$ is the benzene ring.
 - The **intermediate states** $$s_1$$ and $$s_2$$ are phenol and toluene.
@@ -160,7 +160,7 @@ where $$\mathcal{T}(x)$$ is the set of all trajectories that terminate at $$x$$.
 
 We would like to have $$p_\mathrm{F}(x) \approx p^*(x)$$ for every object $$x$$. However, even evaluating $$p_\mathrm{F}(x)$$ for a single object requires marginalizing over $$\mathcal{T}(x)$$. For example, consider how many different orders we could use to construct a molecule consisting of 20 atoms.
 
-The key observation is that we can impose a sufficient condition for matching the two distributions. If we can construct a target distribution over trajectories whose marginal distribution over $$x$$ is $$p^*(x)$$, it suffices to match the probability of each individual trajectory. Summing both sides over the trajectories in $$\mathcal{T}(x)$$ then gives the desired equality for each object.
+The key observation is that we do not have to evaluate this sum, since there is a sufficient condition for matching the two distributions. If we can construct a target distribution over trajectories whose marginal distribution over $$x$$ is $$p^*(x)$$, it suffices to match the probability of each individual trajectory. Summing both sides over the trajectories in $$\mathcal{T}(x)$$ then gives the desired equality for each object.
 
 How do we construct such a target distribution over trajectories? Soft RL also matches a target over trajectories, but that target gives the full weight $$w(x)$$ to every trajectory, so its marginal is not $$p^*(x)$$. We have to split the weight instead.
 
@@ -182,11 +182,13 @@ $$
 q_\mathrm{B}(\tau)=\note{gray}{\frac{w(x)}{Z}}{draw an object}\;\note{amber}{p_\mathrm{B}(\tau\mid x)}{draw its history}.
 $$
 
+Since the probabilities of the histories of each object sum to one, the marginal of this distribution over the objects is the target distribution, as required. The figure shows how we draw the history of p-cresol.
+
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_backward_policy.svg" alt="From x₂, arrows point left to either parent with probability one half, then to the root with probability one." class="img-fluid mx-auto d-block" zoomable=true caption="Start at x₂ on the right. A uniform backward policy chooses either parent with probability 1/2. Each parent has only one predecessor, so the next step is certain. These probabilities are conditional on having finished at x₂." %}
 
 ### Flows
 
-In Part I, we found the correct policy by following tickets through the graph. The backward policy lets us do this for any graph. Each object $$x$$ starts with $$w(x)$$ tickets, and the backward policy sends the share $$p_\mathrm{B}(\tau\mid x)$$ of them along the trajectory $$\tau$$. We call the number of tickets on a trajectory its **backward flow**,
+We now have a target probability for every trajectory. How should the forward policy decide at each state in order to match it? In Part I, we answered this by following tickets through the graph. The backward policy lets us do the same for any graph. Each object $$x$$ starts with $$w(x)$$ tickets, and the backward policy sends the share $$p_\mathrm{B}(\tau\mid x)$$ of them along the trajectory $$\tau$$. We call the number of tickets on a trajectory its **backward flow**,
 
 $$
 f_\mathrm{B}(\tau)=w(x)\,p_\mathrm{B}(\tau\mid x).
@@ -310,13 +312,13 @@ Since $$\tau_2$$ has two edges, it has three segments. Each of the first two con
 
 In such a short trajectory, there is nothing between DB and TB. In (d), we therefore consider a path with four edges. It has ten segments. Four of them are single edges, one is the complete path, and the remaining five have two or three edges. These are the conditions that SubTB adds.
 
-How are the three conditions related? If we multiply the detailed balance equations along a segment, every internal state flow appears on both sides and cancels. Only the two endpoint flows remain, which gives the condition on the segment. For a complete path, the endpoint flows are $$Z_\theta$$ and $$w(x)$$, and we obtain TB. Hence, satisfying detailed balance on every edge also guarantees that we sample each object with probability proportional to its weight.
+We have seen that balancing every trajectory is enough to sample correctly. Is it also enough to balance every edge? If we multiply the detailed balance equations along a segment, every internal state flow appears on both sides and cancels. Only the two endpoint flows remain, which gives the condition on the segment. For a complete path, the endpoint flows are $$Z_\theta$$ and $$w(x)$$, and we obtain TB. Hence, satisfying detailed balance on every edge also guarantees that we sample each object with probability proportional to its weight.
 
 In practice, SubTB sums losses over all sub-trajectories of all lengths within a sampled trajectory, optionally weighting shorter sub-trajectories more heavily. This interpolates between local credit assignment (DB) and global credit assignment (TB), and often trains more stably than either alone.
 
 ### Computable Losses, Difficult Exploration
 
-For a sampled trajectory, the TB residual is computable without enumerating the terminal distribution or estimating its normalizer separately. We can compute its gradient by backpropagating through the log-probabilities on that trajectory, without a REINFORCE estimator.
+We introduced these losses because we cannot go through all the objects to count the tickets. For a sampled trajectory, the TB residual is indeed computable without enumerating the terminal distribution or estimating its normalizer separately. We can compute its gradient by backpropagating through the log-probabilities on that trajectory, without a REINFORCE estimator.
 
 Does the trajectory have to come from the current policy? In policy gradient methods, it does, unless we correct for the mismatch, since the objective is an expectation under the current policy. Here, the balance condition has to hold on every trajectory separately. In the ticket example, we have to balance each of the four paths, no matter how often we look at each of them. The distribution of the training trajectories only decides which paths we check more often. As long as every path has some chance of being checked, the loss vanishes for the same solution. Hence, we can train on replayed trajectories without reweighting them.
 
@@ -346,7 +348,7 @@ In practice, most implementations mix on-policy samples (fresh trajectories from
 
 ### Exploration
 
-A pure on-policy GFlowNet only visits states reachable under its current forward policy. Until the policy visits a high-reward region, it gets no direct training signal from trajectories ending there. This is the same exploration challenge that plagues RL.
+Fresh trajectories from the current policy are not always enough to find new regions. A pure on-policy GFlowNet only visits states reachable under its current forward policy. Until the policy visits a high-reward region, it gets no direct training signal from trajectories ending there. This is the same exploration challenge that plagues RL.
 
 Common strategies include $$\epsilon$$-greedy exploration, tempering the forward policy, and prioritized replay buffers. In $$\epsilon$$-greedy exploration, the sampler takes a uniformly random action with probability $$\epsilon$$ instead of sampling from $$p_\mathrm{F}$$. Tempering raises the policy temperature to flatten the distribution and encourage more random choices. Prioritized replay oversamples high-reward trajectories so the model gets more training signal from the best discoveries.
 
@@ -360,7 +362,7 @@ In Part II, we saw that changing the backward policy does not change the target 
 
 **Learned** backward policies are trained jointly with the forward policy. The backward policy can then move the weight toward the paths that the forward policy actually takes, so that the two are easier to match. The downside is more parameters and potential instability from co-adaptation.
 
-To see what can go wrong, suppose that we have never visited $$\tau_3$$, the path through $$s_2$$ to the middle object. With a uniform backward policy, the three remaining paths carry 4, 1, and 1 units. The model can balance all of them with $$Z_\theta=6$$ and generate the middle object with probability $$1/6$$ instead of $$2/7$$. If we assign both tickets of the middle object to the path we have visited, the same procedure gives $$Z_\theta=7$$ and the correct probability $$2/7$$. This is the idea behind the **pessimistic backward policy** (<span id="cite-jang2024"></span>[Jang et al., 2024](#ref-jang2024)), which assigns more of the weight of each object to the observed trajectories.
+To see why it helps to move the weight, suppose that we have never visited $$\tau_3$$, the path through $$s_2$$ to the middle object. With a uniform backward policy, the three remaining paths carry 4, 1, and 1 units. The model can balance all of them with $$Z_\theta=6$$ and generate the middle object with probability $$1/6$$ instead of $$2/7$$. If we assign both tickets of the middle object to the path we have visited, the same procedure gives $$Z_\theta=7$$ and the correct probability $$2/7$$. This is the idea behind the **pessimistic backward policy** (<span id="cite-jang2024"></span>[Jang et al., 2024](#ref-jang2024)), which assigns more of the weight of each object to the observed trajectories.
 
 ### Evaluation
 
@@ -408,7 +410,7 @@ $$
 
 If we sample the trajectories from the current forward policy and fix the backward policy, the expected gradient of the TB loss with respect to the forward policy is exactly twice the gradient of this KL divergence (<span id="cite-malkin2023vi"></span>[Malkin et al., 2023](#ref-malkin2023vi)). In this case, TB is variational inference over trajectories. The two objectives differ once we train on trajectories from another source, such as a replay buffer.
 
-Can we also avoid learning $$Z_\theta$$? If the policies are balanced, $$-a(\tau)$$ equals $$\log Z$$ on every path. Hence, it suffices to check that $$a(\tau)$$ does not vary from one path to the next. To derive the corresponding loss, hold the policies and the trajectory sampling distribution $$W$$ fixed. The expected squared residual is
+In the KL divergence, the partition function only appears in an additive constant, so we can minimize it without knowing the partition function. Can we also avoid learning $$Z_\theta$$ in the squared loss? If the policies are balanced, $$-a(\tau)$$ equals $$\log Z$$ on every path. Hence, it suffices to check that $$a(\tau)$$ does not vary from one path to the next. To derive the corresponding loss, hold the policies and the trajectory sampling distribution $$W$$ fixed. The expected squared residual is
 
 $$
 \operatorname{Var}_W[a]+(\mathbb E_W[a]+\log Z_\theta)^2.

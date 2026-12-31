@@ -33,7 +33,7 @@ Regarding the first question, the catalyst should bind the reaction intermediate
 
 Regarding the second question, consider alloys consisting of one to three elements chosen from approximately 40 metals. Even for a fixed composition, we can consider different crystal facets,[^facet] each with multiple binding sites.[^bindingsite] If we also vary the ratios of the elements and consider 82 adsorbate[^adsorbate] molecules, exploring the entire space would require billions of simulations. This is the motivation behind the Open Catalyst 2020 (OC20) benchmark (<span id="cite-chanussot2021"></span>[Chanussot et al., 2021](#ref-chanussot2021)). Performing a DFT relaxation[^dftrelax] for a single configuration can take hours to days.
 
-From an ML perspective, we can learn a surrogate model that predicts the adsorption energy given the atomic structure and use it to search for or generate promising candidates. To understand what we would like to predict, let us first consider an application of electrocatalysis to renewable energy storage.
+From an ML perspective, we can learn a surrogate model that predicts the adsorption energy given the atomic structure and use it to search for or generate promising candidates. To understand what we would like to predict and where its target value comes from, we need a concrete reaction. Let us therefore start from an application of electrocatalysis to renewable energy storage.
 
 ## The Energy Storage Problem
 
@@ -49,7 +49,7 @@ How can we store the excess electricity at noon until the evening, or even for s
 
 Given that we lose approximately two-thirds of the input energy in this process,[^heseff] why would we consider HES? For long-duration storage, the cost of storing a large amount of hydrogen can be sufficiently low to compensate for the loss in efficiency. For example, [Zitnick et al. (2020)](#ref-zitnick2020) estimated a cost of 113 USD/MWh for HES, which was competitive with batteries for multi-day storage in their comparison.
 
-How is this related to catalyst design? Both electrolyzers and fuel cells require electrocatalysts[^electrocatalyst] to achieve practical reaction rates. The choice of catalyst depends on the reaction and the operating conditions. For example, platinum is widely used in PEM fuel cells and at hydrogen electrodes, whereas iridium oxide is of particular interest for oxygen evolution in acidic PEM electrolyzers. In addition to the catalyst, the storage infrastructure and the other components of the system also contribute to the overall cost.
+How is this related to catalyst design? Both electrolyzers and fuel cells require electrocatalysts[^electrocatalyst] to achieve practical reaction rates. The choice of catalyst depends on the reaction and the operating conditions. For example, platinum is widely used in PEM fuel cells and at hydrogen electrodes, whereas iridium oxide is of particular interest for oxygen evolution in acidic PEM electrolyzers. In addition to the catalyst, the storage infrastructure and the other components of the system also contribute to the overall cost. The following figure shows how these parts fit together.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/illustrations/ec_energy_cycle.svg" alt="Electricity powers an electrolyzer. Hydrogen goes into storage and later supplies a fuel cell." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="Follow 100 kWh of electricity through hydrogen storage. The electrolyzer splits water, the tank stores hydrogen, and the fuel cell converts it back to electricity. About 35 kWh returns to the grid at the round-trip efficiency assumed by Zitnick et al. (2020). Conversion to methane would require another step." %}
 
@@ -85,7 +85,7 @@ Research suggests a 90% reduction in platinum loading may be achievable, and pla
 
 ## Electrocatalysis
 
-What would a replacement for platinum have to do? In a fuel cell, the platinum is a solid, whereas hydrogen and oxygen arrive as gases. **Heterogeneous catalysis**[^heterogeneous] involves a reaction between a solid surface, the catalyst, and gas- or liquid-phase reactants. The catalyst is not consumed; it provides a surface where reactants can adsorb,[^adsorption] react, and desorb as products.
+What would a replacement for platinum have to do? In a fuel cell, the platinum is a solid, whereas hydrogen and oxygen arrive as gases. This is an example of **heterogeneous catalysis**,[^heterogeneous] which involves a reaction between a solid surface, the catalyst, and gas- or liquid-phase reactants. The catalyst is not consumed; it provides a surface where reactants can adsorb,[^adsorption] react, and desorb as products.
 
 Since every step takes place on the surface, it is important how strongly the surface holds a molecule. In the following figure, we move a molecule toward the surface and plot its energy. The depth of the minimum tells us how much energy we need to pull the molecule off again. This is the adsorption energy from the introduction, and it is much larger when the molecule forms a chemical bond with the surface.
 
@@ -106,11 +106,11 @@ $$
 \end{aligned}
 $$
 
-Note that the last step regenerates the unoccupied site. Summing the four equations, we can cancel all the intermediate species and recover the overall reaction $$\mathrm{O_2}+4\mathrm{H}^++4e^-\longrightarrow 2\mathrm{H_2O}$$. What does this imply about the effect of changing the catalyst?
+Note that the last step regenerates the unoccupied site. Summing the four equations, we can cancel all the intermediate species and recover the overall reaction $$\mathrm{O_2}+4\mathrm{H}^++4e^-\longrightarrow 2\mathrm{H_2O}$$. The surface does not appear in the overall reaction. What does this imply about the effect of changing the catalyst?
 
 For example, suppose that we decrease the free energy of adsorbed OH by 0.2 eV while fixing the free energies of all the other states. The third step now releases an additional 0.2 eV, whereas the fourth step releases 0.2 eV less. In other words, stabilizing OH facilitates its formation at the expense of making its removal less favorable. The overall free energy change remains the same.
 
-Breaking the O–O bond is a difficult step, and on some surfaces it happens first. That is, the O–O bond can break before the first proton transfer. The following dissociative pathway[^dissociative] is written per oxygen atom, so we need two copies to account for a whole oxygen molecule.
+The order of the steps can also depend on the surface. Breaking the O–O bond is a difficult step, and on some surfaces it happens first, i.e., the O–O bond can break before the first proton transfer. The following dissociative pathway,[^dissociative] which we will use in the figures below, is written per oxygen atom, so we need two copies to account for a whole oxygen molecule.
 
 $$\tfrac{1}{2}\text{O}_2 + * \;\longrightarrow\; *\text{O}$$
 
@@ -118,7 +118,7 @@ $$*\text{O} + \text{H}^+ + e^- \;\longrightarrow\; *\text{OH}$$
 
 $$*\text{OH} + \text{H}^+ + e^- \;\longrightarrow\; \text{H}_2\text{O} + *$$
 
-Each step involves an adsorbate ($$*$$O or $$*$$OH) bound to the catalyst surface. The reaction proceeds through these intermediate states, and the catalyst is regenerated at the end — the binding site $$*$$ is freed.
+Each step involves an adsorbate ($$*$$O or $$*$$OH) bound to the catalyst surface. The reaction proceeds through these intermediate states, and the catalyst is regenerated at the end — the binding site $$*$$ is freed. The formation and the removal of OH are separate steps here as well, so stabilizing OH again helps the first at the expense of the second.
 
 ### Gibbs Free Energy and Reaction Barriers
 
@@ -132,7 +132,7 @@ Even a favorable step can be slow, because the atoms first have to pass through 
 
 {% include figure.liquid loading="eager" path="assets/img/blog/illustrations/ec_activation_energy.svg" alt="An oxygen molecule crosses a 0.62 eV barrier before reaching a state 1.50 eV below its starting energy." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="The teal arrow measures the barrier to oxygen dissociation. The rose arrow measures the energy difference between the initial and final states. The final state is oxygen bound to the surface, so both arrows depend on the catalyst. Only the total from the free reactants to the free products is the same for every catalyst. Illustrative values based on Zitnick et al. (2020)." %}
 
-How can we use this observation to screen catalysts? A commonly used quantity is the adsorption energy of an intermediate on the catalyst surface. If the binding is too weak, it is difficult to form the intermediate. On the other hand, if the binding is too strong, the intermediate may occupy the site and prevent further reactions, a phenomenon called catalyst poisoning. The following figure compares the dissociative pathway on two metals. Both start and end at the same free energy, but Ni binds the intermediates more strongly than Pt.
+Since catalysts differ only in the states between the two ends, we can screen them by the energies of these states. A commonly used quantity is the adsorption energy of an intermediate on the catalyst surface. If the binding is too weak, it is difficult to form the intermediate. On the other hand, if the binding is too strong, the intermediate may occupy the site and prevent further reactions, a phenomenon called catalyst poisoning. The following figure compares the dissociative pathway on two metals. Both start and end at the same free energy, but Ni binds the intermediates more strongly than Pt.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/illustrations/ec_gibbs_energy.svg" alt="Pt and Ni share the same endpoints. The adsorbed oxygen and hydroxyl states lie lower on Ni." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="On Ni(111) the hydroxyl state sits just below the final state, so the last step goes uphill. On Pt(111) each step goes downhill. The zero is the initial state, and these illustrative levels include the remaining protons and electrons in each state. The connectors show no transition states. Based on Zitnick et al. (2020)." %}
 
@@ -140,10 +140,12 @@ How can we use this observation to screen catalysts? A commonly used quantity is
 
 ## The Sabatier Principle
 
+In the last figure, Ni holds the hydroxyl so strongly that its removal goes uphill. If a surface binds too weakly, it is the formation of the intermediates that becomes difficult. The best catalyst lies between the two, which is the principle we mentioned in the introduction:
+
 > **The Sabatier principle.** The optimal catalyst binds reaction intermediates neither too strongly nor too weakly. Too strong, and products cannot desorb. Too weak, and reactants cannot adsorb. Maximum activity occurs at an intermediate binding strength.
 {: .block-definition }
 
-How strong is an intermediate binding strength? To find the optimum, we need to relate the binding strength to the reaction rate. We can do this using the Brønsted-Evans-Polanyi (BEP) relations: across a family of catalysts, the activation energy $$E_a$$ for a given elementary step is linearly related to the reaction energy $$\Delta E$$:
+How strong is an intermediate binding strength? To find the optimum, we need to relate the binding strength to the reaction rate. The rate depends on the barriers between the states, whereas the adsorption energy only describes the states themselves. The Brønsted-Evans-Polanyi (BEP) relations connect the two: across a family of catalysts, the activation energy $$E_a$$ for a given elementary step is linearly related to the reaction energy $$\Delta E$$:
 
 $$\note{amber}{E_a}{activation energy} = \alpha \, \note{gray}{\Delta E}{reaction energy} + \beta$$
 
@@ -271,7 +273,7 @@ $$2\text{H}_2\text{O} \;\longrightarrow\; \text{O}_2 + 4\text{H}^+ + 4e^-$$
 
 This is the reverse of the four-step pathway we considered above, so we now have to climb the same staircase. An applied potential $$U$$ helps each step by $$eU$$. Going from $$*$$OH to $$*$$OOH still costs about 3.2 eV in two steps, so at least one of them costs 1.6 eV. We therefore need at least 1.6 V instead of 1.23 V, i.e., the same scaling relation again costs us 0.37 V. The OER is the primary source of efficiency loss in electrolyzers and the main target for catalyst improvement on the water-splitting side.
 
-Can we use the same metals to catalyze this reaction? At such a high potential, most metals are oxidized or dissolve. Metal oxides are therefore the dominant catalyst class for the OER. The reason is stability: in PEM electrolyzers, water splitting operates under strongly acidic conditions with a proton-conducting membrane. Stability depends on both material and applied potential: many metals and oxides are unstable under these conditions. The best-known stable and active OER catalyst is iridium oxide (IrO$$_2$$) — but iridium is rarer and more expensive than platinum (Tran et al., 2023). Finding cheaper multi-component oxide catalysts that match IrO$$_2$$ in both activity and acid stability is a central goal of electrocatalysis research.
+Can we use the same metals to catalyze this reaction? At such a high potential, most metals are oxidized or dissolve. Metal oxides are therefore the dominant catalyst class for the OER. However, not every oxide is stable enough. In PEM electrolyzers, water splitting operates under strongly acidic conditions with a proton-conducting membrane. Stability depends on both material and applied potential, and many metals and oxides are unstable under these conditions. The best-known stable and active OER catalyst is iridium oxide (IrO$$_2$$) — but iridium is rarer and more expensive than platinum (Tran et al., 2023). Finding cheaper multi-component oxide catalysts that match IrO$$_2$$ in both activity and acid stability is a central goal of electrocatalysis research.
 
 Can we screen oxides in the same way as metals? We can still place an intermediate on the surface and compute its adsorption energy. However, we first need to know which atoms are exposed, since this depends on the conditions in the electrolyzer. To answer this question, we can use a *surface Pourbaix diagram*, a map that shows which surface has the lowest free energy at each pH and potential.
 
@@ -286,6 +288,8 @@ Choosing the exposed surface is only one of the complications. Oxide electrocata
 3. **Oxygen vacancies.** Surface oxygen atoms can be removed — by thermal treatment, electrochemical reduction, or solvent dissolution — leaving behind vacancy defects that serve as active sites. The number and arrangement of vacancies affects both activity and selectivity.
 4. **Active site ambiguity.** It is often unclear which surface site is catalytically active, and multiple competing reaction mechanisms may operate simultaneously.
 5. **Stronger electron correlation.** Standard DFT functionals (GGA) are less accurate for oxides because of strong electron–electron interactions in transition metal d-orbitals. Hubbard U corrections[^hubbardu] or more expensive hybrid functionals are needed.
+
+The following figure illustrates the second and the third issue.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/illustrations/ec_oxide_terminations.svg" alt="The same stack ends in metal or oxygen. A dashed circle marks one missing surface oxygen." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="Changing the cut changes which atoms are exposed. Removing one oxygen from the middle example creates the vacancy on the right. These are schematic layers, not crystallographic coordinates. The original rutile (110) view shows three cuts and the surface unit cell (Tran et al., 2023). <a href='/assets/img/blog/ec_oxide_terminations.png'>Rutile structure and vacancy sites</a>." %}
 
@@ -335,7 +339,7 @@ Can we at least describe a defect by its immediate surroundings? In semiconducti
 
 ### Scaling Relations on Complex Materials
 
-If a single descriptor were sufficient for oxides as well, we could avoid much of this complexity. The linear scaling relations that simplify catalyst screening on metals (the $$\Delta G_{*\text{OOH}} \approx \Delta G_{*\text{OH}} + 3.2 \;\text{eV}$$ relation from the Scaling Relations section) were established on close-packed metal surfaces with uniform binding sites. On oxide surfaces with diverse site types, the picture is noisier.
+With so many surfaces to consider, we would like to evaluate as few intermediates as possible on each of them. A single descriptor would be sufficient if the scaling relations also held for oxides. However, the linear scaling relations that simplify catalyst screening on metals (the $$\Delta G_{*\text{OOH}} \approx \Delta G_{*\text{OH}} + 3.2 \;\text{eV}$$ relation from the Scaling Relations section) were established on close-packed metal surfaces with uniform binding sites. On oxide surfaces with diverse site types, the picture is noisier.
 
 This matters for the 0.37 V calculation. Suppose we know how strongly a particular oxide binds OH. How precisely can we infer its OOH energy?
 
@@ -347,13 +351,13 @@ When scaling relations break down, the full multidimensional binding-energy spac
 
 ## Machine Learning for Catalyst Discovery
 
-Let us revisit the three initial placements of an adsorbate on the square facet. Suppose that we can afford to perform a DFT calculation for only one of them. How should we select the initial configuration? We can first use a machine learning interatomic potential[^mlip] to predict the energies and forces required to relax all three configurations and then run DFT on the most promising one. AdsorbML (<span id="cite-lan2023"></span>[Lan et al., 2023](#ref-lan2023)) applies this idea to a much larger set of initial configurations.
+How can a surrogate reduce the number of DFT calculations? Let us revisit the three initial placements of an adsorbate on the square facet. Suppose that we can afford to perform a DFT calculation for only one of them. How should we select the initial configuration? We can first use a machine learning interatomic potential[^mlip] to predict the energies and forces required to relax all three configurations and then run DFT on the most promising one. AdsorbML (<span id="cite-lan2023"></span>[Lan et al., 2023](#ref-lan2023)) applies this idea to a much larger set of initial configurations.
 
 Interestingly, a model with a lower mean absolute error in predicting the energy may perform worse on this task. For example, adding the same constant to all three energies does not affect the ranking at all, whereas a small error for the most stable configuration may cause us to discard it. For this application, we are interested in the DFT energy of the best configuration among the selected candidates.
 
-A related question is how to generate the candidate configurations in the first place. In our work on CatFlow (<span id="cite-kim2026"></span>[Kim et al., 2026](#ref-kim2026)), we considered the joint generation of the catalyst slab and the adsorbed species. Recall that the possible adsorption sites themselves depend on the surface structure, e.g., the fourfold hollow site on the square facet and the threefold hollow sites on the triangular facet.
+A related question is how to generate the candidate configurations in the first place. In our work on CatFlow (<span id="cite-kim2026"></span>[Kim et al., 2026](#ref-kim2026)), we considered the joint generation of the catalyst slab and the adsorbed species. The two belong together because the possible adsorption sites themselves depend on the surface structure, e.g., the fourfold hollow site on the square facet and the threefold hollow sites on the triangular facet.
 
-Finally, does finding a material that binds an intermediate more strongly imply that we have found a better catalyst? In our OH example, stabilizing OH can increase the limiting potential if the formation of OH is the limiting step, up to the point where another step becomes limiting. If the removal of OH is already limiting, the same modification decreases the limiting potential. Hence, the target of the ML problem depends on the reaction mechanism we assume.
+The energy of the most stable configuration tells us how strongly a material binds an intermediate. Does finding a material that binds it more strongly imply that we have found a better catalyst? In our OH example, stabilizing OH can increase the limiting potential if the formation of OH is the limiting step, up to the point where another step becomes limiting. If the removal of OH is already limiting, the same modification decreases the limiting potential. Hence, the target of the ML problem depends on the reaction mechanism we assume.
 
 ### Open Challenges
 

@@ -24,13 +24,11 @@ related_posts: false
 
 Most descriptions of a diffusion focus on its time-dependent density $$p_t(x)$$. This density tells us where the process can be at one time, and we call it the *time marginal*.
 
-Many questions depend on the complete trajectory $$X_{0:T}$$. For example, how often does a particle cross a barrier, and which route does it take? The answers depend on how consecutive states connect.
+However, many questions depend on the complete trajectory $$X_{0:T}$$. For example, how often does a particle cross a barrier, and which route does it take? The answers depend on how consecutive states connect.
 
-This distinction became concrete during our work on [transition path sampling with diffusion models](https://openreview.net/forum?id=WQV9kB1qSU). A molecule can stay in one shape for a very long time and then switch quickly to another. We wanted to sample the rare trajectories that make this switch.
+This distinction became concrete during our work on [transition path sampling with diffusion models](https://openreview.net/forum?id=WQV9kB1qSU). A molecule can stay in one shape for a very long time and then switch quickly to another. We wanted to sample the rare trajectories that make this switch, i.e., we were interested in the distribution of whole trajectories.
 
-I found the same path-space calculation in diffusion guidance, stochastic control, and rare-event sampling. Clear explanations that connect these uses were difficult to find.
-
-I wrote this post to build the connection from a discrete Markov chain. The discrete calculation will show where each continuous-time formula comes from.
+I found the same path-space calculation in diffusion guidance, stochastic control, and rare-event sampling, but clear explanations that connect these uses were difficult to find. I therefore wrote this post to build the connection from a discrete Markov chain, since the discrete calculation shows where each continuous-time formula comes from.
 
 Let us first see on a small example what the time marginals miss. Let $$X_0$$ be uniform on the two states $$\{0,1\}$$. Consider two Markov chains with transition matrices
 
@@ -59,7 +57,7 @@ $$
 
 at every time $$k$$ for both chains. Their time marginals are identical.
 
-Their trajectories are different. For example, the persistent path $$(0,0,0)$$ has probabilities
+However, their trajectories are different. For example, the persistent path $$(0,0,0)$$ has probabilities
 
 $$
 \begin{aligned}
@@ -70,13 +68,13 @@ $$
 
 respectively. The expected number of switches is also different. Neither quantity follows from the time marginals.
 
-The transition probabilities determine how the states at different times are coupled. A *path measure* records this missing dependence, since it is the distribution of the whole trajectory.
+What distinguishes the two chains is their transition probabilities, which determine how the states at different times are coupled. A *path measure* records this missing dependence, since it is the distribution of the whole trajectory.
 
 In this post, we ask three questions about path measures. How different are two of them? For diffusions with the same noise, the answer is Girsanov's theorem. How should we change the dynamics if we prefer some final states over others? This leads to the Doob $$h$$-transform. What if we prescribe the distributions at both ends? This leads to the Schrödinger bridge. We will answer each question in the discrete case first, and the two chains above will be our running example.
 
 ## From time marginals to path measures
 
-On a time grid, a trajectory is the random vector $$X_{0:N}=(X_0,\ldots,X_N)$$. A time marginal is the distribution of one coordinate. The *path law* is the joint distribution of all of them.
+Before we answer these questions, let us define path measures more precisely. On a time grid, a trajectory is the random vector $$X_{0:N}=(X_0,\ldots,X_N)$$. A time marginal is the distribution of one coordinate. The path measure is the joint distribution of all of them, and we also call it the *path law*.
 
 For a Markov chain with initial distribution $$r_0$$ and transition kernels $$K_k$$, the joint law factorizes as
 
@@ -88,7 +86,7 @@ $$
 
 The product records every local transition. From this joint law, we can compute the average of any quantity that depends on the complete vector, such as the number of switches or the first time at which the chain visits a state.
 
-Diffusions run in continuous time, where a trajectory is a random function instead of a vector. We can no longer describe its law by listing the probability of each path, since one exact continuous path usually has probability zero.
+Diffusions, however, run in continuous time, where a trajectory is a random function instead of a vector. We can no longer describe its law by listing the probability of each path, since one exact continuous path usually has probability zero.
 
 Instead, we can ask where the path is at finitely many times. For times $$0\leq t_0<\cdots<t_n\leq T$$ and measurable sets $$A_0,\ldots,A_n$$, a path law assigns the joint probability
 
@@ -109,7 +107,7 @@ These events are called *cylinder events*. For continuous paths, their probabili
 
 ## Comparing path laws
 
-How different are the stay chain and the switch chain? Their marginals agree at every time, so we have to compare the probabilities that they assign to whole paths. Let $$P$$ and $$R$$ be Markov-chain laws on the same grid. Use $$p_0,Q_k$$ for $$P$$ and $$r_0,K_k$$ for $$R$$. Their path probabilities are
+How different are the stay chain and the switch chain? Their marginals agree at every time, so we have to compare the probabilities that they assign to whole paths. We do this for any two Markov chains and then return to the example. Let $$P$$ and $$R$$ be Markov-chain laws on the same grid. Use $$p_0,Q_k$$ for $$P$$ and $$r_0,K_k$$ for $$R$$. Their path probabilities are
 
 $$
 P(x_{0:N})
@@ -133,14 +131,14 @@ $$
 
 For example, let $$P$$ be the stay chain and $$R$$ the switch chain. Every stay multiplies the ratio by $$0.9/0.1 = 9$$, and every switch divides it by 9. The path $$(0,0,0)$$ has two stays, so its ratio is $$81$$, which agrees with $$0.405/0.005$$.
 
-Each transition contributes one local likelihood ratio. Sums are easier to average than products, so we define its logarithm by
+This is the ratio for a single path. To compare the two laws as a whole, we will average over paths, and sums are easier to average than products. We therefore take the logarithm of the local likelihood ratio that each transition contributes,
 
 $$
 \ell_k(x,y)
 =\log\frac{Q_k(y\mid x)}{K_k(y\mid x)}.
 $$
 
-Taking the logarithm of the path ratio turns the product into a sum.
+The logarithm of the path ratio is then a sum:
 
 $$
 \begin{aligned}
@@ -216,7 +214,7 @@ For our two chains, a stay has log ratio $$\log 9$$ and a switch has $$-\log 9$$
 
 ## Girsanov's theorem
 
-In a diffusion model, guiding the sampler means adding a term to its drift. How far does this move the process from the original one? The Markov-chain decomposition suggests how to answer this. Over a short time, a diffusion makes a Gaussian transition, so we first compare these transitions and then let the step size go to zero.
+We now ask the same question for diffusions. For example, guiding the sampler of a diffusion model means adding a term to its drift. How far does this move the process from the original one? The Markov-chain decomposition suggests how to answer this. Over a short time, a diffusion makes a Gaussian transition, so we first compare these transitions and then let the step size go to zero.
 
 Consider the reference and controlled SDEs
 
@@ -275,7 +273,7 @@ $$
 
 If the observed noise points in the direction of the control, the step looks more like the controlled process, and the first term is positive. The second term does not depend on the noise. It makes the ratio average to one under $$R$$.
 
-We also need the local KL. For two Gaussians with the same covariance, it depends only on the difference between the means,
+To compare the two processes on average, we also need the local KL. For two Gaussians with the same covariance, it depends only on the difference between the means,
 
 $$
 \delta m_k(x)
@@ -292,9 +290,9 @@ d_k(x)
 \end{aligned}
 $$
 
-Does the total stay finite as the steps get finer? The squared mean difference is of order $$(\Delta t)^2$$, and the inverse covariance contributes $$1/\Delta t$$, so each step costs an amount of order $$\Delta t$$. There are $$T/\Delta t$$ steps, and hence the total cost approaches a finite integral over time.
+The path-space KL adds up these local costs. Does the total stay finite as the steps get finer? The squared mean difference is of order $$(\Delta t)^2$$, and the inverse covariance contributes $$1/\Delta t$$, so each step costs an amount of order $$\Delta t$$. There are $$T/\Delta t$$ steps, and hence the total cost approaches a finite integral over time.
 
-What does this cost look like in terms of the drift itself? Writing the change of the drift as $$v_k=\sigma u_k$$, we obtain
+The cost looks the same for every direction of $$u_k$$, but only because we measure the control in units of the noise. Writing it in terms of the change of the drift itself, $$v_k=\sigma u_k$$, we obtain
 
 $$
 \lVert u_k\rVert^2
@@ -458,7 +456,7 @@ R(x_{0:N})
 \prod_{k=0}^{N-1}K_k(x_{k+1}\mid x_k).
 $$
 
-How can we compute the backward weight? At the last step, it is the weight itself, $$h_N(x)=w(x)$$. At any earlier step, we average over the next state, which gives the recursion
+These transitions will depend on the backward weight, so we first compute it. At the last step, it is the weight itself, $$h_N(x)=w(x)$$. At any earlier step, we average over the next state, which gives the recursion
 
 $$
 h_k(x)
@@ -553,7 +551,7 @@ $$
 
 and $$\nabla^2\phi$$ is the matrix of second derivatives. The operator $$\mathcal L_t$$ is called the *generator* of the diffusion. It is the average rate of change of $$\phi$$ when the process is at $$x$$. We can read off the diffusion from it, since the drift multiplies the first derivatives and the covariance multiplies the second derivatives.
 
-We first need to know how $$h_t$$ changes with time. As in the discrete recursion, $$h_t(x)$$ is the average of $$h_{t+\Delta t}$$ after a short step. Expanding this average gives
+The transformed transition involves $$h$$ at both ends of the step, so we first need to know how $$h_t$$ changes with time. As in the discrete recursion, $$h_t(x)$$ is the average of $$h_{t+\Delta t}$$ after a short step. Expanding this average gives
 
 $$
 \begin{aligned}
@@ -679,7 +677,7 @@ So far, we have expressed a preference over the final states. What if we need th
 
 Can we achieve this with a single terminal weight? Take one step of the stay chain, which starts from the uniform distribution, and suppose that it should end at 0 and 1 with probabilities $$0.2$$ and $$0.8$$. The reference ends in each state with probability $$0.5$$, so we choose the weights $$w(0)=0.2/0.5=0.4$$ and $$w(1)=0.8/0.5=1.6$$. The global tilt $$P^{\mathrm{tilt}}$$ then ends as required, but it starts from $$(0.26, 0.74)$$ instead of $$(0.5, 0.5)$$. If we normalize the weights for each starting point, the start is uniform again, but $$P^h$$ ends in $$(0.36, 0.64)$$. Correcting one end disturbs the other. We need one factor for each end, chosen together.
 
-There are many processes with the required endpoints. We would like the one that stays as close as possible to the reference.
+The two end distributions alone do not determine the process, since many processes share them. Among these, we would like the one that stays as close as possible to the reference.
 
 > **Schrödinger bridge.** Let $$R$$ be a reference path measure. Let $$\mu$$ and $$\nu$$ be prescribed distributions at times $$0$$ and $$T$$. The dynamic Schrödinger problem is
 >
@@ -822,7 +820,7 @@ $$
 
 Each equation contains both factors, which is why we cannot solve them separately.
 
-We can now read off the dynamics. Using the first equation to replace $$\widehat\varphi_0$$, we obtain
+Suppose for now that we have found the two factors. We can then read off the dynamics. Using the first equation to replace $$\widehat\varphi_0$$, we obtain
 
 $$
 \frac{dP^*}{dR}
@@ -850,7 +848,7 @@ $$
 
 ### Iterative proportional fitting
 
-It remains to find the two factors. In the example above, correcting the end disturbed the start, and correcting the start disturbed the end. What happens if we simply keep going? *Iterative proportional fitting* alternates between the two corrections. Each time, it looks for the closest path law that satisfies one of the constraints. Starting from $$P^{(0)}=R$$, this gives
+It remains to find the two factors. In the example at the start of this section, correcting the end disturbed the start, and correcting the start disturbed the end. What happens if we simply keep going? *Iterative proportional fitting* alternates between the two corrections. Each time, it looks for the closest path law that satisfies one of the constraints. Starting from $$P^{(0)}=R$$, this gives
 
 $$
 P^{(2n+1)}

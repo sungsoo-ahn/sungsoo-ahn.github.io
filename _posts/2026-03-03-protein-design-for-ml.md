@@ -32,7 +32,7 @@ What exactly does it mean for two protein structures to differ by 1.27 Å? To se
 
 For simplicity, let us first consider a translation without any rotation. To compare two structures, we first *align* them, i.e., rotate and translate one of them as a rigid body so that it overlaps with the other as closely as possible. If we align the two structures of LCB1 before comparing them, the distance is zero. On the other hand, if we align the binding partners, the distance is exactly the magnitude of the translation. In the former case, we are asking whether LCB1 folds into the intended structure. In the latter case, we are additionally asking whether it binds in the intended position relative to the other protein.
 
-From an ML perspective, *protein design* is a conditional generative modeling problem. Given a desired function, e.g., binding to a particular site of a protein, we would like to generate a sequence of discrete tokens corresponding to amino acids. One interesting aspect of this problem is that the function depends on the three-dimensional structure adopted by the sequence.
+For LCB1, the second question matters, since the protein has to cover the right part of the spike protein to block the virus. Finding a protein that performs such a function is called *protein design*, and from an ML perspective, it is a conditional generative modeling problem. Given a desired function, e.g., binding to a particular site of a protein, we would like to generate a sequence of discrete tokens corresponding to amino acids. One interesting aspect of this problem is that the function depends on the three-dimensional structure adopted by the sequence.
 
 In this post, I will introduce some basic concepts in structural biology using LCB1 as a running example. In particular, we will discuss the relationship between the **sequence, structure, and function** of a protein and how the problems studied in the ML literature are related to these three quantities. We will then come back to the question of what the 1.27 Å reported in the paper measures.
 
@@ -44,7 +44,7 @@ Let us start with what a protein is made of. A protein consists of one or more c
 
 For instance, glycine (G) has just a hydrogen atom for a side chain. Tryptophan (W) has two fused rings. Replacing one letter with another can therefore make quite a difference to how much space the chain occupies, even if we leave all the backbone coordinates alone. The rows of the figure show another difference. *Hydrophobic* side chains interact only weakly with water, whereas polar and charged side chains interact strongly. As we will see below, this largely determines which side chains end up inside the protein.
 
-In the first figure, the ribbon represents the backbone of LCB1. Notice that the same local structure, a helix, appears three times along a single chain. What holds the chain in this shape?
+The backbone, in contrast, has the same atoms at every position, so it can form regular patterns. In the first figure, the ribbon represents the backbone of LCB1. Notice that the same local structure, a helix, appears three times along a single chain. What holds the chain in this shape?
 
 {% include figure.liquid loading="eager" path="assets/img/blog/pd_helix_sheet.png" alt="An alpha helix and two beta strands with backbone atoms inside transparent ribbons and dashed hydrogen bonds." class="img-fluid rounded mx-auto d-block" zoomable=true caption="Backbone hydrogen bonds (dashed) run along a helix and across the strands of a sheet. They connect a nitrogen (blue) to an oxygen (red). The hydrogen between them is not drawn. Both examples come from protein G (PDB 1PGB)." %}
 
@@ -56,7 +56,7 @@ These local structures are called *secondary structures*. Suppose that we are gi
 
 Even if we correctly predict the structure of each of the four chains of hemoglobin, we still need to predict their relative positions and orientations. This is precisely the distinction we made in the introduction when comparing two structures of a protein complex.
 
-Suppose that we compare two proteins with different sequences. When do we say that they have the same structure? We usually ask whether they share a *fold*, i.e., whether their elements of secondary structure are arranged and connected in the same way. Interestingly, proteins with very different sequences can share a fold. For a long chain, we can ask this question separately for each *domain*, a compact region that often folds largely independently. The receptor-binding domain of the spike protein is one example.
+So far, the two structures we compared belonged to the same protein. When do we say that two proteins with different sequences have the same structure? We usually ask whether they share a *fold*, i.e., whether their elements of secondary structure are arranged and connected in the same way. Interestingly, proteins with very different sequences can share a fold. For a long chain, we can ask this question separately for each *domain*, a compact region that often folds largely independently. The receptor-binding domain of the spike protein is one example.
 
 ### Evolution and MSAs
 
@@ -70,7 +70,7 @@ Conversely, when two positions are statistically coupled, we can take this as ev
 
 ## What determines the stability of a protein?
 
-So far, we have discussed how the three-dimensional structure of a protein constrains its amino acid sequence. Conversely, given a sequence, why would the protein adopt a particular structure? In the ribbon representation of LCB1, there seems to be a considerable amount of empty space between the three helices. Let us visualize some of the side chains using their approximate atomic sizes.
+So far, we have discussed how the three-dimensional structure of a protein constrains its amino acid sequence. Conversely, given a sequence, why would the protein adopt a particular structure? The hydrogen bonds along the backbone explain each helix of LCB1, but not why the three helices stay together. In the ribbon representation, there even seems to be a considerable amount of empty space between the three helices. Let us visualize some of the side chains using their approximate atomic sizes.
 
 {% include animation.liquid path="assets/img/blog/pd_core.webp" still="assets/img/blog/pd_core-still.webp" alt="A small three-helix protein turns once, showing amber hydrophobic side chains packed between its helices." caption="LCB1 viewed on its own. Hydrophobic side chains (amber) fill the gaps between helices. A few remain visible on the surface. The coordinates come from the bound structure (PDB 7JZU)." %}
 
@@ -80,11 +80,11 @@ Other interactions add to this effect. We have already met the hydrogen bonds al
 
 Can we then fill the core with arbitrary hydrophobic side chains? Overlapping atoms repel one another strongly, so the side chains have to fit together like pieces of a puzzle. Moreover, each piece comes in only a few shapes. A side chain can rotate about several bonds, but only a few arrangements, called *rotamers*, occur frequently. The backbone is restricted as well, and a *Ramachandran plot* shows which combinations of two backbone angles occur in known structures.
 
-All of these interactions favor the folded structure. However, there are many more possible conformations of an unfolded chain than those of a tightly packed structure. To illustrate why this matters, suppose there are a million unfolded conformations and a single folded conformation. Even if the folded conformation is ten times as likely as each individual unfolded conformation, the probability of observing the folded protein is approximately one in a hundred thousand.
+Once the side chains fit together, all of these interactions favor the folded structure. However, there are many more possible conformations of an unfolded chain than those of a tightly packed structure. To illustrate why this matters, suppose there are a million unfolded conformations and a single folded conformation. Even if the folded conformation is ten times as likely as each individual unfolded conformation, the probability of observing the folded protein is approximately one in a hundred thousand.
 
 How can a protein fold at all? The folded conformation has to be more than a million times as likely as each individual unfolded conformation. This is where the interactions discussed above come in. At temperature $$T$$, the probability of a conformation $$x$$ with energy $$E(x)$$ is proportional to $$e^{-E(x)/k_BT}$$, where $$k_B$$ is the Boltzmann constant and $$E(x)$$ includes the average effect of the surrounding water.[^boltzmann] The energies of the individual interactions add up, so the corresponding factors multiply. For example, suppose that the folded conformation has twenty favorable contacts, each of which increases its probability by a factor of only 2.5. Together, they give a factor of $$2.5^{20} \approx 9 \times 10^7$$, and the protein is folded about 99% of the time.
 
-In other words, we need to compare the *sum* of the probabilities of all the conformations belonging to each state. The **free energy** of a state $$S$$ expresses this sum on the scale of an energy.
+In both examples, we compared the *sum* of the probabilities of all the conformations belonging to each state. The **free energy** of a state $$S$$ expresses this sum on the scale of an energy.
 
 $$
 F_S = -k_BT \log \note{gray}{\sum_{x \in S}}{all conformations of the state} \note{purple}{e^{-E(x)/k_BT}}{weight of each one}
@@ -94,7 +94,7 @@ The state with the lower free energy has the higher probability at equilibrium. 
 
 The same counting explains the hydrophobic effect. Folding reduces the number of arrangements of the chain, but it also releases the water molecules next to the nonpolar surfaces, which increases the number of arrangements of the water. This is part of the average effect of the water that we included in $$E(x)$$.
 
-The following animation illustrates both sides of this competition. The height is the energy $$E(x)$$ of a single conformation, and the width at a given height represents how many conformations have this energy. The unfolded state has the advantage in width and the folded state has the advantage in depth.
+The following animation illustrates this competition between the unfolded and the folded state. The height is the energy $$E(x)$$ of a single conformation, and the width at a given height represents how many conformations have this energy. The unfolded state has the advantage in width and the folded state has the advantage in depth.
 
 {% include animation.liquid path="assets/img/blog/pd_funnel.webp" still="assets/img/blog/pd_funnel-still.webp" alt="Beads roll from the bumpy rim of a funnel into the narrow well at its bottom." caption="A schematic energy landscape. Each bead represents a copy of the chain, nearby points represent similar shapes, and height is the energy of that shape, including the average effect of the water. The rim holds many shapes of high energy and the well holds a few similar shapes of low energy. Here, the well is deep enough to win. Several paths lead to it. This is a toy landscape, not computed for LCB1." %}
 
@@ -106,7 +106,7 @@ How can we measure the stability of a protein in an experiment? As we increase t
 
 A stable structure is not sufficient, however. So far, we have considered a single chain, while a test tube contains many of them, and separate chains can stick together. A protein can have a stable folded state and still form aggregates. This often happens when hydrophobic patches, which would be buried in a core, are exposed on the surface.
 
-Some of the side chains highlighted in amber appear to be exposed to water. Recall, however, that we have visualized only LCB1 in the above figure. What happens to these side chains when we consider the entire complex?
+This looks like a problem for LCB1, since some of the side chains highlighted in amber appear to be exposed to water. Recall, however, that we have visualized only LCB1 in the above figure. What happens to these side chains when we consider the entire complex?
 
 ## From structure to function
 
@@ -160,7 +160,7 @@ For example, consider two domains connected by a flexible linker. A model may pr
 
 To understand the relative placement of the domains, we can look at the predicted aligned error (PAE), which estimates the positional error of one residue when the predicted and true structures are aligned on another residue. Aligning on a single residue is possible because it contains several backbone atoms, which determine an orientation as well as a position. This is the same idea as in the introduction, where we aligned one protein and measured how far off the other was. The difference is that the model estimates this error without having access to the true structure. In the above example, we may observe a small PAE within each domain and a large PAE between domains. The pTM and ipTM scores summarize the confidence in the overall arrangement and the interfaces, respectively.
 
-It is also important to distinguish the uncertainty of a prediction from the flexibility of the protein. The flexibility can be seen in an experiment. For example, the *B-factor* of an atom in an X-ray crystal structure describes how much its position is smeared out, so a high value can reflect motion or disorder. In contrast, a low pLDDT indicates that the model has low confidence in the predicted local structure.
+In this example, the model is uncertain about an arrangement that is also flexible in the real protein. In general, however, we need to distinguish the uncertainty of a prediction from the flexibility of the protein. The flexibility can be seen in an experiment. For example, the *B-factor* of an atom in an X-ray crystal structure describes how much its position is smeared out, so a high value can reflect motion or disorder. In contrast, a low pLDDT indicates that the model has low confidence in the predicted local structure.
 
 The confidence scores discussed above are computed by a model. Experimentally, we can ask how stable a protein is, how strongly it binds to another protein, and how closely its structure agrees with the design. We discussed the first two questions in terms of the melting temperature and the dissociation constant, respectively. Let us now return to the third question.
 

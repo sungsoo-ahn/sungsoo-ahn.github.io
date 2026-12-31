@@ -30,7 +30,7 @@ Interestingly, for a certain class of costs, we can avoid the optimization entir
 
 In this post, I will explain where this linear equation comes from and when it holds. The discrete case already contains the whole idea. A controller changes the transition probabilities of a Markov chain and pays the KL divergence from the original ones. We will first solve this problem and then take the limit of small time steps to return to the particle.
 
-The restriction is real. In continuous time, we need a quadratic control cost, noise that acts in the same directions as the control, and a fixed noise covariance. We will see at which step each of them is used.
+However, not every control problem has this linear form. In continuous time, we need a quadratic control cost, noise that acts in the same directions as the control, and a fixed noise covariance. We will see at which step each of them is used.
 
 ## Bellman recursion as one-step optimization
 
@@ -120,7 +120,7 @@ The minimization is difficult because an action can affect the transition probab
 
 ### Discrete explanation with transition reweighting
 
-What does this mean for a chain that has to reach a goal? Suppose that there is no running cost and that the terminal cost is zero inside a goal region and infinite outside. Then $$\varphi_N$$ is one inside the region and zero outside, and $$\varphi_k(x)$$ is the probability that the *passive* chain starting from $$x$$ ends in the goal. This probability is the average of the probabilities at the next states, which is exactly the linear recursion above. The value $$V_k(x)=-\lambda\log\varphi_k(x)$$ is the KL price of making success certain. For a general cost, desirability is a softer version of this success probability.
+What does the desirability measure? Consider a chain that has to reach a goal. Suppose that there is no state cost, which we also call the running cost, and that the terminal cost is zero inside a goal region and infinite outside. Then $$\varphi_N$$ is one inside the region and zero outside, and $$\varphi_k(x)$$ is the probability that the *passive* chain starting from $$x$$ ends in the goal. This probability is the average of the probabilities at the next states, which is exactly the linear recursion above. The value $$V_k(x)=-\lambda\log\varphi_k(x)$$ is the KL price of making success certain. For a general cost, desirability is a softer version of this success probability.
 
 Let us also check the formula with numbers. Take $$\lambda=1$$, no running cost, and two successors with passive probabilities $$(\frac12,\frac12)$$ and future costs $$(0,\ln 3)$$. Their desirabilities are $$(1,\frac13)$$, so the optimal probabilities are $$(\frac34,\frac14)$$, and the desirability of the current state is $$\frac23$$. The total cost is $$-\ln\frac23\approx 0.41$$. Following the passive dynamics costs $$\frac12\ln3\approx0.55$$, and always choosing the cheap successor costs a KL divergence of $$\ln2\approx0.69$$. The optimum is a compromise between the two.
 
@@ -215,7 +215,7 @@ $$
 
 Hence, reweighting each transition by the future desirability is the same as reweighting the whole path once by its total cost. The normalizer $$\varphi_0(x_0)$$ depends on the starting state, which the controller cannot choose. We will use the continuous-time version of this fact later.
 
-How far can the controller deviate from the passive dynamics? The ratio between any two successor probabilities shows how the two interact. For successors $$x_A$$ and $$x_B$$,
+How far can the controller deviate from the passive dynamics? The ratio between any two successor probabilities shows how the passive dynamics and the future cost interact. For successors $$x_A$$ and $$x_B$$,
 
 $$
 \frac{Q_k^*(x_A\mid x)}{Q_k^*(x_B\mid x)}
@@ -226,7 +226,7 @@ $$
 \right).
 $$
 
-The first factor is the passive odds. The exponential factor changes those odds according to future cost. A lower-cost successor receives more probability. A transition forbidden by $$K_k$$ remains forbidden. Control reweights the passive dynamics. It does not create new support.
+The first factor is the passive odds. The exponential factor changes those odds according to future cost. Hence, a lower-cost successor receives more probability, but a transition forbidden by $$K_k$$ remains forbidden. In other words, control reweights the passive dynamics and does not create new support.
 
 How is this related to our particle, where we push with a force and pay a quadratic effort? Over a short time $$\Delta t$$, a particle takes a Gaussian step. Suppose that the noise has covariance $$a\,\Delta t$$ and that a push $$u$$ shifts the mean by $$Bu\,\Delta t$$, where the matrix $$B$$ says how the push acts on the state. The KL divergence between the steps with and without the push is the squared shift measured in units of the noise,
 
@@ -289,14 +289,14 @@ V_t(x)=\min_u\Bigl\{&
 \end{aligned}
 $$
 
-The Euler increment is
+During this step, the state changes by the Euler increment
 
 $$
 \Delta X=(f_t+B_tu)\Delta t+\sigma_t\sqrt{\Delta t}\,\epsilon,
 \qquad \epsilon\sim\mathcal N(0,I).
 $$
 
-Expand the future value around $$(t,x)$$.
+Since this increment is small, we can expand the future value around $$(t,x)$$.
 
 $$
 \begin{aligned}
@@ -367,7 +367,7 @@ $$
 
 Positive definiteness of $$M_t$$ makes the first term nonnegative and pins down its unique minimizer.
 
-The minimizing control is
+Hence, the minimizing control is
 
 $$
 u_t^*
@@ -391,7 +391,7 @@ All the terms are linear in $$V$$ except for the quadratic term in the gradient.
 
 ## Desirability and the Hopf–Cole transform
 
-In the discrete case, the exponential $$\varphi_k=e^{-V_k/\lambda}$$ made the recursion linear. Can we remove the quadratic term in the same way? The second derivative of a logarithm also contains a quadratic term in the gradient. If the two have the same coefficients, they cancel. This gives a condition on the noise, the control, and the cost.
+In the discrete case, the exponential $$\varphi_k=e^{-V_k/\lambda}$$ made the recursion linear. Can we remove the quadratic term in the same way? With the same exponential, the value is a logarithm of the desirability. The noise term of the HJB equation takes the second derivative of this logarithm, which also contains a quadratic term in the gradient. If the two have the same coefficients, they cancel. This gives a condition on the noise, the control, and the cost.
 
 Note that the control problem in the previous section does not contain $$\lambda$$. We are free to choose it, and the question is whether some constant makes the two terms cancel.
 
@@ -429,7 +429,7 @@ Note that the control problem in the previous section does not contain $$\lambda
 
 ### Why the matching condition is restrictive
 
-Is this condition difficult to satisfy? In one dimension with $$B=1$$, noise variance $$a=\sigma^2$$, and effort $$\frac m2u^2$$, it reads $$\sigma^2=\lambda/m$$, so we can always choose $$\lambda=m\sigma^2$$. With several directions, a single $$\lambda$$ has to work for all of them. First, the noise and the control have to act in the same directions. Second, a direction with twice the noise must be half as expensive to push. This is precisely how the KL divergence prices a shift of a Gaussian, i.e., the squared shift divided by twice the variance. The matching condition therefore says that the effort is $$\lambda$$ times a KL divergence.
+Is this condition difficult to satisfy? In one dimension with $$B=1$$, noise variance $$a=\sigma^2$$, and effort $$\frac m2u^2$$, it reads $$\sigma^2=\lambda/m$$, so we can always choose $$\lambda=m\sigma^2$$. With several directions, a single $$\lambda$$ has to work for all of them. First, the noise and the control have to act in the same directions. Second, a direction with twice the noise must be half as expensive to push. This is precisely how the KL divergence prices a shift of a Gaussian, i.e., the squared shift divided by twice the variance. The matching condition therefore says that the effort is $$\lambda$$ times a KL divergence, as we stated earlier for a single Gaussian step.
 
 ### Derivation of the quadratic cancellation
 
@@ -454,7 +454,7 @@ $$
 +\lambda\frac{\nabla\varphi_t\nabla\varphi_t^\top}{\varphi_t^2}.
 $$
 
-The optimized-control term becomes
+We insert these derivatives into the HJB equation. The quadratic term that the minimum left behind becomes
 
 $$
 -\frac{\lambda^2}{2\varphi_t^2}
@@ -463,7 +463,7 @@ B_tM_t^{-1}B_t^\top
 \nabla\varphi_t.
 $$
 
-The Hessian contributes its own quadratic term.
+The noise term contains the Hessian of the value, which contributes its own quadratic term.
 
 $$
 +\frac{\lambda}{2\varphi_t^2}
@@ -602,7 +602,7 @@ Does this solve the control problem in practice? We have replaced a nonlinear PD
 
 ### Closed-form case with a Gaussian terminal cost
 
-We can now answer the question in the introduction. How hard should we push the particle to bring it near $$y$$? Let
+For a quadratic terminal cost, we can compute the average exactly and do not need any samples. This lets us answer the question in the introduction. How hard should we push the particle to bring it near $$y$$? Let
 
 $$
 dX_t=u_tdt+\sqrt{\lambda}\,dW_t
@@ -738,7 +738,7 @@ Here, $$R$$ and $$C$$ are fixed. (In the Gaussian example, changing $$\lambda$$ 
 
 Lowering $$\lambda$$ only redistributes probability among paths supported by $$R$$. If $$R(A)=0$$, then exponential reweighting cannot assign positive probability to route $$A$$, regardless of its cost. The low-temperature limit is therefore a minimum over the passive support, not an unconstrained search over every imaginable trajectory.
 
-Does a linear equation mean that the optimal control is simple? In the Gaussian example, the push was linear in $$x$$, but this is not true in general. Only the equation for $$\varphi$$ is linear. With two routes, for example, the push $$a\nabla\log\varphi$$ has to decide between them depending on where the particle is, so it is highly nonlinear in $$x$$.
+The two routes also show that a linear equation does not make the optimal control simple. In the Gaussian example, the push was linear in $$x$$, but this is not true in general. Only the equation for $$\varphi$$ is linear. With two routes, the push $$a\nabla\log\varphi$$ has to decide between them depending on where the particle is, so it is highly nonlinear in $$x$$.
 
 ## Doob control and path-space KL
 
@@ -911,7 +911,7 @@ With $$b=B_t^\top\nabla V_t$$, HJB contains a $$4/3$$-power gradient term rather
 
 **Controlled diffusion.** If the action changes $$\sigma_t$$, the Hessian term itself depends on the control. The path-level view fails as well. We can measure the size of the noise from a single continuous path by adding up its squared increments. Two processes with different noise can therefore be told apart with certainty, and the KL divergence between them is infinite.
 
-**Hard constraints.** If $$\lVert u\rVert\leq u_{\max}$$, the unconstrained optimizer $$-M^{-1}B^\top\nabla V$$ must be projected or clipped whenever it exceeds the bound. The value at the minimum then has a different form on the two sides of the threshold, and it is no longer the quadratic term we cancelled.
+**Hard constraints.** A bound on the push causes a similar problem, even if the effort is quadratic. If $$\lVert u\rVert\leq u_{\max}$$, the unconstrained optimizer $$-M^{-1}B^\top\nabla V$$ must be projected or clipped whenever it exceeds the bound. The value at the minimum then has a different form on the two sides of the threshold, and it is no longer the quadratic term we cancelled.
 
 In all these cases, the Bellman recursion and the HJB equation still hold. We only lose the exponential transform that makes them linear.
 

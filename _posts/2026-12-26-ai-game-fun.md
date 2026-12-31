@@ -2,7 +2,7 @@
 layout: post
 title: "Can AI tell which game is more fun?"
 date: 2026-12-26
-last_updated: 2026-12-29
+last_updated: 2026-12-31
 description: "I asked LLMs to predict how much players like a game from its page. The best ones pick the better-liked of two Steam games about 77% of the time."
 post_type: research
 authors: ["Sungsoo Ahn"]
@@ -48,7 +48,7 @@ Finally, collecting the data and building a benchmark turned out to be quite fea
 
 ## The games I used
 
-I used five datasets. Steam is my main test, two sets of game jam games are a second test, and two small text-only sets are a side check. I collected the Steam, Ludum Dare and Itch.io data myself for this project. The other two come from existing sources: the official results of a competition and a published study.
+The question I want to test is whether an LLM can predict how much people like a game, so I needed games that people have already rated. I used five datasets. Steam is my main test, two sets of game jam games are a second test, and two small text-only sets are a side check. I collected the Steam, Ludum Dare and Itch.io data myself for this project. The other two come from existing sources: the official results of a competition and a published study.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/game_fun/datasets.svg" class="img-fluid" zoomable=true alt="Five small histograms of player ratings in one row. Steam has 2,497 games with a median of 79% positive reviews. Ludum Dare has 638 games and Itch.io jams 440, with medians of 3.5 and 3.4 out of 5. Interactive fiction has 60 games with a median of 5.8 out of 10, and board games 41 with a median of 58 out of 100." caption="<strong>The five datasets and their player ratings.</strong> Bars show the share of games at each rating. The model sees text and screenshots for the purple sets, and only text for the gray ones. I picked the Steam and jam games to cover low, middle and high ratings, so the shapes do not show how ratings are spread on the whole site." %}
 
@@ -64,17 +64,17 @@ I used five datasets. Steam is my main test, two sets of game jam games are a se
 
 ## The missing piece is a judge
 
-Imagine a system that invents a game, builds it, checks whether it is fun, and tries again, thousands of times. How far are we from that?
+Why would predicting these ratings help to automate game design? Imagine a system that invents a game, builds it, checks whether it is fun, and tries again, thousands of times. How far are we from that?
 
 {% include figure.liquid loading="eager" path="assets/img/blog/game_fun/loop.svg" class="img-fluid" zoomable=true alt="Diagram of a loop with three steps. An LLM generates many small games, an LLM judge predicts how fun each one is, and people play and rate the best ones. Ratings go back to the judge, and scores guide the next games. The judge step is marked as the topic of this post." caption="<strong>How automated game design could work.</strong> This post tests only the second step, the judge. Illustrations are AI-generated." %}
 
 To automate the design of anything, you need a way to generate, a way to judge, and feedback from the real world to keep the judge honest. LLMs can already generate small playable games. But a system that can't tell a fun game from a dull one will just produce more games, not better ones. The hard part is the judge. Once we can measure quality well enough, we can run the rest of the loop with AI designers, playtesters, reviewers and so on.
 
-So I built a test for it. I took the 3,575 Steam and jam games, hid their names, and asked seven LLMs to predict how fun people found each one. Given two similar Steam games, the best models give the higher score to the one players liked more about 77% of the time. On small games from game jams, they reach about 80%. One judgment costs about a cent.[^cost]
+So I built a test for it. I took the 3,575 Steam and jam games, hid their names, and asked seven LLMs to predict how fun people found each one. In short, given two similar Steam games, the best models give the higher score to the one players liked more about 77% of the time. On small games from game jams, they reach about 80%. One judgment costs about a cent.[^cost]
 
 ## What I built
 
-I made a new benchmark for this question and ran the models on it myself. The charts below all come from this evaluation, unless the caption says otherwise.
+Here is how the test works. I made a new benchmark for this question and ran the models on it myself. The charts below all come from this evaluation, unless the caption says otherwise.
 
 1. **The masking.** I removed the title and the creator from each page, and the jam where there was one. I also used text recognition to drop screenshots that showed a title or a logo. This makes it harder for a model to recognize a game instead of judging it.
 2. **The evaluation.** I asked four Claude and three Gemini models to predict the average rating of each game. I also varied whether they see screenshots and how long they think. This gave more than 56,000 scores.
@@ -90,7 +90,7 @@ I made a new benchmark for this question and ran the models on it myself. The ch
 | IFComp 2026 | 60 | Judge score, 1 to 10 | Blurb and basic metadata |
 | Board games | 41 | Fun after playing, 0 to 100 | Rules only |
 
-Here are two Steam games from the data. Both are free online action games released in December 2026. The screenshots are the ones the model sees. The model also reads the masked store description, but here I only give a short summary of it.
+To show what a prediction looks like, here are two Steam games from the data. Both are free online action games released in December 2026. The screenshots are the ones the model sees. The model also reads the masked store description, but here I only give a short summary of it.
 
 <div class="gf-pair">
 <div class="gf-card"><div class="gf-name">Game A</div><img src="/assets/img/blog/game_fun/example_a.jpg" alt="Three gameplay screenshots of Game A." loading="lazy" data-zoomable><div class="gf-text">An online multiplayer shooter about pigeons. You play an undercover pigeon agent, and you try to find the other agents before they find you.</div><div class="gf-scores"><div>Players<b>95%</b></div><div>Opus 5.6<b class="gf-ai">85%</b></div></div></div>
@@ -101,7 +101,7 @@ Here are two Steam games from the data. Both are free online action games releas
 
 Players liked Game A more, and Opus predicted that. It found the idea of Game A "funny and easy to grasp". For Game B, it worried that small games of this type "often struggle with low player counts, long matchmaking queues, bots and balance complaints".
 
-The model never sees two games side by side. It scores one game at a time. Afterwards I take pairs of similar games and check whether the one people liked more got the higher score, so guessing would give 50%. On Steam, the two games share the genre, the online mode and whether they are free. They came out within two years of each other and have a similar number of reviews. I leave out pairs with nearly the same rating (less than 10 points apart), so the results do not cover near ties.[^games]
+This is only one pair, and the accuracies in this post are computed over many of them. The model never sees two games side by side. It scores one game at a time. Afterwards I take pairs of similar games and check whether the one people liked more got the higher score, so guessing would give 50%. On Steam, the two games share the genre, the online mode and whether they are free. They came out within two years of each other and have a similar number of reviews. I leave out pairs with nearly the same rating (less than 10 points apart), so the results do not cover near ties.[^games]
 
 ## The main result: Steam
 
@@ -113,13 +113,13 @@ I ran six models on all 2,497 Steam games. The top four are right about 77% of t
 
 Memory could explain part of the drop. New games also have fewer reviews (a median of 75, against 204 for games from 2020 to 2023), so their ratings are noisier. I can't separate the two yet.
 
-**It works in every genre.** The top four models are right 75% to 80% of the time in each of the six genres. Strategy and card games are among the easiest, and simulation games and roguelikes are the hardest.
+**It works in every genre.** The overall accuracy could also hide a genre where the best models fail, but it does not. The top four models are right 75% to 80% of the time in each of the six genres. Strategy and card games are among the easiest, and simulation games and roguelikes are the hardest.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/game_fun/steam_genre.svg" class="img-fluid" zoomable=true alt="Table of pair accuracy for six models in six Steam genres. The top four models range from 75% to 80%." caption="<strong>Accuracy by genre on Steam.</strong> From my evaluation, all release years. Both games in a pair have the same genre." %}
 
 ## A second test: game jams
 
-Steam games differ in budget, price and audience. Game jams are more controlled, because everyone works under the same deadline and the games are rated together afterwards. Here are two games from the same Ludum Dare jam.
+Even within a genre, Steam games differ in budget, price and audience. Game jams are more controlled, because everyone works under the same deadline and the games are rated together afterwards. Here are two games from the same Ludum Dare jam.
 
 <div class="gf-pair">
 <div class="gf-card"><div class="gf-name">Game C</div><img src="/assets/img/blog/game_fun/example_c.jpg" alt="Three gameplay screenshots of Game C." loading="lazy" data-zoomable><div class="gf-text">You are a vampire at a village festival, and you collect as much blood as you can before sunrise. Heroes are worth more, but farmers are easier.</div><div class="gf-scores"><div>Players<b>3.90</b></div><div>Opus 5.6<b class="gf-ai">3.62</b></div></div></div>
@@ -138,19 +138,21 @@ Opus leads here with 80% on Ludum Dare and 79% on Itch.io, and most other models
 
 ## The clearer the preference, the better the judge
 
-Next, I grouped all pairs by how far apart the two player ratings are. The pattern is the same on all three sites. The mistakes are mostly in close calls.
+In both tests, even the best models still get between a fifth and a quarter of the pairs wrong. To see which pairs these are, I grouped all pairs by how far apart the two player ratings are. The pattern is the same on all three sites. The mistakes are mostly in close calls.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/game_fun/fun_gap.svg" class="img-fluid" zoomable=true alt="Three line charts. Accuracy of Opus rises with the rating gap: from 69% to 90% on Steam, 70% to 96% on Ludum Dare, and 72% to 94% on Itch.io." caption="<strong>Accuracy by the gap between the two player ratings.</strong> From my evaluation, using the same pairs as above." %}
 
 On Steam, Opus is right 69% of the time when the two games are 10 to 15 points apart, and 90% when they are at least 40 points apart. On the jams, it reaches about 95% when the gap is 1.5 points or more.
 
-How does this compare with judging research? I put my results next to numbers that other papers report for peer review. The setups differ and the research papers mostly used earlier models, so this is only a rough picture.
+I turned to games because I expected their quality to be easier to measure than that of research. So how does this compare with judging research? I put my results next to numbers that other papers report for peer review. The setups differ and the research papers mostly used earlier models, so this is only a rough picture.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/game_fun/research_vs_games.svg" class="img-fluid" zoomable=true alt="Bar chart of correlation between predicted and human scores. Research: 0.20 to 0.45. Games: 0.48 to 0.83." caption="<strong>Agreement with human scores, research and games.</strong> Spearman correlation, where 1 means the same order. Purple bars are from my evaluation. Gray bars are reported by <a href='#ref-huang2026'>Huang and Zhou (2026)</a> and <a href='#ref-zhao2025'>Zhao et al. (2025)</a>." %}
 
+In this picture, the predictions agree with people more for games (0.48 to 0.83) than for research (0.20 to 0.45).
+
 ## Is it just picking the prettier game?
 
-Partly, but not only. To test this, I ran the models with and without the three screenshots. On Steam, the screenshots add only 1 to 2 points for Opus, Sonnet and Gemini 4 Neon, and do not clearly help Haiku. On the jams, they add 7 to 8 points for Opus, so it is fair to ask if it just likes good graphics.
+The models see screenshots, so a high score could simply mean that a game looks good. Is this what happens? Partly, but not only. To test this, I ran the models with and without the three screenshots. On Steam, the screenshots add only 1 to 2 points for Opus, Sonnet and Gemini 4 Neon, and do not clearly help Haiku. On the jams, they add 7 to 8 points for Opus, so it is fair to ask if it just likes good graphics.
 
 Ludum Dare can answer this, because its players rate graphics separately from fun. I split the pairs into three groups, depending on whether the more fun game also has the better graphics. In the last group, a judge that only follows looks would get every pair wrong.
 
@@ -158,7 +160,7 @@ Ludum Dare can answer this, because its players rate graphics separately from fu
 
 Even when the more fun game looks worse, Opus still gets 67 out of 100 right, so it is not just following looks. But it would have done better there without the screenshots (72). Good graphics do pull it in the wrong direction sometimes. Itch.io shows the same pattern.
 
-Screenshots can also show how a game plays. A good example from my data is [Pawn Patron](https://theatrejs.github.io/ludum-dare-59), a solo entry in Ludum Dare 59. Its description says you send "instructions" to defeat pawns, but never says what they are.
+However, graphics are not the only thing a model can get from screenshots. They can also show how a game plays. A good example from my data is [Pawn Patron](https://theatrejs.github.io/ludum-dare-59), a solo entry in Ludum Dare 59. Its description says you send "instructions" to defeat pawns, but never says what they are.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/game_fun/pawn_patron.jpg" class="img-fluid rounded" zoomable=true alt="Three screenshots of Pawn Patron: a chessboard with pawns, a golden king, and cards showing L-shaped moves." caption="<strong>The three screenshots of Pawn Patron that the model saw.</strong> They come from the creator's Ludum Dare page." %}
 
@@ -166,7 +168,7 @@ From the text alone, Opus predicted 3.23 and worried that "choosing instructions
 
 ## Fun is not popularity
 
-On Steam, a game's rating has almost nothing to do with how many reviews it gets (the correlation is 0.07). So I ran a second experiment. I took the same 461 new Steam games and asked four models two separate questions about each one: what will the rating be, and how many reviews will it get? As a comparison, I trained simple models on about 27,000 older Steam games, using facts like the price, the genre and the studio's earlier games.
+I said at the beginning that popularity and fun are different things. The data agree: on Steam, a game's rating has almost nothing to do with how many reviews it gets (the correlation is 0.07). To see if the models can also tell the two apart, I ran a second experiment. I took the same 461 new Steam games and asked four models two separate questions about each one: what will the rating be, and how many reviews will it get? As a comparison, I trained simple models on about 27,000 older Steam games, using facts like the price, the genre and the studio's earlier games.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/game_fun/fun_vs_popularity.svg" class="img-fluid" zoomable=true alt="Dot chart. Predicted ratings match real ratings but not review counts, and predicted review counts match real review counts but not ratings." caption="<strong>Predicting fun and predicting popularity.</strong> Spearman correlations from my experiment on 461 new Steam games. The dashed line is the best of my simple models, and lines are 95% intervals." %}
 

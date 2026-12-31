@@ -27,7 +27,7 @@ related_posts: false
 
 In diffusion models, we typically specify how to perturb a single data point, e.g., by adding a small amount of Gaussian noise at each time step. Given this procedure, how can we characterize the *distribution* of the perturbed data at an arbitrary time?
 
-When the forward process is given by a stochastic differential equation (SDE), the corresponding equation for the marginal density is called the **Fokker-Planck equation**. If you have read the paper on score-based generative modeling (<span id="cite-song2021"></span>[Song et al., 2021](#ref-song2021)), you might have encountered this equation in the derivation of the probability-flow ODE.
+When this procedure, called the forward process, is given by a stochastic differential equation (SDE), the corresponding equation for the marginal density is called the **Fokker-Planck equation**. If you have read the paper on score-based generative modeling (<span id="cite-song2021"></span>[Song et al., 2021](#ref-song2021)), you might have encountered this equation in the derivation of the probability-flow ODE.
 
 In this post, I will explain where the Fokker-Planck equation comes from and how we can use it to derive both the probability-flow ODE and the reverse-time SDE. We will also consider a simple example for which we can compute the marginal density analytically.
 
@@ -42,13 +42,13 @@ Consider a process in $$\mathbb{R}^D$$ that starts from a random point and is pu
 > The drift $$\mathbf{f}: \mathbb{R}^D \times [0,T] \to \mathbb{R}^D$$ is a velocity, the diffusion coefficient $$g: [0,T] \to \mathbb{R}$$ sets the noise strength, and $$\mathbf{w}(t)$$ is a $$D$$-dimensional Brownian motion.
 {: .block-definition }
 
-How large is the noise over a short time? Over an interval of length $$\Delta t$$, Brownian motion moves by a Gaussian amount with mean zero and variance $$\Delta t$$ in each coordinate, independent of everything that happened before. The variance has to be proportional to the time because the variances of independent kicks add up: two intervals of length $$\Delta t$$ should give the same spread as a single interval of length $$2\Delta t$$. Hence, a typical kick has size $$\sqrt{\Delta t}$$, which is much larger than $$\Delta t$$ when $$\Delta t$$ is small. The post on [Itô calculus](/blog/2026/ito-calculus/) explains what this implies for the paths. Here, we are interested in the density.
+Over a short time $$\Delta t$$, the drift moves the particle by about $$\mathbf{f}\,\Delta t$$. How large is the noise over the same time? Brownian motion moves by a Gaussian amount with mean zero and variance $$\Delta t$$ in each coordinate, independent of everything that happened before. The variance has to be proportional to the time because the variances of independent kicks add up: two intervals of length $$\Delta t$$ should give the same spread as a single interval of length $$2\Delta t$$. Hence, a typical kick has size $$\sqrt{\Delta t}$$, which is much larger than $$\Delta t$$ when $$\Delta t$$ is small. The post on [Itô calculus](/blog/2026/ito-calculus/) explains what this implies for the paths. Here, we are interested in the density.
 
 Given an initial point, we obtain different trajectories depending on the realization of the Brownian motion. In particular, at each time step, the particle moves by $$\mathbf{f}\,dt$$ due to the drift and by $$g\,d\mathbf{w}$$ due to the noise. Now suppose that we independently simulate a large number of trajectories from the same initial distribution. How would the histogram of their positions change over time?
 
 {% include animation.liquid path="assets/img/blog/fp_paths_movie.webp" still="assets/img/blog/fp_paths_movie-still.webp" alt="Three-dimensional view in which a density curve sweeps forward in time while rough sample paths grow on the floor behind it. Two separate peaks at time zero merge into one bell curve." caption="Paths and density for the SDE with drift \(f = -x\), which pulls every particle toward zero, and noise strength \(g = \sqrt{2}\). We compute this example exactly later in the post. Each thread on the floor is one random path, dark or light depending on the peak it starts from. The moving curve is the exact density \(p_t(x)\), which leaves a copy behind at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
 
-As we increase the number of samples and decrease the bin size appropriately, the histogram approximates the marginal density $$p_t(\mathbf{x})$$. Interestingly, the evolution of this density is deterministic and is given by
+As we increase the number of samples and decrease the bin size appropriately, the histogram approximates the marginal density $$p_t(\mathbf{x})$$, which is the moving curve above. Interestingly, although every path is random, the evolution of this density is deterministic and is given by
 
 > **Fokker-Planck equation.** The density of $$\mathbf{x}(t)$$ satisfies
 >
@@ -123,7 +123,7 @@ The same count works along each coordinate. Adding the two fluxes and inserting 
 
 $$\frac{\partial p_t}{\partial t} = -\nabla \cdot \mathbf{J}_t, \qquad \mathbf{J}_t = \note{amber}{\mathbf{f}\,p_t}{drift flux} \; \note{teal}{-\,\frac{g^2}{2}\,\nabla p_t}{diffusion flux}$$
 
-This is the Fokker-Planck equation, because the divergence of the gradient $$\nabla p_t$$ is the Laplacian $$\Delta p_t$$. It also answers the question we started with. Conservation of probability puts one derivative on both fluxes. The diffusion flux already contains a derivative, since it compares the two sides of a point, so the noise ends up with two.
+This is the Fokker-Planck equation, because the divergence of the gradient $$\nabla p_t$$ is the Laplacian $$\Delta p_t$$. It also answers the two questions we started with. Conservation of probability puts one derivative on both fluxes. The diffusion flux already contains a derivative, since it compares the two sides of a point, so the noise ends up with two. The factor of $$\frac{1}{2}$$ is there because only half of the particles jump in each direction.
 
 What do two derivatives do to a density? Let us apply only the noise to the two-peaked density from before:
 
@@ -155,7 +155,7 @@ where $$\mathbf{y} \sim p_t$$. We track the density through each move.
 
 ### Step 1: The drift transports the density
 
-If the derivatives of $$\mathbf{f}$$ are bounded, two different points cannot be moved to the same place in a sufficiently short time. The map $$\mathbf{y} \mapsto \mathbf{u}$$ is then invertible for small $$\Delta t$$, with $$\mathbf{y} = \mathbf{u} - \mathbf{f}(\mathbf{u},t)\,\Delta t + \mathcal{O}(\Delta t^2)$$. By the change-of-variables formula, the density of $$\mathbf{u}$$ is
+The drift move is not random, so we can find the density of $$\mathbf{u}$$ with the change-of-variables formula. For this, the map $$\mathbf{y} \mapsto \mathbf{u}$$ has to be invertible. If the derivatives of $$\mathbf{f}$$ are bounded, two different points cannot be moved to the same place in a sufficiently short time. The map is then invertible for small $$\Delta t$$, with $$\mathbf{y} = \mathbf{u} - \mathbf{f}(\mathbf{u},t)\,\Delta t + \mathcal{O}(\Delta t^2)$$, and the density of $$\mathbf{u}$$ is
 
 $$q(\mathbf{u}) = p_t(\mathbf{y})\,\left\lvert\det \frac{\partial \mathbf{y}}{\partial \mathbf{u}}\right\rvert$$
 
@@ -191,7 +191,7 @@ The new density is a local average of the old one. We can watch this average bei
 
 At a peak, the average includes lower values from both sides, so the new density is lower. In the valley, it includes higher values from both sides, so the new density is higher.
 
-For a short time step, the window is narrow, and the average depends only on the shape of $$q$$ close to $$x$$. This is why we can use a Taylor expansion. In one dimension, with $$\epsilon \sim \mathcal{N}(0, \sigma^2)$$ and $$\sigma^2 = g^2\,\Delta t$$, expanding around $$x$$ gives
+For a short time step, the teal bell is narrow, and the average depends only on the shape of $$q$$ close to $$x$$. This is why we can use a Taylor expansion. In one dimension, with $$\epsilon \sim \mathcal{N}(0, \sigma^2)$$ and $$\sigma^2 = g^2\,\Delta t$$, expanding around $$x$$ gives
 
 $$\begin{aligned} \mathbb{E}\bigl[q(x - \epsilon)\bigr] = q(x) &- \note{gray}{\mathbb{E}[\epsilon]}{$0$}\,q' + \frac{1}{2}\note{teal}{\mathbb{E}[\epsilon^2]}{$g^2\,\Delta t$}\,q'' \\[2.8em] &- \frac{1}{6}\note{gray}{\mathbb{E}[\epsilon^3]}{$0$}\,q^{(3)} + \frac{1}{24}\note{gray}{\mathbb{E}[\epsilon^4]}{$3g^4\,\Delta t^2$}\,q^{(4)} - \cdots \end{aligned}$$
 
@@ -245,11 +245,13 @@ The process in the first animation starts from two peaks, not from a single Gaus
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_simulation_check.svg" alt="Histograms of simulated particles at three times, with the exact density curve closely following each histogram." class="img-fluid rounded" zoomable=true caption="Exact Fokker-Planck solution (curve) against a histogram of 100,000 particles simulated with Euler-Maruyama (time step 0.005). The particles never see the density equation, yet their histogram follows its solution." %}
 
+The histogram follows the exact curve at all three times, as the equation predicts.
+
 ## Application to Diffusion Models
 
 ### The probability-flow ODE
 
-Can we construct a deterministic process with the same marginal densities as the SDE? Recall that the flux of a deterministic process is the product of its density and velocity. Using the identity $$\nabla p_t = p_t\,\nabla \log p_t$$ for $$p_t > 0$$, we can express the flux of the SDE in the same form.
+In the Fokker-Planck equation, the process enters only through its flux. Hence, a different process with the same initial density and the same flux has the same density at every time. Can we use this to construct a deterministic process with the same marginal densities as the SDE? Recall that the flux of a deterministic process is the product of its density and velocity. Using the identity $$\nabla p_t = p_t\,\nabla \log p_t$$ for $$p_t > 0$$, we can express the flux of the SDE in the same form.
 
 $$\mathbf{J}_t = \mathbf{f}\,p_t - \frac{g^2}{2}\,\nabla p_t = \Bigl[\mathbf{f} - \frac{g^2}{2}\,\nabla \log p_t\Bigr]\,p_t$$
 

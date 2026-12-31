@@ -25,7 +25,7 @@ One of the outcomes of this search was a masked generative model called **MaskGX
 
 ## How do we evaluate a crystal structure prediction model?
 
-Suppose that there are two known crystal structures for a given chemical composition. We generate ten structures conditioned on this composition, and all ten structures accurately reproduce the first reference structure. Would we consider this a successful prediction?
+To search for a model, we first need a score that tells us which of two models is better. Suppose that there are two known crystal structures for a given chemical composition, like the two toy patterns below. We generate ten structures conditioned on this composition, and all ten structures accurately reproduce the first reference structure. Would we consider this a successful prediction?
 
 {% include figure.liquid loading="eager" path="assets/img/blog/maskgxt_patterns.svg" alt="Two arrays have equal numbers of purple and gold sites. One alternates in both directions and one forms rows." class="img-fluid mx-auto d-block" zoomable=true caption="Two toy periodic patterns with the same composition. Pick a purple site in the interior. In the left pattern all four neighbors along the grid are gold. In the right pattern two are purple. These are illustrations, not model samples." %}
 
@@ -39,7 +39,7 @@ Of course, this requires compositions with more than one reference. The standard
 
 ## Generative models for crystal structure prediction
 
-How have previous works approached this problem? Learned crystal
+How have previous works approached CSP? Learned crystal
 generation has moved from early diffusion-based models such as CDVAE
 (<span id="cite-xie2022"></span>[Xie et al., 2022](#ref-xie2022)) and DiffCSP
 (<span id="cite-jiao2023"></span>[Jiao et al., 2023](#ref-jiao2023)), to
@@ -110,13 +110,13 @@ How can we apply a masked generative model originally developed for images to cr
 
 Since a crystal repeats in space, it suffices to describe one unit cell. We describe the cell by its three edge lengths and the three angles between them, and specify the atom positions as fractions of the cell vectors. We can then divide each of these numbers into bins and use the index of the bin as a token. However, the bins of a coordinate are not unrelated categories. Along one axis, coordinates 0.99 and 0.01 are only 0.02 apart across the cell boundary. A model that treats the first and last coordinate bins as unrelated loses that information.
 
-MaskGXT encodes the cell, its symmetry and its atomic sites as discrete tokens. During training we hide some tokens and predict them from the rest. The atom types are given by the composition, so they are visible throughout. Generation starts with only the atom types known and all the other tokens masked. The model then predicts many missing tokens in parallel, commits to confident predictions and uses them as context for the next round.
+MaskGXT encodes the cell, its symmetry and its atomic sites as discrete tokens, where the symmetry is described by the space group and the Wyckoff positions introduced above. As in MaskGIT, we hide some tokens during training and predict them from the rest. The atom types are given by the composition, so they are visible throughout. Generation starts with only the atom types known and all the other tokens masked. The model then predicts many missing tokens in parallel, commits to confident predictions and uses them as context for the next round.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/illustrations/maskgxt_tokens.svg" alt="Top: a sequence of twelve tokens, the same sequence with four entries hidden, and the four entries predicted. Bottom: a sequence in which only the atom type is known, followed by two copies whose first token is set to two different space groups." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="S denotes the space group and L marks six lattice parameters. Each site adds a Wyckoff position W, three fractional coordinates X, Y, Z and an atom type M. Only one site is drawn, and a site is one atom of the unit cell. Bright purple marks predicted tokens. Top: during training, we hide a random part of a known crystal. Bottom: during generation, only the atom types are known. Each sample starts from a different likely space group, as explained below, and the model fills in the rest. Based on our MaskGXT paper. <a href='/assets/img/blog/maskgxt_overview.png'>Original model diagram</a>." %}
 
 Which parts of this model came from the agent? The main algorithmic move did: recast CSP as masked discrete
 token generation. Once that branch survived validation, HACO refined it with
-periodic ordinal smoothing (nearby coordinate bins get partial credit even across a cell boundary), confidence-ranked greedy decoding, and the
+periodic ordinal smoothing (nearby coordinate bins get partial credit even across a cell boundary, such as those of 0.99 and 0.01 above), confidence-ranked greedy decoding, and the
 Transformer scaling choices that made the branch competitive.
 
 Human steering entered more sparsely. We pointed the search toward
@@ -132,9 +132,9 @@ The agent then implemented these ideas, tested them, and kept the versions that 
 
 Hence, the agent identified masked generation as a promising approach and implemented most of the variants, while we provided domain-specific suggestions and high-level objectives at several stages of the search.
 
-Our last suggestion was motivated by the polymorph coverage problem discussed in the introduction. How can we encourage the model to generate different polymorphs? Consider the two patterns in the first figure. If we rotate the alternating pattern by 90 degrees around one of its sites, it remains unchanged, whereas the rows of the second pattern become columns. The two patterns have different symmetries, so choosing the space group already determines which of the two we generate.
+The last of our suggestions needs a longer explanation. It was motivated by the polymorph coverage problem that we discussed at the beginning of this post. How can we encourage the model to generate different polymorphs? Consider the two patterns in the first figure. If we rotate the alternating pattern by 90 degrees around one of its sites, it remains unchanged, whereas the rows of the second pattern become columns. The two patterns have different symmetries, so choosing the space group already determines which of the two we generate.
 
-Now suppose that the model assigns probabilities of 90% and 10% to the two space groups. If we draw two samples independently, we obtain both patterns only 18% of the time. We proposed instead to distribute the samples across several likely space groups, i.e., to fix the space group token to a different value for each sample.[^iid] Given the space group, we can then use greedy decoding, which always selects the most likely tokens. Greedy decoding alone would generate the same structure every time, but here the variety comes from the space groups.
+Now suppose that the model assigns probabilities of 90% and 10% to the two space groups. If we draw two samples independently, we obtain both patterns only 18% of the time. We proposed instead to distribute the samples across several likely space groups, i.e., to fix the space group token to a different value for each sample.[^iid] We call this *space group stratified sampling*. Given the space group, we can then use greedy decoding, which always selects the most likely tokens. Greedy decoding alone would generate the same structure every time, but here the variety comes from the space groups.
 
 Note that different polymorphs can have the same space group, so sampling distinct space groups alone does not guarantee that we recover all the polymorphs.
 
@@ -178,7 +178,7 @@ The match rate does not tell us how accurate the matched structures are, so the 
   <figcaption class="caption"><strong>MaskGXT benchmark results.</strong> The first four panels show the match rate and RMSE with filtering, and the last four show METRe and cRMSE. Higher MR and METRe are better; lower RMSE and cRMSE are better. Purple marks MaskGXT. It leads the evaluated match-rate and METRe columns, but Crystalite has lower MPTS-52 RMSE. Values are rounded for display. <a href="/assets/img/blog/maskgxt_results_bars.svg">Combined chart.</a></figcaption>
 </figure>
 
-The interactive visualization below shows the generated structures for compositions in the held-out polymorph split. For a composition with multiple reference structures, you can check how many samples we need to generate before we recover a second polymorph.
+In these panels, MaskGXT has the highest match rate and METRe, whereas Crystalite has the lower RMSE on MPTS-52. These numbers summarize whole test sets. To show the coverage for a single composition, the interactive visualization below shows the generated structures for compositions in the held-out polymorph split. For a composition with multiple reference structures, you can check how many samples we need to generate before we recover a second polymorph.
 
 <div class="row justify-content-center my-4">
   <div class="col-12">
@@ -197,7 +197,7 @@ The interactive visualization below shows the generated structures for compositi
   </div>
 </div>
 
-The ablation also illustrates why the choice of the evaluation metric matters for algorithm discovery. In HACO, the validation score determines which programs we further develop. An improvement that is difficult to observe with the chosen metric, such as stratified sampling under the match rate, is therefore unlikely to be explored in subsequent iterations.
+Coming back to the search, the ablation of space group stratified sampling also illustrates why the choice of the evaluation metric matters for algorithm discovery. In HACO, the validation score determines which programs we further develop. An improvement that is difficult to observe with the chosen metric, such as stratified sampling under the match rate, is therefore unlikely to be explored in subsequent iterations.
 
 ## Discussion
 

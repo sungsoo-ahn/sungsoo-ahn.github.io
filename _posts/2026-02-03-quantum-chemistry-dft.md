@@ -37,7 +37,7 @@ For each value of $$R$$, we fix the positions of the protons and compute the gro
 
 Why are we interested in this function? Its minimizer gives the equilibrium bond length, and the depth of the minimum gives the energy required to dissociate the molecule. Furthermore, we can compute the force by taking the negative derivative of the energy and estimate the vibrational frequency from its second derivative at the minimum. For a general molecule, the input to this function consists of the coordinates of all the atoms. This is the function we typically approximate when training a machine learning force field.
 
-The main difficulty in solving the Schrödinger equation is the dimensionality of its solution, called the *wavefunction*. For a system with $$N$$ electrons, the spatial component of the wavefunction is defined on $$\mathbb{R}^{3N}$$. Although the input dimension increases linearly with the number of electrons, the number of values required to represent the function on a grid increases exponentially. Moreover, we can only indirectly observe the wavefunction through quantities such as energies, electron densities, and spectra.
+To compute even a single value of this function, we have to solve the Schrödinger equation. The main difficulty is the dimensionality of its solution, called the *wavefunction*. For a system with $$N$$ electrons, the spatial component of the wavefunction is defined on $$\mathbb{R}^{3N}$$. Although the input dimension increases linearly with the number of electrons, the number of values required to represent the function on a grid increases exponentially. Moreover, we can only indirectly observe the wavefunction through quantities such as energies, electron densities, and spectra.
 
 Two families of methods tackle this problem, and they differ in what they approximate:
 
@@ -52,11 +52,11 @@ Starting from the Schrödinger equation for the molecule, we will first fix the 
 
 Each hydrogen atom brings one proton and one electron. The molecule therefore has four particles: two protons with charge $$+1$$, and two electrons with charge $$-1$$. The protons alone would fly apart. The electrons hold them together, and most of this post is about what these two electrons do.
 
-What does it mean for the electron density to be high near a proton? Suppose that we repeatedly prepare the molecule in the same state and measure the positions of the two electrons. In each measurement, we obtain two points. By aggregating these points over many measurements, we obtain the electron density shown in the figure. For example, at the equilibrium bond length, the expected numbers of electrons inside the three surfaces are 1.6, 1.0, and 0.3, respectively, from the outermost to the innermost surface.
+In the first figure, we drew the two electrons as a cloud, i.e., by their density. What does it mean for the electron density to be high near a proton? Suppose that we repeatedly prepare the molecule in the same state and measure the positions of the two electrons. In each measurement, we obtain two points. By aggregating these points over many measurements, we obtain the electron density shown in the figure. For example, at the equilibrium bond length, the expected numbers of electrons inside the three surfaces are 1.6, 1.0, and 0.3, respectively, from the outermost to the innermost surface.
 
-When the two atoms are far apart, we expect to find one electron near each proton. Can we then associate each electron with a particular proton in H<sub>2</sub>? The two electrons are indistinguishable, and by symmetry, either electron is equally likely to be found on either side of the molecule. We will use the indices 1 and 2 simply to denote their coordinates.
+The density does not say which of the two electrons we find at a given place. When the two atoms are far apart, we expect to find one electron near each proton. Can we then associate each electron with a particular proton in H<sub>2</sub>? The two electrons are indistinguishable, and by symmetry, either electron is equally likely to be found on either side of the molecule. We will use the indices 1 and 2 simply to denote their coordinates.
 
-Now suppose that we observe one electron near the left proton. How does this observation affect the distribution of the other electron? Since the two electrons repel each other, we expect them to be farther apart than if their positions were independent.
+The density also does not say how the positions of the two electrons are related. Suppose that we observe one electron near the left proton. How does this observation affect the distribution of the other electron? Since the two electrons repel each other, we expect them to be farther apart than if their positions were independent.
 
 We can check this with the same measurements. In each one, we record the distance between the two electrons. For comparison, we also need two electrons that do not know about each other. We obtain such a pair by taking one electron from one measurement and one electron from another. In this figure and in the later ones, protons are dark, and a rose bead is an electron found at one place.
 
@@ -68,7 +68,7 @@ The right panel shows how far apart the two electrons are. Both curves come from
 
 ## What Is a Wavefunction?
 
-In the language of probability, the electron density gives us a marginal distribution up to normalization, whereas answering the last question requires the joint distribution. Quantum mechanics describes this joint distribution through another function, the **wavefunction**.
+In the language of probability, the electron density gives us a marginal distribution up to normalization, whereas the distance between the two electrons depends on their joint distribution. Quantum mechanics describes this joint distribution through another function, the **wavefunction**.
 
 For the two electrons of H<sub>2</sub>, with the protons held in place, the wavefunction $$\Psi(\mathbf{r}_1, \mathbf{r}_2)$$ assigns a number to every arrangement of the two electrons.[^spin] This number can be positive or negative, or even complex, and we cannot measure it directly. What we can measure follows from it in two steps. First, we square its magnitude. This gives the joint probability density of finding one electron at $$\mathbf{r}_1$$ and the other at $$\mathbf{r}_2$$, so each measurement in the last figure is one sample from $$\lvert\Psi\rvert^2$$. Second, we integrate out one of the electrons and multiply by two, since there are two of them:
 
@@ -122,7 +122,7 @@ Why does a second derivative describe kinetic energy? In quantum mechanics, a wa
 
 One property of the electrons is missing from these five terms. Besides its position, each electron has a **spin**. If we measure it along a given axis, we find one of two results, which we call up and down. The spin makes the electron a tiny magnet, and this magnet interacts with the motion of the electron around the nuclei. This effect is called spin-orbit coupling. In this post, we leave it out, together with the other effects of relativity. What remains is the non-relativistic Hamiltonian above. This is a good approximation for light atoms such as hydrogen, but not for heavy ones such as gold.
 
-Since this Hamiltonian contains only positions, we can leave the spin out of the notation for now. It will return in one place. The spins decide which wavefunctions are allowed when there is more than one electron.
+Since this Hamiltonian contains only positions, we can leave the spin out of the notation for now. It will return when there is more than one electron, because the spins then decide which wavefunctions are allowed.
 
 What does it mean to apply this operator to a wavefunction, and what is special about a solution? Let us look at one of the two atoms of H<sub>2</sub>, i.e., one electron and one proton, which we hold fixed at the origin. Only two of the five terms remain, and each is a familiar kind of energy.
 
@@ -134,7 +134,7 @@ $$\hat{H}\,\psi = \note{amber}{-\frac{1}{2}\nabla^2\psi}{kinetic} \; \note{indig
 
 A function goes in, and another function comes out. If we store $$\psi$$ as a vector of its values on a grid, $$\hat{H}$$ becomes a symmetric matrix. The attraction is its diagonal part, since it multiplies each value by the number $$-1/r$$ at that point. The kinetic term compares each value with the average of its neighbors, which is what a Laplacian does. The Schrödinger equation asks for the eigenvectors of this matrix.
 
-Suppose that we do not know the solution and try the guess $$\psi = e^{-r^2}$$. For a function of the distance only, the Laplacian is $$\nabla^2\psi = \psi'' + \frac{2}{r}\psi'$$, which gives
+To see how much this asks for, suppose that we do not know the solution and try the guess $$\psi = e^{-r^2}$$. For a function of the distance only, the Laplacian is $$\nabla^2\psi = \psi'' + \frac{2}{r}\psi'$$, which gives
 
 $$\hat{H}\,\psi = \Bigl(\note{amber}{3 - 2r^2}{kinetic} \; \note{indigo}{- \frac{1}{r}}{attraction}\Bigr)\,\psi$$
 
@@ -158,7 +158,7 @@ For the hydrogen atom, the ground state is the $$e^{-r}$$ that we just checked. 
 
 ### Holding the nuclei fixed
 
-A proton is approximately 1836 times as massive as an electron, and the other nuclei are even heavier. Hence, it is reasonable in many cases to assume that the electrons adjust to a change in the positions of the nuclei on a much shorter time scale than that of the nuclear motion.
+For the hydrogen atom, we held the proton fixed without giving a reason. We would like to do the same for H<sub>2</sub>, because the full wavefunction depends on the positions of the two protons as well as those of the two electrons. A proton is approximately 1836 times as massive as an electron, and the other nuclei are even heavier. Hence, it is reasonable in many cases to assume that the electrons adjust to a change in the positions of the nuclei on a much shorter time scale than that of the nuclear motion.
 
 How large is this difference for H<sub>2</sub>? If we stretch the bond a little and let go, the two protons swing back and forth once every 7.6 femtoseconds (1 fs is $$10^{-15}$$ seconds). If we instead push the electron cloud to one side, it swings back and forth once every 0.33 fs, more than twenty times faster.[^timescales] From the point of view of the electrons, the protons hardly move.
 
@@ -191,7 +191,7 @@ This function of the nuclear coordinates is called the **potential energy surfac
 
 ### A single electron in a one-dimensional box
 
-Before solving the electronic Schrödinger equation for H<sub>2</sub>, let us consider a simpler problem for which we can obtain an analytical solution. Suppose that a single electron is confined to a one-dimensional interval between $$x = 0$$ and $$x = L$$. Here, the two walls play the role of confining the electron, which was previously due to its attraction to the nuclei. In the absence of any potential inside the box, we only have the kinetic energy term.
+For the hydrogen atom, we only checked a solution that we already knew. How can we find the solutions and their energies? Before we turn to H<sub>2</sub>, let us consider a simpler problem for which we can obtain an analytical solution. Suppose that a single electron is confined to a one-dimensional interval between $$x = 0$$ and $$x = L$$. Here, the two walls play the role of confining the electron, which was previously due to its attraction to the nuclei. In the absence of any potential inside the box, we only have the kinetic energy term.
 
 $$-\frac{1}{2}\,\psi''(x) = E\,\psi(x), \qquad \psi(0) = \psi(L) = 0$$
 
@@ -296,7 +296,7 @@ This gives us a loss function. The parameterized wavefunction is the model, its 
 
 Let us try this on the hydrogen atom with the family $$\psi_s(\mathbf{r}) \propto e^{-r/s}$$ and look for the size $$s$$ with the lowest energy.
 
-The average attraction to the proton is the expectation of $$-1/r$$ under the probability density $$\lvert\psi\rvert^2$$, which is $$-1/s$$. For the kinetic term of a wavefunction that vanishes far away, integration by parts gives
+For this, we need the two parts of the energy as functions of $$s$$. The average attraction to the proton is the expectation of $$-1/r$$ under the probability density $$\lvert\psi\rvert^2$$, which is $$-1/s$$. For the kinetic term of a wavefunction that vanishes far away, integration by parts gives
 
 $$\langle \hat{T} \rangle = -\frac{1}{2}\int \psi^*\,\nabla^2 \psi \; d\mathbf{r} = \frac{1}{2}\int \lvert\nabla \psi\rvert^2 \; d\mathbf{r}$$
 
@@ -365,7 +365,7 @@ The spin part carries the minus sign, and the positions are still independent, a
 
 ### The best single determinant
 
-**Hartree-Fock theory** minimizes the energy over all single determinants. For molecules like H<sub>2</sub> or water, in which every orbital holds a pair of electrons, we can minimize with respect to each orbital while keeping the orbitals orthonormal. Recall that minimizing $$x^\top A x$$ subject to $$\lVert x\rVert = 1$$ gives the eigenvalue equation $$Ax = \lambda x$$. In the same way, we obtain an eigenvalue equation for one electron at a time:
+The structure of the wavefunction is now fixed, and what remains is to choose the orbitals. **Hartree-Fock theory** minimizes the energy over all single determinants. For molecules like H<sub>2</sub> or water, in which every orbital holds a pair of electrons, we can minimize with respect to each orbital while keeping the orbitals orthonormal. Recall that minimizing $$x^\top A x$$ subject to $$\lVert x\rVert = 1$$ gives the eigenvalue equation $$Ax = \lambda x$$. In the same way, we obtain an eigenvalue equation for one electron at a time:
 
 > **Hartree-Fock equations.** With $$N/2$$ orbitals that hold two electrons each, and the density $$\rho(\mathbf{r}) = 2\sum_{j=1}^{N/2} \lvert\phi_j(\mathbf{r})\rvert^2$$,
 >
@@ -386,7 +386,7 @@ $$v_{\text{H}}\,\phi - \hat{K}\phi = (2 - 1)\,\phi(\mathbf{r}) \int \frac{\lvert
 
 Each electron feels exactly one other electron. In larger molecules $$\hat{K}$$ also contains terms with $$j \neq i$$, which lower the energy because electrons with the same spin already keep apart. Exchange is nonlocal: its value at $$\mathbf{r}$$ depends on $$\phi_i$$ everywhere, not just at $$\mathbf{r}$$.
 
-The operator in the brackets depends on the orbitals that it determines. We guess the orbitals, build the operator, solve for new orbitals, and repeat until they stop changing. This is the **self-consistent field** (SCF) procedure. DFT uses the same loop, so we will watch it run there.
+We cannot solve these equations in a single step, because the operator in the brackets depends on the orbitals that it determines. Instead, we guess the orbitals, build the operator, solve for new orbitals, and repeat until they stop changing. This is the **self-consistent field** (SCF) procedure. DFT uses the same loop, so we will watch it run there.
 
 ## Wavefunction Theory Beyond Hartree-Fock
 
@@ -401,7 +401,7 @@ $$E_{\text{corr}} = E_{\text{exact}} - E_{\text{HF}} \leq 0$$
 
 It is negative because of the variational principle, and it is about $$-25$$ kcal/mol here.
 
-Where does it come from? In Hartree-Fock, the positions of the two electrons in H<sub>2</sub> are independent. However, our measurements at the beginning of the post showed that the electrons avoid each other. To see what we are missing, let us place electron 1 at a fixed position and ask where electron 2 is. We stretch the bond to 1.6 Å, about twice its normal length, because the effect is then easier to see:
+Where does it come from? This is the price of the product that we mentioned earlier. In Hartree-Fock, the positions of the two electrons in H<sub>2</sub> are independent. However, our measurements at the beginning of the post showed that the electrons avoid each other. To see what we are missing, let us place electron 1 at a fixed position and ask where electron 2 is. We stretch the bond to 1.6 Å, about twice its normal length, because the effect is then easier to see:
 
 {% include animation.liquid path="assets/img/blog/qc_pair.webp" still="assets/img/blog/qc_pair-still.webp" alt="Three disks with two hydrogen atoms marked H and a rose bead that circles around them. The purple surface has peaks at the atoms. Left: two equal peaks that never change. Middle: a single tall peak that is always on the atom away from the bead. Right: two peaks, with the one away from the bead larger." caption="Where is electron 2 of H<sub>2</sub>, given electron 1? The disk is a plane through both protons (H). The rose bead is electron 1, which we place by hand. The height is the probability density of electron 2. Left: in the mean-field state, electron 2 ignores the bead. Middle: with equal spins, the determinant alone keeps them apart. Right: in the exact ground state, electrons with opposite spins also avoid each other, because they repel." %}
 
@@ -540,13 +540,13 @@ The failure of PBE is more subtle. The density of the stretched molecule is clos
 
 PBE only sees these two densities near each point. It does not know that whenever one electron is at this atom, the other is at the other atom. As a result, it assigns a higher energy to the two halves than to a single electron. The difference is 26 kcal/mol for each atom, i.e., 52 kcal/mol for both, and this is what the PBE curve approaches as we stretch the bond further. The exact functional would assign the same energy to both cases. This is a well-studied problem in the context of bond breaking (<span id="cite-cohen2008"></span>[Cohen et al., 2008](#ref-cohen2008)).[^unrestricted]
 
-This distinction is relevant when training ML models on DFT calculations. Even if we have infinitely many training examples and perfectly reproduce the DFT energy (teal), we would still have the error due to the choice of the functional relative to the reference energy (purple).
+The gap between the PBE curve and the exact one is also relevant when training ML models on DFT calculations. Even if we have infinitely many training examples and perfectly reproduce the DFT energy (teal), we would still have the error due to the choice of the functional relative to the reference energy (purple).
 
 ## Implementing Kohn-Sham DFT
 
 ### From functions to matrices
 
-A computer cannot store an arbitrary function $$\phi_i(\mathbf{r})$$. We write it as a combination of $$K$$ fixed functions $$\chi_\mu$$, usually Gaussians centered on the atoms:
+To obtain the PBE curve, we have to solve the Kohn-Sham equations on a computer, which cannot store an arbitrary function $$\phi_i(\mathbf{r})$$. We therefore write each orbital as a combination of $$K$$ fixed functions $$\chi_\mu$$, usually Gaussians centered on the atoms:
 
 $$\phi_i(\mathbf{r}) = \sum_{\mu=1}^{K} C_{\mu i}\,\chi_\mu(\mathbf{r})$$
 
@@ -605,15 +605,15 @@ Together they are equivalent to $$\mathbf{F}\mathbf{C} = \mathbf{S}\mathbf{C}\bo
 
 ### From orbitals back to the density
 
-To continue, we need the density of the electrons. For $$N$$ electrons, we fill the orbitals with the $$N/2$$ lowest energies. Their coefficients form the occupied block $$\mathbf{C}_{\text{occ}} \in \mathbb{R}^{K \times N/2}$$ of $$\mathbf{C}$$, which for H<sub>2</sub> is a single column. They define the density matrix $$\mathbf{P}$$ and the density:
+Apart from $$T_s$$, every term of the energy is computed from the density, so we have to go back from the orbitals to the density. For $$N$$ electrons, we fill the orbitals with the $$N/2$$ lowest energies. Their coefficients form the occupied block $$\mathbf{C}_{\text{occ}} \in \mathbb{R}^{K \times N/2}$$ of $$\mathbf{C}$$, which for H<sub>2</sub> is a single column. They define the density matrix $$\mathbf{P}$$ and the density:
 
 $$\mathbf{P} = 2\,\mathbf{C}_{\text{occ}}\mathbf{C}_{\text{occ}}^\top, \qquad \rho(\mathbf{r}) = \sum_{\mu\nu} P_{\mu\nu}\,\chi_\mu(\mathbf{r})\,\chi_\nu(\mathbf{r})$$
 
-Solving the matrix equation costs $$O(K^3)$$, and $$K$$ grows in proportion to the number of atoms. Compare this with $$G^{3N}$$.
+This is where we gain compared to storing the wavefunction. Solving the matrix equation costs $$O(K^3)$$, and $$K$$ grows in proportion to the number of atoms, whereas the wavefunction on a grid needed $$G^{3N}$$ values.
 
 ### The self-consistent field loop
 
-Note that the matrix $$\mathbf{F}$$ depends on the electron density through $$v_{\text{H}}$$ and $$v_{\text{xc}}$$. On the other hand, we need the solutions of the eigenvalue problem for $$\mathbf{F}$$ to compute the electron density. This naturally leads to a fixed-point iteration, called the **self-consistent field (SCF) method**. Given an initial density, we construct $$\mathbf{F}$$, solve the generalized eigenvalue problem, and compute a new density from the occupied orbitals.
+So far, we have treated the matrix $$\mathbf{F}$$ as given. However, it depends on the electron density through $$v_{\text{H}}$$ and $$v_{\text{xc}}$$, and we need the solutions of the eigenvalue problem for $$\mathbf{F}$$ to compute the electron density. As in Hartree-Fock, this naturally leads to a fixed-point iteration, the **self-consistent field (SCF) method**. Given an initial density, we construct $$\mathbf{F}$$, solve the generalized eigenvalue problem, and compute a new density from the occupied orbitals.
 
 $$\mathbf{P} \;\longrightarrow\; \mathbf{F}(\mathbf{P}) \;\longrightarrow\; \mathbf{C}_{\text{occ}} \;\longrightarrow\; \text{new } \mathbf{P}$$
 
@@ -659,7 +659,7 @@ Divide by 2. The matrix $$\lambda$$ is Hermitian, and the energy does not change
 
 ### Orbital energies and the total energy
 
-Multiply each Kohn-Sham equation by $$2\phi_i^*$$, integrate, and sum over the occupied orbitals. The Hartree potential contributes $$\int \rho\,v_{\text{H}}\,d\mathbf{r} = 2J$$, which is twice its share of the energy. Correcting this and the exchange-correlation term gives
+The main text noted that the orbital energies do not add up to the total energy. To find the correct sum, multiply each Kohn-Sham equation by $$2\phi_i^*$$, integrate, and sum over the occupied orbitals. The Hartree potential contributes $$\int \rho\,v_{\text{H}}\,d\mathbf{r} = 2J$$, which is twice its share of the energy. Correcting this and the exchange-correlation term gives
 
 $$E_{\text{elec}} = 2\sum_{i=1}^{N/2} \varepsilon_i - J[\rho] + E_{\text{xc}}[\rho] - \int \rho(\mathbf{r})\,v_{\text{xc}}(\mathbf{r})\,d\mathbf{r}$$
 
