@@ -20,7 +20,7 @@ related_posts: false
 ---
 
 <p style="color: #666; font-size: 0.9em; margin-bottom: 1.5em;">
-<em>Note: This post is based on material I previously studied with <a href="https://scholar.google.com/citations?user=YS0xOOMAAAAJ&hl=ko">Minkyu Kim</a>. The main text uses only multivariate calculus and probability. An appendix gives the derivation with <a href="/blog/2026/ito-calculus/">Itô calculus</a>.</em>
+<em>Note: This post is based on material I previously studied with <a href="https://scholar.google.com/citations?user=YS0xOOMAAAAJ&hl=ko">Minkyu Kim</a>. It uses only multivariate calculus and probability. My post on <a href="/blog/2026/ito-calculus/#fokker-planck">Itô calculus</a> derives the same equation from Itô's lemma.</em>
 </p>
 
 ## Introduction
@@ -195,6 +195,8 @@ $$p_{t+\Delta t} - p_t = -\Delta t\;\nabla \cdot (\mathbf{f}\,p_t) + \frac{g^2(t
 
 Dividing by $$\Delta t$$ and letting $$\Delta t \to 0$$ gives the Fokker-Planck equation.
 
+This derivation expands the density itself, so it has to assume that the density is smooth. We can avoid this by following the average of a smooth function of the sample instead. This needs the chain rule for noisy paths, Itô's lemma, and I carry it out in the post on [Itô calculus](/blog/2026/ito-calculus/#fokker-planck).
+
 ## Example of the Ornstein-Uhlenbeck Process
 
 The derivation was heuristic, so let us test its result on an example where everything can be computed. Take the one-dimensional Ornstein-Uhlenbeck process, a time-rescaled version of the constant-rate forward process used in diffusion models:
@@ -269,41 +271,6 @@ The score appears with weight $$g^2$$ here and $$g^2/2$$ in the ODE. The extra h
 
 If all these processes have the same marginals, what is special about $$\tilde g = g$$? Our argument matches only the marginals. <span id="cite-anderson1982"></span>[Anderson (1982)](#ref-anderson1982) showed, under regularity conditions, that the SDE with the original noise strength also reproduces the law of the entire time-reversed path. Comparing laws of paths rather than marginals needs different tools, which the post on [path measures](/blog/2026/path-measures-generative-models/) develops.
 
-## Appendix: Derivation via Itô Calculus {#ito-calculus}
-
-In the main text, we made several assumptions on the density to justify the Taylor expansion and the interchange of the integral and the expansion. We can avoid differentiating the density altogether by considering the expectation of a smooth function of the sample. To compute how this expectation changes over time, we use Itô's lemma.
-
-This is the chain rule for noisy paths. The post on [Itô calculus](/blog/2026/ito-calculus/) derives it with pictures, and <span id="cite-oksendal2003"></span>[Øksendal (2003)](#ref-oksendal2003) gives a proof.
-
-> **Itô's lemma.** For $$d\mathbf{x} = \mathbf{f}\,dt + g\,d\mathbf{w}$$ and a smooth function $$\varphi(\mathbf{x})$$,
->
-> $$d\varphi(\mathbf{x}(t)) = \Bigl(\mathbf{f} \cdot \nabla \varphi + \frac{g^2}{2}\,\Delta \varphi\Bigr)\,dt + g\,\nabla \varphi \cdot d\mathbf{w}$$
-{: .block-lemma }
-
-The ordinary chain rule gives everything except the Laplacian. Each kick has size $$\sqrt{dt}$$, so its square is of order $$dt$$ and the second derivative of $$\varphi$$ does not vanish. This is the same scaling that kept the second derivative in Step 2.
-
-The last term is an [Itô integral](/blog/2026/ito-calculus/#ito-integral). Its integrand is evaluated before each kick arrives, so its expectation is zero whenever the integrand is bounded.
-
-### From the lemma to the density
-
-Take any smooth, compactly supported test function $$\varphi$$. Assume that the SDE has a solution with density $$p_t$$ and that $$\mathbf{f}$$ and $$g$$ are bounded on the support of $$\varphi$$ over $$[0,T]$$. Integrate Itô's lemma from $$s$$ to $$t$$ and take expectations. The integrand $$g\,\nabla\varphi$$ is bounded, so the stochastic integral has mean zero:
-
-$$\mathbb{E}\bigl[\varphi(\mathbf{x}(t))\bigr] - \mathbb{E}\bigl[\varphi(\mathbf{x}(s))\bigr] = \int_s^t \mathbb{E}\Bigl[\mathbf{f} \cdot \nabla\varphi + \frac{g^2}{2}\,\Delta\varphi\Bigr]\,dr$$
-
-Writing the expectations as integrals against the density gives
-
-$$\int \varphi\,(p_t - p_s)\,d\mathbf{x} = \int_s^t\!\!\int \Bigl(\mathbf{f} \cdot \nabla\varphi + \frac{g^2}{2}\,\Delta\varphi\Bigr)\,p_r\,d\mathbf{x}\,dr$$
-
-This is the **weak form** of the Fokker-Planck equation. It holds for every test function and never differentiates $$p$$.
-
-If $$\mathbf{f}$$ and $$p$$ are smooth enough to differentiate, we can go further. Integrate by parts, once for the drift and twice for the Laplacian. The boundary terms vanish because $$\varphi$$ has compact support:
-
-$$\int \varphi\,(p_t - p_s)\,d\mathbf{x} = \int_s^t\!\!\int \varphi\,\Bigl[-\nabla \cdot (\mathbf{f}\,p_r) + \frac{g^2}{2}\,\Delta p_r\Bigr]\,d\mathbf{x}\,dr$$
-
-Divide by $$t - s$$ and let $$s \to t$$. Both sides are integrals against the same arbitrary $$\varphi$$, and the functions multiplying it are continuous, so they must be equal at every point:
-
-$$\frac{\partial p_t}{\partial t} = -\nabla \cdot (\mathbf{f}\,p_t) + \frac{g^2}{2}\,\Delta p_t$$
-
 ---
 
 ## References
@@ -313,4 +280,3 @@ $$\frac{\partial p_t}{\partial t} = -\nabla \cdot (\mathbf{f}\,p_t) + \frac{g^2}
 - <span id="ref-lipman2023"></span>Lipman, Y., Chen, R. T. Q., Ben-Hamu, H., Nickel, M. & Le, M. (2023). Flow Matching for Generative Modeling. [ICLR 2023](https://openreview.net/forum?id=PqvMRDCJT9t). <a href="#cite-lipman2023" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-lai2025"></span>Lai, C.-H., Song, Y., Kim, D., Mitsufuji, Y. & Ermon, S. (2025). The Principles of Diffusion Models. [arXiv:2510.21890](https://arxiv.org/abs/2510.21890). <a href="#cite-lai2025" class="reversefootnote" role="doc-backlink">↩</a>
 - <span id="ref-anderson1982"></span>Anderson, B. D. O. (1982). Reverse-time diffusion equation models. [Stochastic Processes and their Applications, 12(3), 313–326](https://doi.org/10.1016/0304-4149%2882%2990051-5). <a href="#cite-anderson1982" class="reversefootnote" role="doc-backlink">↩</a>
-- <span id="ref-oksendal2003"></span>Øksendal, B. (2003). Stochastic Differential Equations: An Introduction with Applications (6th ed.). [Springer](https://doi.org/10.1007/978-3-642-14394-6). <a href="#cite-oksendal2003" class="reversefootnote" role="doc-backlink">↩</a>
