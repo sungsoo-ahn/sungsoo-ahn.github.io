@@ -1,6 +1,6 @@
 """Compute the H2 results shown in the quantum chemistry post.
 
-    python scripts/quantum_chemistry_model.py DATA_DIR [curves bond pair scf potential wells matrices electrons ...]
+    python scripts/quantum_chemistry_model.py DATA_DIR [curves bond pair scf potential wells matrices electrons shots clamped ...]
 
 Needs PySCF 2.9 (not in pyproject.toml: `uv pip install --only-binary pyscf pyscf==2.9.0`) and scikit-image.
 Full CI is exact within the basis for two electrons, so it serves as the reference. Atomic units throughout.
@@ -99,6 +99,45 @@ def bond(out):
             v, t, _, _ = marching_cubes(rho, level, spacing=(x[1] - x[0], y[1] - y[0], y[1] - y[0]))
             save[f"v{k}_{f}"], save[f"t{k}_{f}"] = v + [x[0], y[0], y[0]], t
     np.savez(out / "bond.npz", R=R, levels=levels, **save)
+
+
+def clamped(out):
+    """Born-Oppenheimer in two steps: densities at fixed distances, then classical protons on the energy curve (needs curves)."""
+    from scipy.integrate import solve_ivp
+    from scipy.interpolate import CubicSpline
+    from skimage.measure import marching_cubes
+    c = np.load(out / "curves.npz")
+    V = CubicSpline(c["R"], c["fci"])
+    mass, start = 1836.153 / 2, 1.1 / BOHR            # reduced mass of two protons; released at rest at 1.1 angstrom
+    stop = lambda t, y: y[1]
+    stop.terminal, stop.direction = True, 1
+    run = solve_ivp(lambda t, y: [y[1] / mass, -V(y[0], 1)], (0, 2000), [start, 0], events=stop, dense_output=True, rtol=1e-9, atol=1e-9)
+    half = run.t[-1]                                  # from the outer to the inner turning point; the way back is the mirror image
+    fs = 0.02418884
+    t = np.linspace(0, half, 17)
+    held = np.array([0.5, 0.6, 0.74, 0.9, 1.1, 1.4, 1.8]) / BOHR
+    R = np.r_[held, run.sol(t)[0]]
+    mol = h2(RE, "aug-cc-pvtz")
+    mf = scf.RHF(mol).run()
+    from pyscf import ao2mo
+    n = mf.mo_coeff.shape[1]
+    solver = fci.direct_spin0.FCI(mol)
+    e = solver.kernel(mf.mo_coeff.T @ mf.get_hcore() @ mf.mo_coeff, ao2mo.kernel(mol, mf.mo_coeff), n, 2, nroots=3)[0]
+    small = 2 * np.pi * np.sqrt(mass / V(RE, 2)) * fs
+    print(f"clamped: inner turning point {R[-1] * BOHR:.3f} A, period {2 * half * fs:.2f} fs, small vibration {small:.2f} fs; "
+          f"singlet gaps {(e[1:] - e[0]) * EV} eV, beat period {2 * np.pi / (e[1] - e[0]) * fs:.3f} fs")
+    x, y = np.linspace(-5.4, 5.4, 109), np.linspace(-3.6, 3.6, 73)
+    P3 = np.stack(np.meshgrid(x, y, y, indexing="ij"), -1).reshape(-1, 3)
+    save = {}
+    for f, r in enumerate(R):
+        mol = h2(r, "cc-pvtz")
+        _, mf, ci = exact(mol)
+        rho = density(mol, mf.mo_coeff @ (2 * ci @ ci.T) @ mf.mo_coeff.T, P3).reshape(len(x), len(y), len(y))
+        for k, level in enumerate((0.012, 0.06, 0.18)):
+            v, tri, _, _ = marching_cubes(rho, level, spacing=(x[1] - x[0], y[1] - y[0], y[1] - y[0]))
+            save[f"v{k}_{f}"], save[f"t{k}_{f}"] = v + [x[0], y[0], y[0]], tri
+    np.savez(out / "clamped.npz", R=R, held=len(held), time=t * fs, energy=V(R), speed=run.sol(t)[1] / mass,
+             beat=2 * np.pi / (e[1] - e[0]) * fs, **save)
 
 
 def pair(out):
@@ -246,6 +285,34 @@ def electrons(out):
     print(f"electrons: mean distance {np.mean(far) * BOHR:.3f} A, both on the same side {np.mean(side):.3f}")
 
 
+def shots(out):
+    """Repeated measurements of both electrons of H2: positions for the scene and distances for the plot."""
+    mol = h2(RE, "cc-pvtz")
+    _, mf, c = exact(mol)
+    rng = np.random.default_rng(7)
+    n = 8000
+    x = rng.normal(size=(n, 2, 3))
+
+    def weight(x):
+        a, b = (mol.eval_gto("GTOval", x[:, k]) @ mf.mo_coeff for k in (0, 1))
+        return np.einsum("pi,ij,pj->p", a, c, b, optimize=True) ** 2
+    w, same, other = weight(x), [], []
+    for step in range(1800):
+        y = x + 0.55 * rng.normal(size=x.shape)
+        v = weight(y)
+        ok = rng.random(n) * w < v
+        x[ok], w[ok] = y[ok], v[ok]
+        if step >= 300 and step % 10 == 0:
+            # The walkers are independent, so electrons of different walkers belong to different measurements.
+            same.append(np.linalg.norm(x[:, 0] - x[:, 1], axis=1))
+            other.append(np.linalg.norm(x[:, 0] - np.roll(x[:, 1], 1, axis=0), axis=1))
+    same, other = np.concatenate(same) * BOHR, np.concatenate(other) * BOHR
+    print(f"shots: mean distance {same.mean():.3f} A in one measurement, {other.mean():.3f} A between two, {len(same)} pairs")
+    edges = np.linspace(0, 4, 101)
+    pdf = [np.histogram(d, edges, density=True)[0] for d in (same, other)]
+    np.savez(out / "shots.npz", x=x[:400], r=(edges[1:] + edges[:-1]) / 2, same=pdf[0], other=pdf[1], mean=[same.mean(), other.mean()])
+
+
 def matrices(out):
     mol = h2(RE, "6-31g")
     ks = dft.RKS(mol, xc="pbe").run(conv_tol=1e-12)
@@ -258,8 +325,44 @@ def matrices(out):
     np.savez(out / "matrices.npz", F=F, S=S, C=C, P=ks.make_rdm1(), eps=ks.mo_energy, x=x, ao=ao)
 
 
+def mixing(out):
+    """The four basis functions of H2 turn into its orbitals: first S becomes the identity, then F becomes diagonal."""
+    from scipy.linalg import eigh, expm, logm
+    mol = h2(RE, "6-31g")
+    ks = dft.RKS(mol, xc="pbe").run(conv_tol=1e-12)
+    F, S = ks.get_fock(), ks.get_ovlp()
+    s, U = eigh(S)
+    apart = lambda t: U @ np.diag(s ** (-t / 2)) @ U.T             # t = 1 makes the functions orthonormal and changes them least
+    eps, V = eigh(apart(1) @ F @ apart(1))
+    V[:, 0] *= np.sign(V[:, 0].sum())
+    V[:, 3] *= np.sign(np.linalg.det(V))                           # a rotation, so that it can be done in small steps
+    turn = np.real(logm(V))
+    ease = lambda n: 0.5 - 0.5 * np.cos(np.pi * np.arange(1, n + 1) / n)
+    steps = [np.eye(4)] + [apart(t) for t in ease(10)] + [apart(1) @ expm(t * turn) for t in ease(14)]
+    T = np.array(steps)
+    Ss, Fs = np.einsum("tai,ab,tbj->tij", T, S, T), np.einsum("tai,ab,tbj->tij", T, F, T)
+    c = ks.mo_coeff[:, 0]
+    share = np.outer(c, c) * S
+    print("mixing: S at the stages", np.abs(Ss[10] - np.eye(4)).max(), "F at the end", np.abs(Fs[-1] - np.diag(ks.mo_energy)).max(),
+          "energies", ks.mo_energy, "\n   total probability: diagonal", np.trace(share), "pairs", share.sum() - np.trace(share))
+    # The half disk behind the bond, and the bond itself, for the surfaces.
+    side, m, k = 4.2, 240, 200
+    r, a = np.linspace(0, side, m), np.linspace(0, np.pi, k)
+    half = np.c_[(r[:, None] * np.cos(a)).ravel(), (r[:, None] * np.sin(a)).ravel(), np.zeros(m * k)]
+    line = np.unique(np.r_[np.linspace(-side, side, 500), -RE / 2, RE / 2])
+    # Products of two functions, added up over the direction perpendicular to the page.
+    x, y, z = np.linspace(-3.6, 3.6, 121), np.linspace(-3.6, 3.6, 121), np.linspace(-9, 9, 181)
+    flat = 0
+    for h in z:
+        ao = mol.eval_gto("GTOval", np.array([(u, v, h) for v in y for u in x])).reshape(len(y), len(x), 4)
+        flat = flat + np.einsum("yxi,yxj->ijyx", ao, ao) * (z[1] - z[0])
+    plane = mol.eval_gto("GTOval", np.array([(u, v, 0) for v in y for u in x])).reshape(len(y), len(x), 4)
+    np.savez(out / "mixing.npz", T=T, S=Ss, F=Fs, eps=ks.mo_energy, share=share, m=m, k=k, side=side, half=half, line=line, x=x, y=y, plane=plane,
+             products=flat, on_half=mol.eval_gto("GTOval", half), on_line=mol.eval_gto("GTOval", np.c_[line, 0 * line, 0 * line]))
+
+
 JOBS = dict(curves=curves, bond=bond, pair=pair, scf=scf_loop, potential=potential, wells=wells, matrices=matrices,
-            electrons=electrons)
+            electrons=electrons, shots=shots, clamped=clamped, mixing=mixing)
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
