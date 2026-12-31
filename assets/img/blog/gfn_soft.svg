@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 350" width="720" height="350">
+<defs><radialGradient id="v" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#7A53EC"/><stop offset="1" stop-color="#7A53EC" stop-opacity=".53"/></radialGradient><radialGradient id="t" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#16877F"/><stop offset="1" stop-color="#16877F" stop-opacity=".53"/></radialGradient><radialGradient id="a" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#EAA042"/><stop offset="1" stop-color="#EAA042" stop-opacity=".53"/></radialGradient><radialGradient id="p" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#B5A6D4"/><stop offset="1" stop-color="#B5A6D4" stop-opacity=".53"/></radialGradient><radialGradient id="r" cx=".32" cy=".24" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#DE5475"/><stop offset="1" stop-color="#DE5475" stop-opacity=".53"/></radialGradient></defs>
+<style>text{font:600 22px Helvetica,Arial,sans-serif;text-anchor:middle}
+@media (prefers-reduced-motion:no-preference){.flow{animation:run 1.4s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-32}}</style>
+<rect width="100%" height="100%" fill="white"/>
+<path d="M68 175L303 85" stroke="#7A53EC" stroke-width="48" stroke-linecap="round"/>
+<path d="M68 175L303 85" class="flow" stroke="white" stroke-width="3" stroke-dasharray="10 22"/>
+<text x="185.5" y="93.0" fill="#7A53EC">6</text>
+<path d="M68 175L303 265" stroke="#16877F" stroke-width="24" stroke-linecap="round"/>
+<path d="M68 175L303 265" class="flow" stroke="white" stroke-width="3" stroke-dasharray="10 22"/>
+<text x="185.5" y="195.0" fill="#16877F">3</text>
+<path d="M303 85L561 55" stroke="#7A53EC" stroke-width="32" stroke-linecap="round"/>
+<path d="M303 85L561 55" class="flow" stroke="white" stroke-width="3" stroke-dasharray="10 22"/>
+<text x="432.0" y="41.0" fill="#7A53EC">4</text>
+<path d="M303 85L561 175" stroke="#7A53EC" stroke-width="16" stroke-linecap="round"/>
+<path d="M303 85L561 175" class="flow" stroke="white" stroke-width="3" stroke-dasharray="10 22"/>
+<text x="432.0" y="109.0" fill="#7A53EC">2</text>
+<path d="M303 265L561 175" stroke="#16877F" stroke-width="16" stroke-linecap="round"/>
+<path d="M303 265L561 175" class="flow" stroke="white" stroke-width="3" stroke-dasharray="10 22"/>
+<text x="432.0" y="199.0" fill="#16877F">2</text>
+<path d="M303 265L561 295" stroke="#16877F" stroke-width="8" stroke-linecap="round"/>
+<path d="M303 265L561 295" class="flow" stroke="white" stroke-width="3" stroke-dasharray="10 22"/>
+<text x="432.0" y="263.0" fill="#16877F">1</text>
+<circle cx="68" cy="175" r="29" fill="white" stroke="#231533" stroke-width="3"/>
+<text x="68" y="183" fill="#231533">9</text>
+<circle cx="303" cy="85" r="29" fill="white" stroke="#231533" stroke-width="3"/>
+<text x="303" y="93" fill="#231533">A</text>
+<circle cx="303" cy="265" r="29" fill="white" stroke="#231533" stroke-width="3"/>
+<text x="303" y="273" fill="#231533">B</text>
+<circle cx="561" cy="55" r="29" fill="white" stroke="#231533" stroke-width="3"/>
+<text x="561" y="63" fill="#231533">x₁</text>
+<circle cx="561" cy="175" r="29" fill="white" stroke="#231533" stroke-width="3"/>
+<text x="561" y="183" fill="#231533">x₂</text>
+<circle cx="561" cy="295" r="29" fill="white" stroke="#231533" stroke-width="3"/>
+<text x="561" y="303" fill="#231533">x₃</text>
+<text x="650" y="63" fill="#231533">4</text>
+<text x="650" y="183" fill="#DE5475">4</text>
+<text x="650" y="303" fill="#231533">1</text>
+</svg>
