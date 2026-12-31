@@ -7338,6 +7338,59 @@ works:
       source: https://www.biorxiv.org/content/10.64898/2026.10.26.760299v1
       version: 10.64898/2026.10.26.760299v1
       author: Sungsoo Ahn
+- id: kim2026talkfold
+  map_contribution: learning_inference
+  map_contribution_reason: TalkFold steers predictions at inference time while keeping the co-folding model’s weights fixed.
+  publication_ids:
+  - kim2026talkfold
+  map_label: TalkFold
+  label: TalkFold
+  summary: Steers a co-folding model with a plain-language description of a protein conformation.
+  contribution: A language model translates the description into structural constraints that guide a new prediction.
+  limitation: The method depends on the language model’s interpretation of the request and the initial structure prediction.
+  evaluation: The authors test whether predictions follow instructions for single proteins and multi-chain complexes.
+  review_status: partial
+  coverage_note: This summary draws on the arXiv abstract and the first author’s blog post.
+  sources:
+  - url: https://arxiv.org/abs/2612.45825v1
+    label: arXiv 2612.45825v1
+    locator: Abstract
+    version: 2612.45825v1
+  - url: https://holymollyhao.github.io/blog/2026/talkfold/
+    label: Taewon Kim’s blog
+    locator: Steering Frozen Co-folding Models with Language
+  memberships:
+  - theme: d_bio
+    role: central
+    source: 0
+    locator: 'Abstract: biomolecular structure prediction'
+  - theme: m_language
+    role: central
+    source: 0
+    locator: 'Abstract: language models interpret structural requests'
+  - theme: c_conditioning
+    role: central
+    source: 0
+    locator: 'Abstract: natural-language control of predicted conformations'
+  keywords:
+  - proteins_genomics
+  - conformation
+  - language_sequence_models
+  - conditional_generation
+  chronology:
+    date: '2026-12-29'
+    venue: arXiv
+    basis: arxiv_version
+    source: https://arxiv.org/abs/2612.45825v1
+    version: 2612.45825v1
+    author: Sungsoo Ahn
+    events:
+    - date: '2026-12-29'
+      venue: arXiv
+      basis: arxiv_version
+      source: https://arxiv.org/abs/2612.45825v1
+      version: 2612.45825v1
+      author: Sungsoo Ahn
 relationships:
 - id: r001
   from: ahn2015minimum
