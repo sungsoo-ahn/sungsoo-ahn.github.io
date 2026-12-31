@@ -240,7 +240,7 @@ Recall that a good CV is a slow coordinate. Can we train a network to find one? 
 
 What does it mean to predict the future of a molecule? The motion is random, so the present configuration only determines a distribution over future ones, and we need a generative model to represent it. In BioEmu-CV (<span id="cite-park2025"></span>[Park et al., 2025](#ref-park2025)), our group uses BioEmu (<span id="cite-lewis2025"></span>[Lewis et al., 2025](#ref-lewis2025)), a pretrained generative model of protein equilibrium ensembles. We keep BioEmu frozen, and train two small parts around it. An encoder maps the present configuration to the CV, and a conditioning network feeds the CV to BioEmu, which then has to generate the configuration after the time lag. The CV must keep the slow information, because BioEmu sees nothing else of the present configuration. The learned CV goes into the classical methods of this post: OPES for free energies and steered dynamics for transition paths.
 
-Note that this training needs trajectories that already contain the transition, which is what we were missing in the first place. For BioEmu-CV, we used long folding trajectories that are publicly available. Learning a CV for a system without such data remains difficult.
+Note that this training needs trajectories that already contain the transition, which is what we were missing in the first place. For BioEmu-CV, we used publicly available long folding trajectories of small proteins, simulated by D. E. Shaw Research. Learning a CV for a system without such data remains difficult.
 
 ### Learning a bias force
 

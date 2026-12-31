@@ -222,7 +222,7 @@ We can also answer our first question, i.e., why the adsorption energy should be
 
 $$eU_L \leq \min\bigl(\Delta G_{*\text{OH}},\; 1.72\,\text{eV} - \Delta G_{*\text{OH}}\bigr).$$
 
-This is again an inverted V with its peak at $$\Delta G_{*\text{OH}} = 0.86$$ eV. If OH is bound more strongly than this, it is difficult to remove, and if it is bound more weakly, the first step releases too little. With the illustrative value of 0.8 eV, platinum lies close to the peak. Note that we did not use any barriers here. A step that goes uphill by some amount has a barrier of at least that amount, so $$U_L$$ tells us up to which voltage we can hope for a fast reaction.
+This is again an inverted V with its peak at $$\Delta G_{*\text{OH}} = 0.86$$ eV. If OH is bound more strongly than this, it is difficult to remove, and if it is bound more weakly, the first step releases too little. Platinum, at about 0.8 to 0.9 eV in the above figures, lies close to the peak. Note that we did not use any barriers here. A step that goes uphill by some amount has a barrier of at least that amount, so $$U_L$$ tells us up to which voltage we can hope for a fast reaction.
 
 Note that the 0.37 V bound depends on both the assumed pathway and the gap between the binding free energies of OH and OOH. For example, if the two intermediates bind to chemically different sites, we need to evaluate the two energies separately. Even if we achieve the ideal gap, the energy of adsorbed O or a large activation barrier may still limit the reaction.
 
