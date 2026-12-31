@@ -14,6 +14,7 @@ mpl.use("Agg")
 import matplotlib.pyplot as plt
 import blog_figure_style as b
 import generate_science_examples as art
+from latex_outline import tex
 
 OUT = art.OUT / "illustrations"
 violet, teal, rose, ink, muted = b.PURPLE, b.TEAL, "#C23D60", b.TEXT, b.MUTED
@@ -39,27 +40,13 @@ def export(ax, name):
         print(name, issue)
     path = OUT / f"ec_{name}.svg"
     f.savefig(path, metadata={"Date": None}, transparent=False, facecolor=white)
-    # Keep SVG labels readable on devices without Matplotlib's bundled typeface.
-    svg = path.read_text().replace("'DejaVu Sans';", "'DejaVu Sans',Arial,sans-serif;")
-    path.write_text("\n".join(line.rstrip() for line in svg.splitlines()) + "\n")
     plt.close(f)
 
 
 def charts():
-    b.use_blog_style()
-    mpl.rcParams.update(
-        {
-            "font.family": "DejaVu Sans",
-            "savefig.transparent": False,
-            "svg.fonttype": "none",
-            "svg.hashsalt": "electrocatalysis",
-            "font.size": 13,
-            "xtick.labelsize": 12,
-            "ytick.labelsize": 12,
-            "axes.labelsize": 13,
-            "legend.fontsize": 12,
-        }
-    )
+    # latex_outline has set the LaTeX fonts of the blog.
+    mpl.rcParams.update({"svg.hashsalt": "electrocatalysis", "font.size": 13, "xtick.labelsize": 12, "ytick.labelsize": 12,
+                         "axes.labelsize": 13, "legend.fontsize": 12})
     # Approximate GW read at hourly ticks in ec_duck_curve.png (Zitnick et al.).
     a = chart("Power (GW)")
     h = np.arange(25)
@@ -148,7 +135,7 @@ def charts():
         ylim=(-1.15, 0.5),
         xticks=[],
         yticks=[0],
-        xlabel="Distance from the surface →",
+        xlabel=tex("Distance from the surface →"),
     )
     export(a, "adsorption_types")
 
@@ -174,12 +161,12 @@ def charts():
             (x, 0),
             arrowprops=dict(arrowstyle="<->", color=col, lw=1.7, shrinkA=0, shrinkB=0),
         )
-    a.text(3.05, 0.47, "Barrier  0.62 eV", color=teal)
-    a.text(5.15, -0.9, "−1.50 eV", ha="right", color=rose)
-    a.text(0.48, 0.18, "O₂", ha="center")
-    a.text(5.5, -1.79, "O* + O*", ha="center")
+    a.text(3.05, 0.47, "Barrier 0.62 eV", color=teal)
+    a.text(5.15, -0.9, tex("−1.50 eV"), ha="right", color=rose)
+    a.text(0.48, 0.18, tex("O₂"), ha="center")
+    a.text(5.5, -1.79, tex("O* + O*"), ha="center")
     a.set(
-        xlim=(-0.1, 6.2), ylim=(-1.9, 0.96), xticks=[], xlabel="Reaction coordinate →"
+        xlim=(-0.1, 6.2), ylim=(-1.9, 0.96), xticks=[], xlabel=tex("Reaction coordinate →")
     )
     export(a, "activation_energy")
 
@@ -199,81 +186,11 @@ def charts():
                     ls="--" if c == rose else "-",
                 )
         a.text(1, data[1] + 0.14, name, color=c, ha="center")
-        a.text(2, data[2] + 0.14, str(data[2]).replace("-", "−"), color=c, ha="center")
-    a.text(3, -2.23, "−2.46", ha="center")
-    a.set_xticks(range(4), ["½O₂ + *", "*O", "*OH", "H₂O + *"])
+        a.text(2, data[2] + 0.14, f"${data[2]}$", color=c, ha="center")
+    a.text(3, -2.23, "$-2.46$", ha="center")
+    a.set_xticks(range(4), [tex(s) for s in ("½O₂ + *", "*O", "*OH", "H₂O + *")])
     a.set(ylim=(-2.82, 0.32), xlim=(-0.4, 3.4))
     export(a, "gibbs_energy")
-
-    a = chart("log(activity), schematic", 4.15)
-    a.plot([-2, 0, 1.8], [-1.8, 0, -2.7], c=muted, lw=1.6, ls="--")
-    for m, x, y, dx, dy in [
-        ("Pt", 0, -0.2, 0, 0.48),
-        ("Pd", 0.3, -0.6, 0.29, 0.25),
-        ("Ir", -0.2, -0.5, 0, -0.35),
-        ("Rh", -0.4, -0.8, -0.29, -0.14),
-        ("Ru", -0.8, -1.8, -0.23, 0),
-        ("Ni", -0.7, -1.5, 0.2, -0.25),
-        ("Co", -0.6, -1.3, 0.23, 0.04),
-        ("Fe", -1.2, -2.8, 0.2, 0),
-        ("Cu", 0.5, -1.2, 0.03, -0.29),
-        ("Ag", 1.2, -2.8, 0.32, -0.14),
-        ("Au", 1, -2.2, -0.24, -0.13),
-        ("W", -1.5, -3.5, 0.2, 0),
-    ]:
-        a.scatter(x, y, s=55, c=rose if x < 0 else teal if x > 0 else violet, zorder=3)
-        a.text(
-            x + dx,
-            y + dy,
-            m,
-            ha="center",
-            va="center",
-            size=11,
-            bbox=dict(facecolor="white", edgecolor="none", pad=0.35),
-        )
-    a.text(-1.89, -0.32, "Too strong", color=rose)
-    a.text(1.88, -0.32, "Too weak", ha="right", color=teal)
-    a.set(
-        xlim=(-2, 2),
-        ylim=(-3.9, 0.68),
-        yticks=[],
-        xlabel="Oxygen adsorption energy relative to Pt (eV)",
-    )
-    export(a, "volcano_plot")
-
-    a = chart("OOH free energy above water (eV)", 4.2)
-    a.plot([-0.55, 1.9], [2.65, 5.1], ls="--", color=violet)
-    for k, (m, x, y) in enumerate(
-        [
-            ("Fe", -0.3, 2.9),
-            ("Co", 0, 3.2),
-            ("Ni", 0.1, 3.3),
-            ("Ru", 0.2, 3.3),
-            ("Rh", 0.5, 3.7),
-            ("Ir", 0.6, 3.8),
-            ("Pt", 0.8, 4),
-            ("Pd", 1, 4.2),
-            ("Cu", 1.2, 4.4),
-            ("Au", 1.5, 4.7),
-            ("Ag", 1.6, 4.8),
-        ]
-    ):
-        a.scatter(x, y, c=violet, s=45, zorder=3)
-        a.text(
-            x + (-0.09 if k % 2 == 0 else 0.1),
-            y + (0.19 if k % 2 == 0 else -0.19),
-            m,
-            size=11,
-            ha="center",
-            va="center",
-        )
-    a.text(-0.48, 4.93, "Gap ≈ 3.20 eV", color=plum)
-    # The ideal catalyst releases 1.23 eV in every step: OH at 1.23 and OOH at 3 x 1.23 eV above water.
-    a.plot([1.23, 1.23], [3.69, 4.43], ls=":", color=teal)
-    a.scatter(1.23, 3.69, marker="*", s=190, c=teal, zorder=4)
-    a.text(1.23, 3.36, "Ideal: gap = 2.46 eV", color=teal, ha="center")
-    a.set(xlim=(-0.58, 1.94), ylim=(2.56, 5.32), xlabel="OH free energy above water (eV)")
-    export(a, "scaling_relations")
 
     # Legend statistics from both panels of ec_oxide_scaling.png, Tran et al.
     a = chart("Mean absolute error (eV)", 3.55)
@@ -290,6 +207,9 @@ def charts():
 
 
 def text(x, y, s, c=ink, size=24):
+    if art.latex:
+        add(art.outline(x, y, s, c, size))
+        return
     add(
         f'<text x="{x}" y="{y}" fill="{c}" style="font-size:{size}px">{escape(s)}</text>'
     )
@@ -666,7 +586,9 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     art.colors["h"] = "#EFF3FF"
     charts()
+    art.latex = True
     energy()
     surfaces()
+    art.latex = False
     alignment()
     research()

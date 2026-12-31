@@ -47,7 +47,7 @@ def film_work(kind, frames=31, sub=20, beads=36):
 
     Both films are read in forward time, so film B shows minus the work of the reverse run.
     """
-    rng = np.random.default_rng({"forward": 3, "reverse": 5}[kind])
+    rng = np.random.default_rng(model.SEEDS[kind])
     paths, run = model.simulate(beads, model.FAST, (frames - 1) * sub, rng, reverse=kind == "reverse", dim=2)
     x, c = paths[:, :, 0], model.center(np.linspace(0, model.FAST, len(paths)), model.FAST)[:, None]
     # U changes from c_k to c_{k+1} while the bead sits still; a reverse run shifts from the later state.
@@ -107,7 +107,7 @@ def distribution_movie(folder):
     films = (("forward", "Film A", F), ("reverse", "Film B", R))
     paths = {kind: film_work(kind)[1] for kind, _, _ in films}
     count, sub = 31, 20
-    left, right = model.L / 2 - 5.7, model.L / 2 + 5.7       # the camera's horizontal range
+    left, right = model.L / 2 - 6.1, model.L / 2 + 6.1       # the camera's horizontal range
     z = np.linspace(left, right, 500)
     bell = lambda m: np.exp(-0.5 * (z - m) ** 2) / np.sqrt(2 * np.pi)
     frames = []
@@ -173,17 +173,68 @@ def movies(folder):
 
 # ---------------------------------------------------------------- static figures
 
+def lag_area(ax, t, ahead, **kw):
+    """Fill between the bead and the bowl center: teal while the bead is behind, amber while it is ahead."""
+    base = kw.pop("base", 0 * t)
+    ax.fill_between(t, base, base + ahead, where=ahead <= 0, interpolate=True, color=F, alpha=0.55, lw=0, **kw)
+    ax.fill_between(t, base, base + ahead, where=ahead >= 0, interpolate=True, color=R, alpha=0.65, lw=0, **kw)
+
+
+def work_area():
+    """The work of one run is the speed of the bowl times the signed area between the bead and the bowl center."""
+    steps = 600
+    paths, work = model.simulate(1, model.FAST, steps, np.random.default_rng(780))
+    t, x = np.linspace(0, 1, steps + 1), paths[:, 0, 0]
+    c = model.center(t, 1)
+    behind = np.append(0, np.cumsum(np.maximum(c - x, 0)[:-1]) / steps)
+    ahead = np.append(0, np.cumsum(np.maximum(x - c, 0)[:-1]) / steps)
+    total = model.L * (behind - ahead)
+    print("work_area: behind", behind[-1], "ahead", ahead[-1], "work", total[-1], "from the energy", work)
+    assert abs(total[-1] - work[0]) < 0.02
+    count, frames = 61, []
+    for k in np.linspace(0, steps, count).astype(int):
+        fig = plt.figure(figsize=(7.2, 3.9), dpi=180, facecolor="white")
+        fig.patches.append(plt.Rectangle((0.012, 0.875), 0.976, 0.105, transform=fig.transFigure, fc="#F5F2FA", ec="none"))
+        at = 0.13
+        for text, color, gap in (("$W=$", bfs.TEXT, 0.012), ("speed", bfs.TEXT, 0.010), (r"$\times$", bfs.TEXT, 0.010), ("(", bfs.TEXT, 0.001),
+                                 ("area behind", F, 0.010), ("$-$", bfs.TEXT, 0.010), ("area ahead", R, 0.001), (")", bfs.TEXT, 0.012),
+                                 (rf"$=\;3\times({behind[k]:.2f}-{ahead[k]:.2f})\;=\;{total[k]:.2f}$", bfs.TEXT, 0)):
+            piece = fig.text(at, 0.930 if text == "$-$" else 0.917, text, ha="left", va="baseline", fontsize=14, color=color)
+            at = piece.get_window_extent().x1 / fig.bbox.width + gap
+        ax = fig.add_axes([0.075, 0.15, 0.50, 0.665])
+        ax.plot(t, c, color=bfs.TEXT, lw=1.6, ls=(0, (4, 3)))
+        s = slice(0, k + 1)
+        lag_area(ax, t[s], (x - c)[s], base=c[s])
+        ax.plot(t[s], x[s], color=bfs.TEXT, lw=1.1)
+        ax.plot([t[k]] * 2, [x[k], c[k]], color=F if x[k] < c[k] else R, lw=2)
+        ax.plot(t[k], x[k], "o", ms=9, color=bfs.TEXT, mec="white", mew=1.2, clip_on=False, zorder=6)
+        ax.set(xlim=(0, 1), ylim=(min(x.min(), 0) - 0.25, 3.25), xticks=[0, 1], yticks=[0, model.L], xlabel=r"time $t/T$", ylabel="position")
+        ax.set_yticklabels(["$0$", "$L$"])
+        ax.text(0.80, 2.82, "bowl center", ha="right", fontsize=12, color=bfs.TEXT)
+        bfs.clean_axes(ax)
+        ax = fig.add_axes([0.68, 0.15, 0.30, 0.665])
+        ax.axhline(0, color=bfs.TEXT, lw=1, ls=(0, (4, 3)))
+        ax.plot(t[s], total[s], color=bfs.TEXT, lw=2.4)
+        ax.plot(t[k], total[k], "o", ms=8, color=bfs.TEXT, mec="white", mew=1.2, clip_on=False, zorder=6)
+        ax.set(xlim=(0, 1), ylim=(total.min() - 0.35, total.max() + 0.35), xticks=[0, 1], xlabel=r"time $t/T$", ylabel="work so far")
+        bfs.clean_axes(ax)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("pm_work_area", frames, [700] + [85] * (count - 2) + [3500], count - 1)
+
+
 def refinement():
-    """The same bead paths read on finer and finer time grids: density of one path, and forward/reverse ratio.
+    """Five bead paths: the signed area that gives their work, and the forward/reverse ratio on finer and finer time grids.
 
     Kernels are Gaussian: forward drift -(x - c) at the start of a step, reversed bead sliding downhill from its end.
     """
-    rng = np.random.default_rng(12)
-    fine, sigma2, n = 2 ** 15, 2.0, 5
-    paths, _ = model.simulate(n, model.FAST, fine, rng)
-    paths, c = paths[:, :, 0], model.center(np.linspace(0, 1, fine + 1), model.FAST)[:, None]
-    dt = 1 / fine
-    work = -(model.L * (paths - c)[:-1] * dt).sum(0)                  # int dU/dt dt
+    fine, sigma2, n = 2 ** 13, 2.0, 5
+    paths, _ = model.simulate(n, model.FAST, fine, np.random.default_rng(FIVE))
+    t = np.linspace(0, 1, fine + 1)
+    paths, c = paths[:, :, 0], model.center(t, model.FAST)[:, None]
+    work = -(model.L * (paths - c)[:-1] / fine).sum(0)                  # int dU/dt dt
+    order = np.argsort(-work)
+    paths, work = paths[:, order], work[order]
     grids = 2 ** np.arange(1, 11)
     dens, ratio = [], []
     for N in grids:
@@ -195,23 +246,39 @@ def refinement():
         dens.append(start - 0.5 * math.log(2 * math.pi) + fwd - N / 2 * math.log(2 * math.pi * sigma2 * h))
         ratio.append(start - end + fwd - bwd)
     dens, ratio = np.array(dens), np.array(ratio)
-    print("work", work.round(3), "ratio at N=1024", ratio[-1].round(3), "log density at N=1024", dens[-1].round(0))
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.8), layout="constrained")
-    colors = [F, C, bfs.PURPLE, bfs.ROSE, R]
-    for i, color in enumerate(colors):
-        axes[0].plot(grids, dens[:, i], "o-", ms=3.5, lw=1.3, color=color)
-        axes[1].plot(grids, ratio[:, i], "o-", ms=3.5, lw=1.3, color=color)
-        axes[1].plot([1450, 2600], [work[i]] * 2, color=color, lw=3, solid_capstyle="butt")
-    axes[0].set_title(r"(a) $\ln \mathcal{P}_F$")
-    axes[1].set_title(r"(b) $\ln \mathcal{P}_F/\mathcal{P}_R$")
-    axes[1].text(2700, work.max() + 0.22, "$W$", ha="right", va="bottom", color=bfs.TEXT)
-    for ax in axes:
-        ax.set_xscale("log", base=2)
-        ax.set(xlabel="number of steps", xticks=[2, 16, 128, 1024], xlim=(1.6, 3000))
-        ax.set_xticklabels(["$2$", "$16$", "$128$", "$1024$"])
-        ax.minorticks_off()
-        bfs.clean_axes(ax)
-    axes[1].set_ylim(min(work.min(), ratio.min()) - 0.8, max(work.max(), ratio.max()) + 0.8)
+    print("work", work.round(3), "ratio at N=1024", ratio[-1].round(3))
+    print("log density at N=16, 128, 1024:", dens[[3, 6, 9]].round(0))
+    fig = plt.figure(figsize=(7.2, 3.9))
+    top, low = 0.86, 0.15
+    lowest, highest = 1.04 * (paths - c).min(), 1.04 * (paths - c).max()
+    step = (top - low) / n
+    for i in range(n):
+        ax = fig.add_axes([0.05, top - (i + 1) * step, 0.36, step])
+        y = (paths - c)[:: fine // 1024, i]
+        ax.axhline(0, color=bfs.TEXT, lw=0.9)
+        lag_area(ax, t[:: fine // 1024], y)
+        ax.plot(t[:: fine // 1024], y, color=bfs.TEXT, lw=0.6)
+        ax.set(xlim=(0, 1), ylim=(lowest, highest))
+        ax.axis("off")
+        ax.patch.set_alpha(0)
+        fig.text(0.030, top - (i + 1) * step - step * lowest / (highest - lowest), f"${i + 1}$", ha="center", va="center", fontsize=13, color=bfs.TEXT)
+    fig.text(0.05, 0.93, "(a) position relative to the bowl", fontsize=12.5, color=bfs.TEXT, va="center")
+    fig.text(0.05, 0.105, "$0$", ha="center", va="center", fontsize=11, color=bfs.MUTED)
+    fig.text(0.41, 0.105, "$1$", ha="center", va="center", fontsize=11, color=bfs.MUTED)
+    fig.text(0.23, 0.055, r"time $t/T$", ha="center", va="center", fontsize=12, color=bfs.TEXT)
+    ax = fig.add_axes([0.50, low, 0.36, top - low])
+    ax.axhline(0, color=bfs.TEXT, lw=1, ls=(0, (4, 3)))
+    for i in range(n):
+        color = F if work[i] > 0 else R
+        ax.plot(grids, ratio[:, i], "o-", ms=3.6, lw=1.5, color=color)
+        ax.plot([1300, 2600], [work[i]] * 2, color=bfs.TEXT, lw=3, solid_capstyle="butt")
+        ax.text(3100, work[i], rf"${i + 1}$: $W={work[i]:.1f}$", ha="left", va="center", fontsize=12, color=bfs.TEXT)
+    ax.set_xscale("log", base=2)
+    ax.set(xlabel="number of steps", xticks=[2, 16, 128, 1024], xlim=(1.6, 2700))
+    ax.set_xticklabels(["$2$", "$16$", "$128$", "$1024$"])
+    ax.minorticks_off()
+    bfs.clean_axes(ax)
+    fig.text(0.50, 0.93, r"(b) log ratio $\ln \mathcal{P}_F/\mathcal{P}_R$", fontsize=12.5, color=bfs.TEXT, va="center")
     save(fig, "pm_refinement")
 
 
@@ -225,7 +292,10 @@ def path_ensembles():
             paths, _ = model.simulate(22, T, steps, rng, reverse=reverse)
             ax.plot(t[::keep] / T, paths[::keep, :, 0], color=color, lw=0.5, alpha=0.28)
         for reverse, color in ((False, F), (True, R)):
-            mean = model.center(t, T) + model.mean_lag(t, T, reverse)
+            lag = model.mean_lag(t, T, reverse)
+            mean = model.center(t, T) + lag
+            ax.fill_between(t / T, model.center(t, T), mean, color=color, alpha=0.38, lw=0)
+            print(name, "reverse" if reverse else "forward", "area", np.trapezoid(lag, t / T))
             ax.plot(t / T, mean, color="white", lw=3.4)
             ax.plot(t / T, mean, color=color, lw=2.4)
         ax.plot(t / T, model.center(t, T), color=bfs.TEXT, lw=1.3, ls=(0, (4, 3)))
@@ -241,6 +311,7 @@ def path_ensembles():
     save(fig, "pm_path_ensembles")
 
 
+FIVE = 48                                                   # five runs with well separated work, one negative
 A, LAMS = 3.0, np.append(np.linspace(0, 6, 100), np.inf)      # the event x > 3, and K = 100 penalties
 
 
@@ -481,7 +552,7 @@ def diffusion():
     animate("pm_diffusion_reverse", frames, [600] + [70] * (count - 2) + [2200], count - 1)
 
 
-FIGURES = dict(refinement=refinement, ais_bridge=ais_bridge, ais_paths=ais_paths, paths=path_ensembles, shift=shift_relax, work=work, diffusion=diffusion)
+FIGURES = dict(area=work_area, refinement=refinement, ais_bridge=ais_bridge, ais_paths=ais_paths, paths=path_ensembles, shift=shift_relax, work=work, diffusion=diffusion)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

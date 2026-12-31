@@ -1,6 +1,6 @@
-"""Generate the flow, split, and training-objective figures of the GFlowNet post.
+"""Generate the ticket, policy, flow, and training-objective figures of the GFlowNet post.
 
-    uv run python scripts/generate_gflownet_flow_figures.py [flows split tb db subtb replay] [--stills]
+    uv run python scripts/generate_gflownet_flow_figures.py [tree soft seven abstract forward backward flows cuts split tb db subtb replay] [--stills]
 
 --stills skips the animations and writes only their still images.
 
@@ -404,6 +404,211 @@ def split():
 
 
 
+# ---------------------------------------------------------------- Part I: the ticket example
+
+LETTER = {**NAME, "s1": "A", "s2": "B"}
+
+
+def tickets(traj, height=3.86):
+    """The ticket graph of Part I. Red marks an object that receives more than its weight."""
+    fig = plt.figure(figsize=(7, height), dpi=170, facecolor="white")
+    ax = panel(fig, [0.0, 0.0, 1.0, 1.0], xlim=(-1.0, 5.05), ylim=(-1.54, 1.80))
+    for i in range(4):
+        draw_flow(ax, i, traj, strands=abs(traj[i] - round(traj[i])) < 1e-6)
+    show = lambda v: f"{v:.1f}".rstrip("0").rstrip(".") if v else "0"
+    at = {("s0", "s1"): (0.56, 0.72), ("s0", "s2"): (0.56, -0.66), ("s1", "x1"): (1.95, 1.32), ("s1", "x2"): (2.17, 0.54),
+          ("s2", "x2"): (2.17, -0.54), ("s2", "x3"): (1.95, -1.24)}
+    edge = {e: 0 for e in EDGES}
+    for (mid, end), v in zip(PATHS, traj):
+        edge["s0", mid] += v
+        edge[mid, end] += v
+    for e, (x, y) in at.items():
+        if edge[e] > 1e-6:
+            ax.text(x, y, f"${show(edge[e])}$", fontsize=14, ha="center", va="center", color=SHADES[0] if "s1" in e else SHADES[3])
+    for s in POS:
+        node(ax, s, f"${show(sum(traj))}$" if s == "s0" else LETTER[s], r=0.24 if s == "s0" else 0.19, size=14, fill="white")
+    ax.text(2 * L + 0.42, 1.66, "arriving", fontsize=12, color=MUTE, ha="left", va="center")
+    ax.text(2 * L + 1.32, 1.66, "weight", fontsize=12, color=MUTE, ha="left", va="center")
+    for x, members in (("x1", [0]), ("x2", [1, 2]), ("x3", [3])):
+        got = sum(traj[i] for i in members)
+        ax.text(2 * L + 0.72, POS[x][1], f"${show(got)}$", fontsize=16, ha="center", va="center",
+                color=INK if abs(got - WEIGHT[x]) < 1e-6 else "#C23D60")
+        ax.text(2 * L + 1.60, POS[x][1], f"${WEIGHT[x]}$", fontsize=16, ha="center", va="center", color=MUTE)
+    return fig
+
+
+TREE, SOFT, SPLIT = [4, 2, 0, 1], [4, 2, 2, 1], [4, 1, 1, 1]
+
+
+def tree():
+    fig = tickets(TREE)
+    fig.savefig(OUT / "gfn_tree.svg", facecolor="white")
+    plt.close(fig)
+
+
+def between(name, start, end, hold):
+    """The same graph while the number of tickets on each route changes."""
+    def frame(t):
+        fig = tickets([a + (b - a) * t for a, b in zip(start, end)])
+        im = canvas(fig)
+        plt.close(fig)
+        return im
+    if STILLS:
+        return frame(1).save(OUT / f"{name}-still.webp", quality=88)
+    ts = list(np.unique(np.round([ease(t) for t in np.linspace(0, 1, 15)], 3)))
+    animate(name, [frame(t) for t in ts], [1600] + [80] * (len(ts) - 2) + [hold], len(ts) - 1, whole=True)
+
+
+def soft():
+    between("gfn_soft", TREE, SOFT, 4000)
+
+
+def seven():
+    between("gfn_seven", SOFT, SPLIT, 4000)
+
+
+# ---------------------------------------------------------------- Part II: the graph and the square of tickets
+
+def abstract():
+    fig = plt.figure(figsize=(7, 3.0), dpi=230, facecolor="white")
+    ax = panel(fig, [0, 0, 1, 1], xlim=(-0.95, 4.75), ylim=(-1.6, 1.85))
+    for e in EDGES:
+        lit = e in (("s0", "s1"), ("s1", "x2"), ("s0", "s2"), ("s2", "x2"))
+        edge_arrow(ax, *e, color=(SHADES[1] if "s1" in e else SHADES[2]) if lit else bfs.NEUTRAL, lw=2.4 if lit else 1.7)
+    for s in POS:
+        node(ax, s, r=0.19, size=14)
+    for x, title in ((0, "start"), (L, "first choice"), (2 * L, "object")):
+        ax.text(x, 1.72, title, ha="center", va="center", fontsize=13, color=MUTE)
+    for s, name, dx, dy, ha in (("s0", "benzene", -0.27, 0, "right"), ("s1", "phenol", 0, 0.34, "center"), ("s2", "toluene", 0, -0.36, "center"),
+                                ("x1", "hydroquinone", 0.3, 0, "left"), ("x2", "p-cresol", 0.3, 0, "left"), ("x3", "p-xylene", 0.3, 0, "left")):
+        ax.text(POS[s][0] + dx, POS[s][1] + dy, name, ha=ha, va="center", fontsize=13, color=MUTE)
+    write(fig, "dag_abstract")
+
+
+# One tile per ticket: (trajectory, x, y, width, height) in the unit square, for the two ways of cutting it.
+BY_CHOICE = [(0, 0, 1 - (k + 1) / 5, 5 / 7, 1 / 5) for k in range(4)] + [(1, 0, 0, 5 / 7, 1 / 5), (2, 5 / 7, 0, 2 / 7, 1 / 2), (3, 5 / 7, 1 / 2, 2 / 7, 1 / 2)]
+BY_OBJECT = [(0, 0, 1 - (k + 1) / 7, 1, 1 / 7) for k in range(4)] + [(1, 0, 0, 1 / 2, 2 / 7), (2, 1 / 2, 0, 1 / 2, 2 / 7), (3, 0, 2 / 7, 1, 1 / 7)]
+assert all(abs(t[3] * t[4] - 1 / 7) < 1e-12 for t in BY_CHOICE + BY_OBJECT)
+
+
+def square(fig, box, tiles, lit=range(4), labels=True, xlim=(-0.24, 1.2), ylim=(-0.2, 1.24)):
+    ax = fig.add_axes(box)
+    ax.set(xlim=xlim, ylim=ylim)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    for i, x, y, w, h in tiles:
+        on = i in lit
+        ax.add_patch(Rectangle((x, y), w, h, fc=SHADES[i] if on else "#ECE7F2", ec="white", lw=1.8, zorder=3))
+        if labels and on:
+            ax.text(x + w / 2, y + h / 2, r"$1/7$", ha="center", va="center", fontsize=13, color="white", zorder=4)
+    return ax
+
+
+def side(ax, a, b, text, where, color=INK):
+    """A measured length along the bottom, top, left or right of the square."""
+    gap = 0.035
+    if where in ("bottom", "top"):
+        y = -gap if where == "bottom" else 1 + gap
+        ax.plot([a + 0.008, b - 0.008], [y, y], color=color, lw=1.6)
+        ax.text((a + b) / 2, y + (-0.03 if where == "bottom" else 0.03), text, ha="center", va="top" if where == "bottom" else "bottom", fontsize=13, color=color)
+    else:
+        x = -gap if where == "left" else 1 + gap
+        ax.plot([x, x], [a + 0.008, b - 0.008], color=color, lw=1.6)
+        ax.text(x + (-0.03 if where == "left" else 0.03), (a + b) / 2, text, ha="right" if where == "left" else "left", va="center", fontsize=13, color=color)
+
+
+def routes(ax, probs, backward):
+    """The graph with the two routes to x2 in color and everything else pale."""
+    for e in EDGES:
+        lit = "x1" not in e and "x3" not in e
+        color = (SHADES[1] if "s1" in e else SHADES[2]) if lit else PALE
+        edge_arrow(ax, *(e[::-1] if backward else e), color=color, lw=2.8 if lit else 1.5)
+        if lit:
+            edge_label(ax, e, f"${tex(probs[e])}$", color=SHADES[0] if "s1" in e else SHADES[3], size=14)
+    start = "x2" if backward else "s0"
+    for s in POS:
+        pale = s in ("x1", "x3")
+        node(ax, s, r=0.175, color=MUTE if pale else INK, fill=INK if s == start else "white")
+
+
+def two_views(name, probs, backward, tiles, line, titles):
+    fig = plt.figure(figsize=(7, 3.75), dpi=230, facecolor="white")
+    ax = panel(fig, [0.0, 0.13, 0.55, 0.77], xlim=(-0.3, 3.0), ylim=(-1.55, 1.55))
+    routes(ax, probs, backward)
+    ax = square(fig, [0.555, 0.135, 0.44, 0.80], tiles, lit=(1, 2))
+    fig.text(0.02, 0.95, titles[0], fontsize=13, va="center", color=INK)
+    fig.text(0.575, 0.95, titles[1], fontsize=13, va="center", color=INK)
+    band(fig, 0.012, 0.10, [line])
+    return fig, ax
+
+
+def forward():
+    fig, ax = two_views("forward_policy", P_F, False, BY_CHOICE,
+                        r"$p_{\mathrm{F}}(x_2)\;=\;\frac57\times\frac15\;+\;\frac27\times\frac12\;=\;\frac17+\frac17\;=\;\frac27$",
+                        ("(a) two routes to $x_2$", "(b) cut by the first choice"))
+    side(ax, 0, 5 / 7, r"$s_1$: $5/7$", "bottom", SHADES[0])
+    side(ax, 5 / 7, 1, r"$s_2$: $2/7$", "bottom", SHADES[3])
+    side(ax, 1 / 5, 1, r"$4/5$", "left", MUTE)
+    side(ax, 0, 1 / 5, r"$1/5$", "left", SHADES[0])
+    side(ax, 0, 1 / 2, r"$1/2$", "right", SHADES[3])
+    side(ax, 1 / 2, 1, r"$1/2$", "right", MUTE)
+    for x, y, s in ((5 / 14, 0.7, "$x_1$"), (6 / 7, 0.75, "$x_3$")):
+        ax.text(x, y, s, fontsize=14, color=MUTE, ha="center", va="center", zorder=5)
+    write(fig, "forward_policy")
+
+
+def backward():
+    fig, ax = two_views("backward_policy", P_B, True, BY_OBJECT,
+                        r"history of $x_2$:\quad via $s_1$: $\;\frac12\times 1=\frac12$\qquad via $s_2$: $\;\frac12\times 1=\frac12$",
+                        ("(a) two histories of $x_2$", "(b) cut by the object"))
+    side(ax, 3 / 7, 1, r"$x_1$: $4/7$", "left", MUTE)
+    side(ax, 2 / 7, 3 / 7, r"$x_3$: $1/7$", "left", MUTE)
+    side(ax, 0, 2 / 7, r"$x_2$: $2/7$", "left", INK)
+    side(ax, 0, 1 / 2, r"$s_1$: $1/2$", "bottom", SHADES[0])
+    side(ax, 1 / 2, 1, r"$s_2$: $1/2$", "bottom", SHADES[3])
+    write(fig, "backward_policy")
+
+
+def cuts():
+    """The seven tiles move from one cut to the other. Their areas stay equal all the way."""
+    def frame(t):
+        tiles = []
+        for (i, x, y, w, h), (_, u, v, p, q) in zip(BY_OBJECT, BY_CHOICE):
+            width = w * (p / w) ** t
+            high = 1 / 7 / width
+            cx, cy = x + w / 2 + (u + p / 2 - x - w / 2) * t, y + h / 2 + (v + q / 2 - y - h / 2) * t
+            if i > 1:                       # swing out to the right so that the tiles pass each other
+                cx += 0.42 * np.sin(np.pi * t)
+                cy = y + h / 2 + (v + q / 2 - y - h / 2) * t**2
+            tiles.append((i, cx - width / 2, cy - high / 2, width, high))
+        fig = plt.figure(figsize=(7, 4.5), dpi=170, facecolor="white")
+        band(fig, 0.885, 0.10, [r"area of a tile:\quad $\frac{w(x)}{Z}\;p_{\mathrm{B}}(\tau\mid x)\;=\;\frac17\;=\;p_{\mathrm{F}}(\tau)$"])
+        ax = square(fig, [0.12, 0.09, 0.76, 0.78], tiles, xlim=(-0.36, 1.50), ylim=(-0.13, 1.02))
+        if t < 1e-6:
+            for a, b, x in ((3 / 7, 1, "x_1$: $4/7"), (2 / 7, 3 / 7, "x_3$: $1/7"), (0, 2 / 7, "x_2$: $2/7")):
+                side(ax, a, b, f"${x}$", "left")
+            side(ax, 0, 1 / 2, r"via $s_1$: $1/2$", "bottom")
+            side(ax, 1 / 2, 1, r"via $s_2$: $1/2$", "bottom")
+        if t > 1 - 1e-6:
+            side(ax, 0, 5 / 7, r"$s_1$: $5/7$", "bottom")
+            side(ax, 5 / 7, 1, r"$s_2$: $2/7$", "bottom")
+            for a, b, s, where in ((1 / 5, 1, r"$x_1$: $4/5$", "left"), (0, 1 / 5, r"$x_2$: $1/5$", "left"),
+                                   (1 / 2, 1, r"$x_3$: $1/2$", "right"), (0, 1 / 2, r"$x_2$: $1/2$", "right")):
+                side(ax, a, b, s, where)
+        if t < 1e-6 or t > 1 - 1e-6:
+            text = "object first, then its history" if t < 0.5 else "first choice, then the object"
+            fig.text(0.5, 0.045, text, ha="center", va="center", fontsize=13.5, color=INK)
+        im = canvas(fig)
+        plt.close(fig)
+        return im
+    if STILLS:
+        frame(0).save("/tmp/cuts0.png")
+        return frame(1).save(OUT / "gfn_cuts-still.webp", quality=88)
+    ts = [float(ease(t)) for t in np.linspace(0, 1, 25)]
+    frames = [frame(t) for t in ts]
+    animate("gfn_cuts", frames + frames[-2:0:-1], [2800] + [65] * 23 + [3200] + [65] * 23, 24, whole=True)
+
+
 def train(rounds=3, collect=2, batch=3, steps=120, lr=0.05, seed=21):
     """TB training on the ticket example with a uniform backward policy and a replay buffer.
 
@@ -534,5 +739,5 @@ def replay():
 
 if __name__ == "__main__":
     plt.rcParams["svg.fonttype"] = "path"
-    for name in [a for a in sys.argv[1:] if a != "--stills"] or ["flows", "split", "tb", "db", "subtb", "replay"]:
+    for name in [a for a in sys.argv[1:] if a != "--stills"] or ["tree", "soft", "seven", "abstract", "forward", "backward", "flows", "cuts", "split", "tb", "db", "subtb", "replay"]:
         globals()[name]()

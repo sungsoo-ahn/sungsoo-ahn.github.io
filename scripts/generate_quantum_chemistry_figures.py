@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import patheffects
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from matplotlib.patches import Arc, Wedge
 
 import blog_figure_style as bfs
 import two_site_model as sites
@@ -652,7 +653,7 @@ def matrices(folder):
     F, S, C, x = d["F"], d["S"], d["C"][:, :1], d["x"] * BOHR
     cmap = LinearSegmentedColormap.from_list("m", ["#7A53EC", "#C9B8FA", "#FFFFFF", "#F6CE8A", "#D08A1E"])
     fig = plt.figure(figsize=(7.2, 2.75))
-    ax = fig.add_axes([0.02, 0.2, 0.32, 0.62])
+    ax = fig.add_axes([0.012, 0.2, 0.30, 0.62])
     parts = d["ao"] * C[:, 0]
     colors = [bfs.TEAL, bfs.TEAL, bfs.AMBER, bfs.AMBER]
     for k in range(4):
@@ -677,16 +678,16 @@ def matrices(folder):
         box.set_title(name, pad=5, fontsize=13)
         return x0 + unit * M.shape[1]
 
-    end = grid(0.405, F, r"$\mathbf{F}$")
+    end = grid(0.378, F, r"$\mathbf{F}$")
     for k in range(4):                           # which function each row belongs to
         y = y0 + size * (3.5 - k) / 4
-        fig.add_artist(plt.Line2D([0.366, 0.397], [y, y], color=colors[k], lw=2, ls="-" if k % 2 == 0 else (0, (2.4, 1.4))))
+        fig.add_artist(plt.Line2D([0.339, 0.370], [y, y], color=colors[k], lw=2, ls="-" if k % 2 == 0 else (0, (2.4, 1.4))))
     end = grid(end + 0.012, C, r"$\mathbf{C}$")
     fig.text(end + 0.018, y0 + size / 2, "$=$", ha="center", va="center", fontsize=15)
     end = grid(end + 0.036, S, r"$\mathbf{S}$")
     end = grid(end + 0.012, C, r"$\mathbf{C}$")
     fig.text(end + 0.008, y0 + size / 2, rf"${float(d['eps'][0]):.2f}$", va="center", fontsize=11)
-    fig.text(0.405, 0.868, "(b) the matrix equation", fontsize=11.5, va="center", color=bfs.TEXT)
+    fig.text(0.378, 0.868, "(b) the matrix equation", fontsize=11.5, va="center", color=bfs.TEXT)
     save(fig, "qc_matrices")
 
 
@@ -744,6 +745,86 @@ def overlaps(folder):
     save(fig, "qc_overlap")
 
 
+def arrows(folder):
+    """One function per atom of H2, drawn as unit arrows whose cosine is the overlap, turned into the two orbitals."""
+    d = np.load(folder / "matrices.npz")
+    F, S, C, x = d["F"], d["S"], d["C"][:, 0], d["x"] * BOHR
+    left, right = np.array([C[0], C[1], 0, 0]), np.array([0, 0, C[2], C[3]])
+    left, right = left / np.sqrt(left @ S @ left), right / np.sqrt(right @ S @ right)
+    s, own, cross = left @ S @ right, left @ F @ left, left @ F @ right
+    low, high = (own + cross) / (1 + s), (own - cross) / (1 - s)
+    plus, minus = (left + right) / np.sqrt(2 + 2 * s), (left - right) / np.sqrt(2 - 2 * s)
+    assert abs(low - d["eps"][0]) < 1e-3
+    print("arrows: overlap", s, "F", own, cross, "energies", low, high)
+    energy = lambda a: low * np.cos(a) ** 2 + high * np.sin(a) ** 2
+    ring = LinearSegmentedColormap.from_list("e", ["#4A2A8C", "#8C6BE8", "#CDBDF7", "#F1ECFD"])
+    half = np.arccos(s) / 2
+    ease = lambda u: (1 - np.cos(np.pi * np.linspace(0, 1, 16))) / 2
+    # angles of the first and the second function, measured from the direction of lowest energy
+    open_ = [(-half - u * (np.pi / 4 - half), half + u * (np.pi / 4 - half)) for u in ease(0)]
+    turn = [(-np.pi / 4 + u * np.pi / 4, np.pi / 4 + u * np.pi / 4) for u in ease(0)]
+    states = [(1, open_[0])] + [(2, a) for a in open_[1:]] + [(3, a) for a in turn[1:]]
+    ao, frames = d["ao"], []
+    tall = max(np.abs(ao @ (np.cos(a) * plus - np.sin(a) * minus)).max() for _, pair in states for a in pair)
+    for i, (stage, angles) in enumerate(states):
+        done = i == len(states) - 1
+        colors = [bfs.PURPLE_STRONG] * 2 if done else [bfs.TEAL, bfs.AMBER]
+        fig = figure(7.2, 3.75)
+        title = {1: "1. One function per atom: they overlap", 2: r"2. Open the arrows to $90^\circ$: $\mathbf{S}$ becomes the identity",
+                 3: r"3. Rotate both arrows: $\mathbf{F}$ becomes diagonal"}[stage]
+        fig.text(0.012, 0.95, title, fontsize=13, color=bfs.TEXT, va="center")
+        ax = fig.add_axes([0.0, 0.0, 0.47, 0.90])
+        ax.set(xlim=(-1.32, 1.62), ylim=(-1.42, 1.42))
+        ax.set_aspect("equal")
+        ax.axis("off")
+        fine = np.linspace(0, 2 * np.pi, 361)
+        for a, b in zip(fine[:-1], fine[1:]):
+            ax.add_patch(Wedge((0, 0), 1.17, np.degrees(a) - 0.3, np.degrees(b) + 0.3, width=0.11, fc=ring((energy(a) - low) / (high - low)), ec="none"))
+        ax.text(1.24, 0, "lowest\nenergy", ha="left", va="center", fontsize=11, color=bfs.TEXT, linespacing=1.15)
+        ax.text(0, 1.23, "highest energy", ha="center", va="bottom", fontsize=11, color=bfs.TEXT)
+        for k, (a, color) in enumerate(zip(angles, colors)):
+            ax.annotate("", (np.cos(a), np.sin(a)), (0, 0), arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.62", color=color, lw=3.2, shrinkA=0, shrinkB=0))
+            side = -1 if k == 0 else 1
+            ax.text(0.62 * np.cos(a) - side * 0.15 * np.sin(a), 0.62 * np.sin(a) + side * 0.15 * np.cos(a), f"${k + 1}$", fontsize=14, color=color, ha="center", va="center")
+        ax.add_patch(Arc((0, 0), 0.52, 0.52, theta1=np.degrees(angles[0]), theta2=np.degrees(angles[1]), color=bfs.MUTED, lw=1.3))
+        ax.text(-0.08, 0, rf"${np.degrees(angles[1] - angles[0]):.0f}^\circ$", fontsize=12, color=bfs.MUTED, ha="right", va="center")
+        waves = [np.cos(a) * plus - np.sin(a) * minus for a in angles]            # the left atom sits at negative angles
+        for k, (wave, color) in enumerate(zip(waves, colors)):
+            ax = fig.add_axes([0.49, 0.475 - 0.44 * k, 0.215, 0.42])
+            y = ao @ wave
+            ax.axhline(0, color=bfs.SPINE, lw=1)
+            ax.fill_between(x, 0, y, color=color, alpha=0.18, lw=0)
+            ax.plot(x, y, color=color, lw=2.4)
+            ax.plot([-0.37, 0.37], [0, 0], "o", color=DARK, ms=5, zorder=5)
+            ax.text(0.02, 0.95, f"${k + 1}$", transform=ax.transAxes, fontsize=14, color=color, va="top")
+            ax.set(xlim=(-2.1, 2.1), ylim=(-1.02 * tall, 1.02 * tall), xticks=[], yticks=[])
+            for side in ax.spines.values():
+                side.set_visible(False)
+        a, b = angles
+        gram = np.array([[1, np.cos(b - a)], [np.cos(b - a), 1]])
+        off = low * np.cos(a) * np.cos(b) + high * np.sin(a) * np.sin(b)
+        fock = np.array([[energy(a), off], [off, energy(b)]])
+        waves = np.array(waves)
+        assert np.allclose(waves @ S @ waves.T, gram, atol=1e-6) and np.allclose(waves @ F @ waves.T, fock, atol=1e-6)
+        for row, (name, M) in enumerate((("S", gram), ("F", fock))):
+            ax = fig.add_axes([0.80, 0.50 - 0.44 * row, 0.19, 0.19 * 7.2 / 3.75])
+            ax.imshow(M, cmap=MATRIX, norm=TwoSlopeNorm(0, -1.2, 1.2))
+            for (p, q), value in np.ndenumerate(M):
+                ax.text(q, p, short(value), ha="center", va="center", fontsize=13, color=bfs.TEXT if abs(value) >= 0.005 else "#B7AEC6")
+            ax.set(xticks=[0, 1], yticks=[0, 1], xticklabels=["1", "2"], yticklabels=["1", "2"])
+            ax.xaxis.tick_top()
+            ax.tick_params(length=0, pad=2, labelsize=10, colors=bfs.MUTED)
+            for side in ax.spines.values():
+                side.set_color(bfs.SPINE)
+            fig.text(0.757, 0.50 - 0.44 * row + 0.095 * 7.2 / 3.75, rf"$\mathbf{{{name}}}$", fontsize=17, color=bfs.TEXT, ha="center", va="center")
+        frames.append(canvas(fig))
+        plt.close(fig)
+    times = [75] * len(states)
+    times[0], times[15], times[-1] = 3000, 2800, 4500
+    animate("qc_arrows", frames, times, len(frames) - 1, quality=88, whole=True)
+    return frames
+
+
 def mixing(folder):
     """The four basis functions of H2 turn into its orbitals while S becomes the identity and F becomes diagonal."""
     d = np.load(folder / "mixing.npz")
@@ -779,7 +860,7 @@ def mixing(folder):
 
 
 FIGURES = dict(bond=bond, shots=shots, applied=applied, clamped=clamped, shared=shared, bounce=bounce, levels=levels, wells=wells, filling=filling, atom=atom, two=two, pair=pair, curves=curves,
-               sphere=sphere, scf=scf, potential=potential, matrices=matrices, overlaps=overlaps, mixing=mixing)
+               sphere=sphere, scf=scf, potential=potential, matrices=matrices, overlaps=overlaps, arrows=arrows, mixing=mixing)
 
 if __name__ == "__main__":
     for name in sys.argv[2:] or FIGURES:

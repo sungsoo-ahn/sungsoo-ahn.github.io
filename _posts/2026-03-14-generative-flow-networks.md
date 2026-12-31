@@ -84,7 +84,7 @@ Let us check this with a simple example. Suppose that we have three objects $$x_
 
 Now suppose that we can only construct an object by following the graph below. Starting from the initial state, we can move to either A or B. From A, we can generate $$x_1$$ or $$x_2$$, whereas from B, we can only generate $$x_3$$. With what probability should we move to A?
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gfn_tree.svg" alt="Six tickets pass through A and one passes through B." class="img-fluid mx-auto d-block" zoomable=true caption="Each ticket has only one route to its destination. The numbers on the branches count tickets. Divide each count by the total leaving its node to get a forward probability." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gfn_tree.svg" alt="Seven strands leave the initial state. Six pass through A, four of them to x₁ and two to x₂. One passes through B to x₃." class="img-fluid mx-auto d-block" zoomable=true caption="Each strand is one ticket, and the numbers on the branches count them. Divide each count by the total leaving its node to get a forward probability. The columns on the right compare the tickets that arrive at each object with its weight." %}
 
 Since six out of the seven tickets correspond to objects reachable through A, we should choose A with probability 6/7. Conditioned on choosing A, we should generate $$x_1$$ with probability 4/6. Hence, the marginal probability of generating $$x_1$$ is $$(6/7)(4/6)=4/7$$, as desired.
 
@@ -94,7 +94,7 @@ This is also the optimal policy of soft RL. There are three trajectories, one fo
 
 What happens if we add an edge from B to $$x_2$$? The target distribution over the three objects remains the same. However, there are now two ways of generating $$x_2$$, one through A and one through B. Soft RL assigns to each trajectory the full weight of its final object, so we now have four trajectories with weights 4, 2, 2, and 1.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gfn_soft.svg" alt="Nine tickets split into six at A and three at B. Each sends two tickets to the middle object, which receives four." class="img-fluid mx-auto d-block" zoomable=true caption="What soft RL samples after we add the edge from B to x₂. Both routes to x₂ carry its full weight of two tickets, so four tickets arrive (in red) instead of two. The total grows from seven to nine." %}
+{% include animation.liquid path="assets/img/blog/gfn_soft.webp" still="assets/img/blog/gfn_soft-still.webp" alt="The graph starts with seven strands. Two more strands grow from the initial state through B to x₂. The total rises from seven to nine, and four tickets arrive at x₂ instead of two." caption="What soft RL samples after we add the edge from B to x₂. The new route also carries the full weight of two tickets, so four tickets arrive at x₂ (in red) instead of two. The total grows from seven to nine." %}
 
 The figure shows the consequence. The two tickets of $$x_2$$ are counted once on the route through A and once more on the route through B. The marginal probability of generating $$x_2$$ becomes $$4/9$$ instead of $$2/7$$, simply because there are two ways of generating it. The other two objects are now generated too rarely. Training longer does not help, since this is the optimum of the soft RL objective.
 
@@ -112,7 +112,7 @@ If we knew $$n(x)$$, we could simply divide it out by using $$R(x)-\log n(x)$$ a
 
 The error came from giving the full weight of $$x_2$$ to both of its trajectories. Instead, we can distribute the two tickets over the two trajectories, one for each trajectory.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gfn_seven.svg" alt="Seven units split into five at A and two at B. Each sends one unit to the middle object." class="img-fluid mx-auto d-block" zoomable=true caption="The same graph after splitting the two tickets of x₂. Each route to x₂ carries one ticket, and the total is seven again. Line widths show the number of tickets, and the numbers at the right count the tickets arriving at each object." %}
+{% include animation.liquid path="assets/img/blog/gfn_seven.webp" still="assets/img/blog/gfn_seven-still.webp" alt="The graph starts with nine strands. Each of the two routes to x₂ shrinks from two strands to one. The total returns to seven, and two tickets arrive at x₂." caption="We start from the nine tickets of soft RL and split the two tickets of x₂. Each route to x₂ now carries one ticket, the total is seven again, and every object receives as many tickets as its weight." %}
 
 Now, five tickets correspond to A and two tickets correspond to B. Conditioned on A and B, the probabilities of generating the middle object are $$1/5$$ and $$1/2$$, respectively. Marginalizing over the two trajectories, we obtain
 
@@ -154,7 +154,11 @@ $$p_\mathrm{F}(x) = \sum_{\tau \in \mathcal{T}(x)} p_\mathrm{F}(\tau)$$
 
 where $$\mathcal{T}(x)$$ is the set of all trajectories that terminate at $$x$$. For p-cresol, the two trajectories are $$s_0 \to s_1 \to x_2$$ through phenol and $$s_0 \to s_2 \to x_2$$ through toluene. In the ticket example each has probability $$1/7$$, so we sample p-cresol with probability $$2/7$$.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_forward_policy.svg" alt="Two paths from the root to x₂ each have probability one seventh." class="img-fluid mx-auto d-block" zoomable=true caption="Follow the arrows from the left. Multiply the forward probabilities along each colored path, then add the two products. Together the paths deliver 2/7 of the probability to x₂. Pale arrows lead to other objects." %}
+We can draw this calculation as a square of area one, where each of the seven tickets is a tile of area $$1/7$$. First, cut the square vertically by the first choice, into a column of width $$5/7$$ for $$s_1$$ and a column of width $$2/7$$ for $$s_2$$. Then cut each column horizontally by the second choice. The area of a piece is its width times its height, i.e., the product of the two probabilities along a path.
+
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_forward_policy.svg" alt="Left: the graph with the two paths to x₂ in purple and teal and their forward probabilities. Right: a unit square cut into a wide column for s₁ and a narrow column for s₂. The lowest fifth of the first column and the lower half of the second column are colored, and each has area one seventh." class="img-fluid mx-auto d-block" zoomable=true caption="(a) Multiply the forward probabilities along each colored path. Pale arrows lead to other objects. (b) The same products as areas. The width of a column is the probability of the first choice, and the height of a piece is the probability of the second choice. The two colored tiles are the two paths to x₂." %}
+
+The purple tile is wide and flat, since we often go to $$s_1$$ but rarely continue to $$x_2$$ from there. The teal tile is narrow and tall. Both have area $$1/7$$, and together they are the probability of $$x_2$$.
 
 ### The Key Difficulty
 
@@ -182,9 +186,11 @@ $$
 q_\mathrm{B}(\tau)=\note{gray}{\frac{w(x)}{Z}}{draw an object}\;\note{amber}{p_\mathrm{B}(\tau\mid x)}{draw its history}.
 $$
 
-Since the probabilities of the histories of each object sum to one, the marginal of this distribution over the objects is the target distribution, as required. The figure shows how we draw the history of p-cresol.
+Since the probabilities of the histories of each object sum to one, the marginal of this distribution over the objects is the target distribution, as required. In terms of the square, this means that we cut it in the opposite order. We first cut it horizontally into one row per object, and then cut each row vertically by its history. The figure shows this for p-cresol.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_backward_policy.svg" alt="From x₂, arrows point left to either parent with probability one half, then to the root with probability one." class="img-fluid mx-auto d-block" zoomable=true caption="Start at x₂ on the right. A uniform backward policy chooses either parent with probability 1/2. Each parent has only one predecessor, so the next step is certain. These probabilities are conditional on having finished at x₂." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_backward_policy.svg" alt="Left: from x₂, arrows point left to either parent with probability one half, then to the initial state with probability one. Right: a unit square cut into rows of height four sevenths, one seventh, and two sevenths for x₁, x₃, and x₂. The row of x₂ is cut into two equal tiles of area one seventh." class="img-fluid mx-auto d-block" zoomable=true caption="(a) Start at x₂ on the right. A uniform backward policy chooses either parent with probability 1/2. Each parent has only one predecessor, so the next step is certain. (b) The height of a row is the probability of the object. The row of x₂ is cut into its two histories." %}
+
+The row of $$x_2$$ has height $$2/7$$, and each of its two histories takes half of the width. This again gives two tiles of area $$2/7\times1/2=1/7$$. The backward policy can cut the row in any way, but it cannot change its height.
 
 ### Flows
 
@@ -208,7 +214,13 @@ $$
 \note{purple}{Z\,p_\mathrm{F}(\tau)}{forward flow} = \note{amber}{f_\mathrm{B}(\tau)}{backward flow}.
 $$
 
-Dividing both sides by $$Z$$ gives $$p_\mathrm{F}(\tau)=q_\mathrm{B}(\tau)$$, which is the condition that we were looking for. A GFlowNet learns to match these two flows, hence the name Generative *Flow* Network.
+Dividing both sides by $$Z$$ gives $$p_\mathrm{F}(\tau)=q_\mathrm{B}(\tau)$$, which is the condition that we were looking for. In the square, the left side cuts by the first choice and the right side cuts by the object. The two distributions are equal if both cuts give every trajectory the same area:
+
+{% include animation.liquid path="assets/img/blog/gfn_cuts.webp" still="assets/img/blog/gfn_cuts-still.webp" alt="Seven tiles of equal area form a unit square, first in three rows for the three objects and then in two columns for the two first choices. The tiles change their shape and position, but not their area." caption="The seven tickets, cut in two ways. The colors show the four trajectories, as in the animation above. First, we choose an object and then its history. Then, we make the first choice and then the second one. Every tile changes its shape but keeps its area of 1/7." %}
+
+The backward policy fixes the areas in the first cut. The forward policy has to find the widths and heights of the second cut that reproduce them. For example, the first column has to hold the five purple tiles, so its width is $$5/7$$.
+
+A GFlowNet learns to match the forward flow to the backward flow, hence the name Generative *Flow* Network.
 
 ### Changing the Split
 

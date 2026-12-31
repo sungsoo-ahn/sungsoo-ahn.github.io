@@ -16,6 +16,7 @@ import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Rectangle
 
 import blog_figure_style as bfs
@@ -584,47 +585,56 @@ def memory():
     save(fig, "ito_memory")
 
 
-def adjoint():
-    """Moving the derivatives from phi to p changes the curves but not the integral (dx = -x dt + sqrt(2) dw)."""
-    x = np.linspace(-6, 6, 24001)
+def adjoint(tau=0.1):
+    """One table p(x) k(y|x) phi(y), summed down its columns or along its rows (dx = -x dt + sqrt(2) dw)."""
+    x = np.linspace(-6, 6, 2401)
+    h = x[1] - x[0]
     m, v = 1.7 * np.exp(-0.15), 1 + (0.3**2 - 1) * np.exp(-0.3)           # the two-peak example at t = 0.15
-    peak = lambda c: np.exp(-(x - c) ** 2 / (2 * v)) / np.sqrt(2 * np.pi * v) / 2
-    p = 0.35 * 2 * peak(-m) + 0.65 * 2 * peak(m)
+    peak = lambda c: np.exp(-(x - c) ** 2 / (2 * v)) / np.sqrt(2 * np.pi * v)
+    p = 0.35 * peak(-m) + 0.65 * peak(m)
     phi = np.exp(-(x - 0.9) ** 2 / (2 * 0.55**2))
+    s2 = 1 - np.exp(-2 * tau)                                             # exact transition density, rows: y, columns: x
+    kernel = np.exp(-(x[:, None] - x[None] * np.exp(-tau)) ** 2 / (2 * s2)) / np.sqrt(2 * np.pi * s2)
+    table = p[None] * kernel * phi[:, None]
+    down, along, before = table.sum(0) * h, table.sum(1) * h, p * phi
+    assert np.allclose(along, phi * (kernel * p[None]).sum(1) * h)
     d = lambda y: np.gradient(y, x)
-    moved_phi, moved_p = -x * d(phi) + d(d(phi)), d(x * p) + d(d(p))
-    products = moved_phi * p, phi * moved_p
-    areas = [np.trapezoid(y, x) for y in products]
-    print("adjoint: areas", areas, "mass", np.trapezoid(p, x), "mass change", np.trapezoid(moved_p, x))
-    assert abs(areas[0] - areas[1]) < 1e-5
-    fig, axes = plt.subplots(2, 2, figsize=(WIDTH, 4.5), layout="constrained", sharex=True)
-    ink = "#8C8199"
-    tops = (((moved_phi, bfs.PURPLE, r"$\mathcal{L}\varphi$"), (p, ink, "$p$")), ((phi, bfs.PURPLE, r"$\varphi$"), (moved_p, ink, r"$\mathcal{L}^{*}p$")))
-    titles = ("(a) Change the function", "(b) Change the density")
-    names = (r"(\mathcal{L}\varphi)\,p", r"\varphi\,(\mathcal{L}^{*}p)")
-    for j in range(2):
-        ax = axes[0, j]
-        ax.axhline(0, color=bfs.SPINE, lw=0.9)
-        for y, color, label in tops[j]:
-            ax.plot(x, y, color=color, lw=2.2)
-            ax.plot([], [], color=color, lw=2.2, label=label)
-        ax.legend(frameon=False, loc="upper left", fontsize=13, handlelength=1.3)
-        bare(ax)
-        ax.set_title(titles[j], loc="left")
-        ax.tick_params(length=0)
-        ax = axes[1, j]
-        y = products[j]
-        ax.fill_between(x, y, where=y > 0, color=bfs.BLUE, alpha=0.4, lw=0)
-        ax.fill_between(x, y, where=y < 0, color=bfs.RED, alpha=0.4, lw=0)
-        ax.axhline(0, color=bfs.SPINE, lw=0.9)
-        ax.plot(x, y, color=bfs.TEXT, lw=1.4)
-        bare(ax)
-        ax.set(xlabel="position $x$", xlim=(-3.2, 3.6), xticks=[-2, 0, 2])
-        ax.set_title(rf"$\int {names[j]}\,dx={areas[j]:.2f}$", loc="left", fontsize=13)
-    low = min(y.min() for y in products)
-    high = max(y.max() for y in products)
-    for ax in axes[1]:
-        ax.set_ylim(low * 1.12, high * 1.2)
+    rates = [np.trapezoid(y, x) for y in ((-x * d(phi) + d(d(phi))) * p, phi * (d(x * p) + d(d(p))))]
+    totals = down.sum() * h, along.sum() * h, before.sum() * h
+    print("adjoint: totals", totals, "rate over tau", (totals[0] - totals[2]) / tau, "limit", rates)
+    assert abs(totals[0] - totals[1]) < 1e-9 and abs(rates[0] - rates[1]) < 1e-3
+    lo, hi, ink = -1.2, 3.4, "#8C8199"
+    fig = plt.figure(figsize=(7.2, 5.0))
+    W, H = 0.43, 0.43 * 7.2 / 5.0
+    X0, Y0 = 0.085, 0.115
+    ax = fig.add_axes([X0, Y0, W, H])
+    cmap = LinearSegmentedColormap.from_list("p", ["#FFFFFF", "#D9CCFB", "#9A7BF0", "#4A2A8C"])
+    keep = (x >= lo) & (x <= hi)
+    ax.imshow(table[np.ix_(keep, keep)], origin="lower", extent=(lo, hi, lo, hi), cmap=cmap, interpolation="bicubic")
+    ax.plot([lo, hi], [lo, hi], color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
+    ax.text(2.55, 2.75, "$y=x$", color=bfs.MUTED, fontsize=12, ha="right", va="bottom")
+    ax.set(xlabel="position now, $x$", ylabel="position a moment later, $y$", xlim=(lo, hi), ylim=(lo, hi), xticks=[-1, 0, 1, 2, 3], yticks=[-1, 0, 1, 2, 3])
+    for s in ax.spines.values():
+        s.set_color(bfs.SPINE)
+    ax.text(-1.05, 3.18, r"$p(x)\,k(y\mid x)\,\varphi(y)$", fontsize=14, color=bfs.TEXT, va="top")
+    top = 1.22 * max(down.max(), along.max(), before.max())
+    for flip, after in ((False, down), (True, along)):
+        ax = fig.add_axes([X0 + W + 0.015, Y0, 0.145, H] if flip else [X0, Y0 + H + 0.02, W, 0.145 * 7.2 / 5.0])
+        fill = ax.fill_betweenx if flip else ax.fill_between
+        fill(x, before, after, where=after >= before, interpolate=True, color=bfs.BLUE, alpha=0.45, lw=0)
+        fill(x, before, after, where=after <= before, interpolate=True, color=bfs.RED, alpha=0.45, lw=0)
+        for y, color, lw in ((before, ink, 1.6), (after, bfs.TEXT, 2.2)):
+            ax.plot(*((y, x) if flip else (x, y)), color=color, lw=lw)
+        ax.set(xlim=(0, top) if flip else (lo, hi), ylim=(lo, hi) if flip else (0, top), xticks=[], yticks=[])
+        for side in ("top", "right") + (("bottom",) if flip else ("left",)):
+            ax.spines[side].set_visible(False)
+        ax.spines["left" if flip else "bottom"].set_color(bfs.SPINE)
+    fig.text(X0, 0.965, "(a) add up each column", fontsize=13, color=bfs.TEXT, va="center")
+    fig.text(X0 + W + 0.015, Y0 + H + 0.045, "(b) add up each row", fontsize=13, color=bfs.TEXT, va="center")
+    fig.text(X0 + W + 0.215, Y0 + H * 0.93, r"both totals are", fontsize=12.5, color=bfs.TEXT, va="center")
+    fig.text(X0 + W + 0.215, Y0 + H * 0.845, r"$\mathbb{E}[\varphi]$ after the step", fontsize=12.5, color=bfs.TEXT, va="center")
+    fig.text(X0 + W + 0.215, Y0 + H * 0.16, r"blue: gain", fontsize=12.5, color=bfs.BLUE, va="center")
+    fig.text(X0 + W + 0.215, Y0 + H * 0.085, r"red: loss", fontsize=12.5, color=bfs.RED, va="center")
     save(fig, "ito_adjoint")
 
 

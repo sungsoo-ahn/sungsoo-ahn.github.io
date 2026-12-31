@@ -10,6 +10,8 @@ import numpy as np
 
 L = 3.0
 FAST, SLOW = 1.0, 20.0
+# Typical samples of 36 beads whose paths stay inside the bowl drawn in the movies.
+SEEDS = {"forward": 296, "reverse": 105, "control": 296}
 
 
 def center(t, T):

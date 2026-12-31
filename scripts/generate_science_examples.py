@@ -3,12 +3,14 @@
 from pathlib import Path
 from math import sqrt
 import blog_figure_style as style
+from latex_outline import outline
 
 OUT = Path(__file__).resolve().parents[1] / "assets/img/blog"
 ink, violet, teal = style.TEXT, style.PURPLE, style.TEAL
 colors = dict(v=violet, t=teal, a="#EAA042", p="#B5A6D4", r="#DE5475")
 parts = []
 add = parts.append
+latex = False  # set to True to draw labels as LaTeX outlines, as in the plots
 
 
 def save(name, height):
@@ -27,8 +29,11 @@ def save(name, height):
     parts.clear()
 
 
-def label(x, y, s, c=ink):
-    add(f'<text x="{x}" y="{y}" fill="{c}">{s}</text>')
+def label(x, y, s, c=ink, size=22):
+    if latex:
+        add(outline(x, y, s, c, size))
+    else:
+        add(f'<text x="{x}" y="{y}" fill="{c}">{s}</text>')
 
 
 def bond(x, y, u, v, c="#BEB1DA", w=4):
@@ -109,46 +114,8 @@ def surfaces():
     save("ec_sites", 300)
 
 
-def paths(name, via_a, via_b):
-    """Draw the ticket example, with via_a and via_b tickets on the routes to x₂."""
-    # Width is proportional to flow. A moving dash shows forward direction.
-    for x, y, u, v, n, c in [
-        (68, 175, 303, 85, 4 + via_a, violet),
-        (68, 175, 303, 265, via_b + 1, teal),
-        (303, 85, 561, 55, 4, violet),
-        (303, 85, 561, 175, via_a, violet),
-        (303, 265, 561, 175, via_b, teal),
-        (303, 265, 561, 295, 1, teal),
-    ]:
-        if not n:
-            continue
-        bond(x, y, u, v, c, 8 * n)
-        add(
-            f'<path d="M{x} {y}L{u} {v}" class="flow" stroke="white" stroke-width="3" stroke-dasharray="10 22"/>'
-        )
-        label((x + u) / 2, (y + v) / 2 - 13 - 4 * n, str(n), c)
-    for x, y, title in [
-        (68, 175, str(5 + via_a + via_b)),
-        (303, 85, "A"),
-        (303, 265, "B"),
-        (561, 55, "x₁"),
-        (561, 175, "x₂"),
-        (561, 295, "x₃"),
-    ]:
-        add(
-            f'<circle cx="{x}" cy="{y}" r="29" fill="white" stroke="{ink}" stroke-width="3"/>'
-        )
-        label(x, y + 8, title)
-    for y, n, target in [(55, 4, 4), (175, via_a + via_b, 2), (295, 1, 1)]:
-        # Rose marks a count that differs from the target weight.
-        label(650, y + 8, str(n), ink if n == target else colors["r"])
-    save(name, 350)
-
-
 if __name__ == "__main__":
     lattices()
     pores()
+    latex = True
     surfaces()
-    paths("gfn_tree", 2, 0)
-    paths("gfn_soft", 2, 2)  # Soft RL gives both routes the full weight.
-    paths("gfn_seven", 1, 1)

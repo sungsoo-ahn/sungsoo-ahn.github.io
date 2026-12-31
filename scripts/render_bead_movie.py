@@ -22,10 +22,10 @@ FRAMES = 31
 first, last = (int(args[2]), int(args[3])) if len(args) > 2 else (0, FRAMES - 1)
 OUT.mkdir(parents=True, exist_ok=True)
 BEADS, SUB = 36, 20
-HEIGHT, RADIUS, BEAD = 0.17, 3.7, 0.17
+HEIGHT, RADIUS, BEAD = 0.14, 4.15, 0.18
 COLOR = {"forward": "#16877F", "reverse": "#D08A1E", "control": "#5F6ED8"}[KIND]
 
-rng = np.random.default_rng({"forward": 3, "reverse": 5, "control": 3}[KIND])
+rng = np.random.default_rng(model.SEEDS[KIND])
 paths, _ = model.simulate(BEADS, model.FAST, (FRAMES - 1) * SUB, rng, reverse=KIND == "reverse",
                           control=model.L / model.FAST if KIND == "control" else 0.0, dim=2)
 paths = paths[::SUB]
@@ -82,7 +82,7 @@ shell.parent = bowl
 rim = material("rim", "#5B3A8C", rough=0.3)
 ring(RADIUS, HEIGHT * RADIUS**2, 0.045, rim, bowl)
 thin = material("thin", "#7A53EC", rough=0.4)
-for r in (1.2, 2.4):
+for r in (1.35, 2.7):
     ring(r, HEIGHT * r * r, 0.014, thin, bowl)
 
 bead_mat = material("bead", COLOR, rough=0.22, emit=0.06)
@@ -110,9 +110,9 @@ world.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
 world.node_tree.nodes["Background"].inputs[1].default_value = 0.8
 
 cam = bpy.data.cameras.new("cam")
-cam.type, cam.ortho_scale = "ORTHO", 11.4
+cam.type, cam.ortho_scale = "ORTHO", 12.2
 camo = bpy.data.objects.new("cam", cam)
-target = Vector((model.L / 2, 0, 0.95))
+target = Vector((model.L / 2, 0, 1.25))
 camo.location = target + Vector((0, -1.0, 0.62)) * 18
 camo.rotation_euler = (target - camo.location).to_track_quat("-Z", "Y").to_euler()
 bpy.context.collection.objects.link(camo)

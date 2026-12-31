@@ -1,14 +1,13 @@
-"""Original SVG diagrams for the seven-ticket example. Run from the repo root.
+"""Draw the four construction histories of the GFlowNet post. Run from the repo root.
 
-Flows and training objectives are drawn by generate_gflownet_flow_figures.py.
+All other figures of the post are drawn by generate_gflownet_flow_figures.py.
 """
 
-from fractions import Fraction
 from math import hypot
 from pathlib import Path
-from html import escape
 
 import blog_figure_style as bfs
+from latex_outline import outline
 
 OUT = Path("assets/img/blog/gflownet")
 INK, MUTE, V, T = bfs.TEXT, bfs.MUTED, bfs.PURPLE, bfs.TEAL
@@ -37,9 +36,7 @@ text {{font-family:Arial,Helvetica,sans-serif;font-weight:600;text-anchor:middle
         ]
 
     def text(self, x, y, value, color=INK, size=25):
-        self.items.append(
-            f'<text x="{x}" y="{y + size * 0.33:.1f}" fill="{color}" font-size="{size}">{escape(str(value))}</text>'
-        )
+        self.items.append(outline(x, y + size * 0.33, value, color, size))
 
     def box(self, x, y, w, h, fill, r=14):
         self.items.append(
@@ -135,59 +132,6 @@ def molecules():
     d.save("dag_molecules")
 
 
-def graph(mode):
-    d = Drawing(455 if mode in ("forward_policy", "backward_policy") else 380)
-    back = mode == "backward_policy"
-    policy = back or mode == "forward_policy"
-    totals = [7] + [sum(n for i, j, n in ROUTES if i == k) for k in (1, 2)] + WEIGHTS
-    assert [sum(n for i, j, n in ROUTES if j == k) for k in (3, 4, 5)] == WEIGHTS
-    for x, title in zip(
-        [68, 287, 536],
-        ["Root", "Parent", "Start at x₂"]
-        if back
-        else ["Start", "First choice", "Object"],
-    ):
-        d.text(x, 24, title, MUTE, 22)
-    pts = POS.copy()
-    if mode == "dag_abstract":
-        pts[3:] = [(476, y) for x, y in pts[3:]]
-    for i, j, n in [(0, 1, totals[1]), (0, 2, totals[2])] + ROUTES:
-        c = V if (i or j) == 1 else T
-        active = not (policy or mode == "dag_abstract") or j not in (3, 5)
-        a, b = pts[i], pts[j]
-        if back:
-            a, b = b, a
-        inactive = LIGHT if policy else bfs.NEUTRAL
-        d.arrow(a, b, c if active else inactive, animate=active and policy)
-        if policy and active:
-            p = Fraction(n, totals[j if back else i])
-            x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-            d.box(x - 32, y - 20, 64, 40, WHITE)
-            d.text(x, y, p, bfs.PURPLE_STRONG if c == V else T)
-    for i, (x, y) in enumerate(pts):
-        c = [INK, V, T, INK, INK, INK][i]
-        if policy and i in (3, 5):
-            c = MUTE
-        d.node(x, y, NAMES[i], c, fill=c if i == (4 if back else 0) else WHITE)
-        if mode == "dag_abstract" and i >= 3:
-            d.text(593, y, PRODUCTS[i - 3], MUTE, 21)
-    if policy:
-        d.box(18, 378, 644, 65, bfs.PURPLE_SOFT)
-        if back:
-            d.text(178, 410, "Via s₁   1/2 × 1 = 1/2", bfs.PURPLE_STRONG, 24)
-            d.box(339, 390, 2, 40, bfs.SPINE)
-            d.text(502, 410, "Via s₂   1/2 × 1 = 1/2", T, 24)
-        else:
-            d.text(340, 410, "(5/7 × 1/5) + (2/7 × 1/2) = 2/7")
-    d.save(mode)
-
-
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     molecules()
-    for mode in (
-        "dag_abstract",
-        "forward_policy",
-        "backward_policy",
-    ):
-        graph(mode)
