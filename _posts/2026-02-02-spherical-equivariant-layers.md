@@ -88,7 +88,17 @@ First, note that the composition of two rotations is again a rotation, and the c
 
 A group only tells us how rotations combine with each other. We also need to describe what a rotation does to an object, such as the position of an atom. This is the role of a *group action*, which describes how a group transforms the elements of some space $$X$$. For each group element $$g \in G$$ and each point $$x \in X$$, the action produces a transformed point $$g \cdot x \in X$$.
 
-Coming back to our requirement, transforming an object twice should be the same as transforming it once by the composition. The action must therefore satisfy two properties: the identity element does nothing ($$e \cdot x = x$$), and composing group elements before acting is the same as acting sequentially ($$(g_1 \cdot g_2) \cdot x = g_1 \cdot (g_2 \cdot x)$$). For example, $$SO(3)$$ acts on 3D space by rotating vectors: $$R \cdot \mathbf{v} = R\mathbf{v}$$. The features of a neural network are vectors, so we are mainly interested in actions that multiply a vector by a matrix. These are called representations.
+Coming back to our requirement, transforming an object twice should be the same as transforming it once by the composition. The action must therefore satisfy two properties: the identity element does nothing ($$e \cdot x = x$$), and composing group elements before acting is the same as acting sequentially ($$(g_1 \cdot g_2) \cdot x = g_1 \cdot (g_2 \cdot x)$$). For example, $$SO(3)$$ acts on 3D space by rotating vectors: $$R \cdot \mathbf{v} = R\mathbf{v}$$.
+
+Let us check the second property on a molecule $$\mathbf{x}$$, where a rotation acts on the position of every atom.
+
+$$\note{gray}{R_1\cdot(R_2\cdot\mathbf{x})}{two turns} = \note{gray}{(R_1R_2)\cdot\mathbf{x}}{one turn}$$
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_compose.webp" still="assets/img/blog/eq_compose-still.webp" alt="Top row: a molecule x is turned by R two, which is 50 degrees, and the result is turned by R one, which is 80 degrees. Bottom row: the same molecule is turned once by the composed rotation R one R two, which is 130 degrees. The two molecules at the right end have the same orientation." caption="Rotating a molecule twice or once. Top: we first apply \(R_2\) and then \(R_1\). Bottom: we apply the composed rotation \(R_1R_2\). The arcs show how far atom 1 has turned in each step." %}
+
+In the top row, the molecule turns by $$50^\circ$$ and then by $$80^\circ$$. In the bottom row, it turns once by $$130^\circ$$. Atoms 1 and 2 end up in the same place, which is the requirement we started with. Note that $$R_1R_2$$ applies $$R_2$$ first. The order makes no difference in the plane, as in this figure, but in three dimensions it generally does.
+
+So far, the rotations acted on positions. The features of a neural network are also vectors, so we are mainly interested in actions that multiply a vector by a matrix. These are called representations.
 
 ### Group Representations
 
@@ -113,55 +123,69 @@ If we predict both the energy $$E$$ and the force $$\mathbf{v}$$ on one atom, we
 
 $$\begin{bmatrix} E \\ \mathbf{v} \end{bmatrix} \;\mapsto\; \begin{bmatrix} 1 & 0 \\ 0 & R \end{bmatrix} \begin{bmatrix} E \\ \mathbf{v} \end{bmatrix}$$
 
+The following figure shows this matrix for a molecule with a force $$\mathbf{v}$$ on its dark atom. We look at the molecule from above and turn it in the plane of the page, so $$R$$ is a rotation around the third axis, which points toward us.
+
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_represent.webp" still="assets/img/blog/eq_represent-still.webp" alt="Left: a molecule with a force arrow on its dark atom turns in the plane, and colored bars show the two components of the arrow along the fixed axes 1 and 2. Right: a four by four matrix times the upright feature gives the turned feature. The matrix has a one by one block equal to one for the energy and a three by three rotation block for the force. The energy does not change while the force components do." caption="One rotation acting on the energy and the force. Left: the force \(\mathbf{v}\) turns with the molecule, and the bars show its components along the fixed axes 1 and 2. Right: the matrix \(D(R)\) multiplies the feature of the upright molecule and gives the feature of the turned one. The two outlined blocks are \(1\) for the energy and \(R\) for the force. Purple is positive and amber is negative. The numbers are made up for illustration." %}
+
+The column on the right lists the energy and the three components of the force after the rotation. The entries $$v_1$$ and $$v_2$$ are what the two bars on the left show. After a quarter turn, for example, the force $$(0.80, 0.35, 0.40)$$ has become $$(-0.35, 0.80, 0.40)$$. The energy stays at $$-0.60$$ throughout, since its block of the matrix is always $$1$$. The entries outside the two blocks are always zero, so the energy never mixes with the force.
+
 Here, we knew how to split the four numbers into a scalar and a vector because we chose the two quantities ourselves. How would we find such a split for features computed from the geometry of a molecule?
 
 ### Circular Harmonics
 
-Suppose an atom has two identical neighbors at equal distances on opposite sides of it. For simplicity, let us place all three atoms in the plane. If the direction to one neighbor is $$(x,y)=(\cos\phi,\sin\phi)$$, the direction to the other is $$(-x,-y)$$. Adding these directions gives zero whether the atoms lie along a horizontal, vertical, or diagonal line. How can we keep track of the orientation of the line?
+To answer this question, let us look at how features computed from a direction respond to a rotation. We start with a single neighbor $$j$$ of atom $$i$$. For simplicity, let us stay in the plane, where a rotation is given by one angle. If the neighbor is at the angle $$\phi$$, measured counterclockwise from the horizontal axis, its direction is $$(x,y)=(\cos\phi,\sin\phi)$$. Rotating the molecule by $$\alpha$$ changes the angle to $$\phi+\alpha$$, and the addition formulas give
 
-One idea is to use the three products $$x^2,xy,y^2$$. Reversing the direction leaves all three unchanged, so the two neighbors now contribute equally. The squares tell us whether the line is closer to horizontal or vertical. The product $$xy$$ distinguishes the two diagonals, which have the same squared coordinates.
+$$\note{gray}{\begin{bmatrix} \cos(\phi+\alpha) \\ \sin(\phi+\alpha) \end{bmatrix}}{rotated direction} = \note{purple}{\begin{bmatrix} \cos\alpha & -\sin\alpha \\ \sin\alpha & \cos\alpha \end{bmatrix}}{representation} \note{gray}{\begin{bmatrix} \cos\phi \\ \sin\phi \end{bmatrix}}{direction}.$$
 
-What happens to these three numbers when we rotate the molecule? For example, rotating by $$\alpha$$ takes $$x^2$$ to
+Hence, the direction transforms by a representation of the group of planar rotations $$SO(2)$$, namely the $$2\times 2$$ rotation matrix. This is the planar version of the force example.
 
-$$(x\cos\alpha-y\sin\alpha)^2 = x^2\cos^2\alpha - 2xy\sin\alpha\cos\alpha + y^2\sin^2\alpha.$$
+Now let us compute a different feature from the same arrow. If we drop a vertical line from its tip to the horizontal axis, we obtain a right triangle with legs $$x$$ and $$y$$. Its signed area is $$\frac{1}{2}xy=\frac{1}{2}\cos\phi\sin\phi$$, which is negative when $$x$$ and $$y$$ have opposite signs. How does the area change when we rotate the molecule?
 
-Even the first entry depends on all three products. But we already know one combination that is unchanged by rotation, namely $$x^2+y^2$$. If we also take the difference of the squares, the double-angle formulas give us
+The double-angle formula tells us that the area is $$\frac{1}{4}\sin(2\phi)$$. After the rotation, it becomes
 
-$$
-\begin{aligned}
-x^2+y^2 &= 1,\\
-x^2-y^2 &= \cos(2\phi),\\
-2xy &= \sin(2\phi).
-\end{aligned}
-$$
+$$\tfrac{1}{4}\sin\bigl(2(\phi+\alpha)\bigr) = \tfrac{1}{4}\bigl(\cos(2\alpha)\,\sin(2\phi) + \sin(2\alpha)\,\cos(2\phi)\bigr).$$
 
-The first number stays fixed, and the last two form a vector that rotates by $$2\alpha$$ when the molecule rotates by $$\alpha$$. This factor of two makes sense. After a half turn the neighbors exchange places, so the line has returned to its original orientation. The vector $$(\cos(2\phi),\sin(2\phi))$$ has made one full turn.
+The right-hand side contains $$\cos(2\phi)$$, which we cannot compute from the area alone. For example, the area is zero at both $$\phi=0^\circ$$ and $$\phi=90^\circ$$. If we turn each arrow by $$45^\circ$$, the first area becomes $$1/4$$ and the second becomes $$-1/4$$. To predict what a rotation does to $$\sin(2\phi)$$, we also need to keep $$\cos(2\phi)$$. The two together transform as
 
-If you are familiar with Fourier series, you may recognize this pair as the real and imaginary parts of the **circular harmonic** $$e^{2i\phi}$$. More generally, the functions $$e^{im\phi}$$ for integer $$m$$ form a Fourier basis on the unit circle $$S^1$$. What we just saw for $$m=2$$ happens separately at every frequency.
+$$\begin{bmatrix} \cos(2(\phi+\alpha)) \\ \sin(2(\phi+\alpha)) \end{bmatrix} = \note{purple}{\begin{bmatrix} \cos 2\alpha & -\sin 2\alpha \\ \sin 2\alpha & \cos 2\alpha \end{bmatrix}}{a new representation} \begin{bmatrix} \cos(2\phi) \\ \sin(2\phi) \end{bmatrix}.$$
 
-There is another way to see the same pair of numbers. Start with the neighbors on the horizontal axis and draw the wave $$\cos(2\phi)$$ around the central atom. Its two maxima point toward the two neighbors. If we turn the molecule by $$\alpha$$, the wave that follows the neighbors is $$\cos(2(\phi-\alpha))$$.
+This is the same law as for the direction, except that the angle of the matrix is $$2\alpha$$. The following figure shows the direction, the area, and the new pair while the neighbor moves once around atom $$i$$.
 
-For a general frequency $$m$$, the addition formula gives
+{% include animation.liquid loading="lazy" path="assets/img/blog/eq_triangle.webp" still="assets/img/blog/eq_triangle-still.webp" alt="Left: an arrow from atom i to neighbor j turns counterclockwise, with a shaded right triangle between the arrow and the horizontal axis. Middle: the signed area of the triangle against the angle, a wave with two periods in one turn. Right: the pair cosine two phi and sine two phi drawn as an arrow, which makes two turns while the neighbor makes one. Its height follows the area." caption="How does the area under an arrow change when the arrow turns? Left: the direction to neighbor \(j\) and the triangle it forms with the horizontal axis (purple for positive area, amber for negative). Middle: the area at each angle \(\phi\). Right: the pair \((\cos 2\phi,\sin 2\phi)\) drawn as an arrow. Its height, the colored bar, is four times the area." %}
+
+The curve in the middle goes through two full periods while the neighbor goes around once. For example, the area is $$1/4$$ at $$\phi=45^\circ$$ and again at $$\phi=225^\circ$$, where the arrow on the left points the opposite way and $$x$$ and $$y$$ are both negative. The arrow on the right makes two full turns. Its height is $$\sin(2\phi)$$, i.e., four times the area. The area is thus one component of a vector that turns twice as fast as the molecule.
+
+There is nothing special about the factor of two. For every integer $$m\geq 1$$, the pair $$(\cos(m\phi),\sin(m\phi))$$ transforms as
+
+$$\begin{bmatrix} \cos(m(\phi+\alpha)) \\ \sin(m(\phi+\alpha)) \end{bmatrix} = \begin{bmatrix} \cos m\alpha & -\sin m\alpha \\ \sin m\alpha & \cos m\alpha \end{bmatrix} \begin{bmatrix} \cos(m\phi) \\ \sin(m\phi) \end{bmatrix},$$
+
+so each frequency $$m$$ gives a representation of $$SO(2)$$. The direction is the case $$m=1$$, and the area belongs to $$m=2$$. For $$m=0$$, the cosine is the constant one and we obtain the trivial representation. These functions are called the **circular harmonics**. They are the real and imaginary parts of $$e^{im\phi}$$, and you may recognize them as the Fourier basis on the unit circle $$S^1$$.
+
+So far, $$\phi$$ was the angle of one neighbor. Since the circular harmonics form a basis, we can also use them to describe an arbitrary function on the circle, with $$\phi$$ standing for any direction around the atom. What happens when we rotate such a function? Suppose we turn the wave $$\cos(m\phi)$$ by $$\alpha$$. The value we see in the direction $$\phi$$ is the one that used to be at $$\phi-\alpha$$, and the addition formula gives
 
 $$\cos\bigl(m(\phi - \alpha)\bigr) = \cos(m\alpha)\,\cos(m\phi) + \sin(m\alpha)\,\sin(m\phi).$$
 
-For $$m=2$$, the coefficients are exactly the pair $$(\cos(2\alpha),\sin(2\alpha))$$ we obtained from the coordinates of a neighbor. For any $$m$$, we only need the cosine and sine of that frequency to express the rotated wave. If we start with $$a\cos(m\phi)+b\sin(m\phi)$$, the coefficients transform as
+The rotated wave is a combination of the two original waves with the same frequency, and no other frequency appears. If we start with $$a\cos(m\phi)+b\sin(m\phi)$$, the coefficients transform as
 
-$$\begin{bmatrix} a \\ b \end{bmatrix} \mapsto \begin{bmatrix} \cos m\alpha & -\sin m\alpha \\ \sin m\alpha & \cos m\alpha \end{bmatrix} \begin{bmatrix} a \\ b \end{bmatrix}.$$
+$$\begin{bmatrix} a \\ b \end{bmatrix} \mapsto \begin{bmatrix} \cos m\alpha & -\sin m\alpha \\ \sin m\alpha & \cos m\alpha \end{bmatrix} \begin{bmatrix} a \\ b \end{bmatrix},$$
 
-This gives us a real representation of the group of planar rotations $$SO(2)$$ for each $$m\geq 1$$. For $$m=0$$, the wave is constant and we obtain the trivial representation.
+which is the same matrix as before. To see this in a figure, we first need to draw a wave around the circle.
 
 How do we draw a function $$f(\phi)$$ on the circle? Starting at the center, look to the right and turn counterclockwise by $$\phi$$. In that direction, draw a line of length $$r = \lvert f(\phi)\rvert$$. Color it purple if $$f(\phi)$$ is positive and amber if it is negative. Where $$f(\phi)=0$$, the curve passes through the center. Repeating this for all directions gives the colored lobes in the figure.
 
 For example, take $$f(\phi)=\cos\phi$$. At $$\phi=120^\circ$$, we have $$\cos(120^\circ)=-1/2$$. The amber lobe therefore extends halfway from the center to the unit circle in that direction.
 
-Now let us keep the direction $$\phi$$ fixed and turn the wave by $$\alpha$$. The value we see in that direction is the one that used to be at $$\phi-\alpha$$. Each row shows a different frequency $$m$$. The two middle columns show the cosine and sine waves scaled by $$a=\cos(m\alpha)$$ and $$b=\sin(m\alpha)$$, respectively. Adding their signed values at the same $$\phi$$ gives the value of the rotated wave on the left.
+Now let us turn the wave by $$\alpha$$. Each row shows a different frequency $$m$$. The two middle columns show the cosine and sine waves scaled by $$a=\cos(m\alpha)$$ and $$b=\sin(m\alpha)$$, respectively. Adding their signed values at the same $$\phi$$ gives the value of the rotated wave on the left.
 
 {% include animation.liquid loading="lazy" path="assets/img/blog/eq_circle.webp" still="assets/img/blog/eq_circle-still.webp" alt="At 120 degrees counterclockwise from the right, the cosine wave reaches halfway to the unit circle in amber, giving minus one half. For m equal to 1, 2, and 3, the rotated wave is the sum of the scaled cosine and sine waves. The coefficient arrow turns m times as fast." caption="Turning a wave by \(\alpha\). The angle \(\phi\) selects a direction. The radius gives the magnitude of the wave in that direction, and the color gives its sign (purple for positive, amber for negative). As the wave on the left turns by \(\alpha\), the coefficient vector \((a,b)\) on the right turns by \(m\alpha\)." %}
 
 ### Irreducible Representations
 
-Let us return to the three products we computed for each neighbor. We found a change of basis that separates them into two groups that transform independently.
+Let us return to our question of how to split a feature. The area used one product of the two coordinates. Suppose we compute all three products $$x^2$$, $$xy$$, and $$y^2$$ from the direction to a neighbor. What happens to these three numbers when we rotate the molecule? For example, rotating by $$\alpha$$ takes $$x^2$$ to
+
+$$(x\cos\alpha-y\sin\alpha)^2 = x^2\cos^2\alpha - 2xy\sin\alpha\cos\alpha + y^2\sin^2\alpha.$$
+
+Even the first entry depends on all three products. However, we already know combinations that behave in a simpler way. The sum $$x^2+y^2=1$$ does not change at all, and the circular harmonics for $$m=2$$ are $$\cos(2\phi)=x^2-y^2$$ and $$\sin(2\phi)=2xy$$. This gives us a change of basis that separates the three products into two groups that transform independently.
 
 $$
 \underbrace{\begin{bmatrix} 1&0&1 \\ 1&0&-1 \\ 0&2&0 \end{bmatrix}}_{P}
@@ -170,7 +194,7 @@ $$
 \begin{bmatrix}1\\\cos(2\phi)\\\sin(2\phi)\end{bmatrix}
 $$
 
-The matrix $$P$$ is invertible, so we have kept all the information in the three products. For our two opposite neighbors, summing the new features gives $$(2,2\cos(2\phi),2\sin(2\phi))$$. The first entry counts the neighbors, and the last two specify the orientation of the line through them. The same $$P$$ works for every rotation angle.
+The matrix $$P$$ is invertible, so we have kept all the information in the three products. The same $$P$$ works for every rotation angle.
 
 Could we split the last two entries further? Over the real numbers, this would require a line in the two-dimensional feature space that every rotation preserves. But turning the molecule by $$45^\circ$$ turns this pair by $$90^\circ$$, taking any line to a perpendicular one. Thus, the two entries must stay together.
 
@@ -193,7 +217,7 @@ Every finite-dimensional continuous representation of $$SO(3)$$ decomposes into 
 
 ### Spherical Harmonics
 
-Let us return to the two opposite neighbors, this time in three dimensions. Write the relative displacement as its length times a unit direction $$\hat{\mathbf{r}}=(x,y,z)$$. We now have six quadratic products $$x^2,y^2,z^2,xy,yz,xz$$. As on the circle, one combination is constant, namely $$x^2+y^2+z^2=1$$. What happens to the other five?
+Let us repeat the same steps in three dimensions. Write the relative displacement as its length times a unit direction $$\hat{\mathbf{r}}=(x,y,z)$$. We now have six quadratic products $$x^2,y^2,z^2,xy,yz,xz$$. As on the circle, one combination is constant, namely $$x^2+y^2+z^2=1$$. What happens to the other five?
 
 Look at the degree-two row in the figure below. The three cross terms appear alongside two combinations of squares, $$3z^2-1$$ and $$x^2-y^2$$. These five functions transform together under 3D rotations, just as $$\cos(2\phi)$$ and $$\sin(2\phi)$$ did under planar rotations. They are examples of **spherical harmonics**, the analogue of circular harmonics on the unit sphere $$S^2$$.
 
@@ -299,7 +323,7 @@ Going back to the message passing layer, evaluating the spherical harmonics at t
 
 Recall that in our message passing layer, atom $$i$$ adds the messages it receives from its neighbors. For a simple example, suppose each neighbor $$j$$ sends the degree-one feature $$Y^{(1)}(\hat{\mathbf{r}}_{ij})$$. Up to a common scale and the ordering of the coordinates, this is just an arrow pointing from $$i$$ to $$j$$.
 
-Recall our two neighbors on opposite sides of atom $$i$$. Their degree-one arrows cancel, giving the zero vector. We could never obtain this vector by evaluating $$Y^{(1)}$$ at a single unit direction. If the neighbors instead send degree-two features, we get twice the contribution of either neighbor, since reversing a direction leaves all five quadratic functions unchanged.
+Suppose atom $$i$$ has two neighbors whose directions form a right angle. The sum of their arrows points halfway between them and is longer than either arrow by a factor of $$\sqrt{2}$$. We could never obtain this vector by evaluating $$Y^{(1)}$$ at a single unit direction, since all of those arrows have the same length.
 
 How does the sum transform when we rotate the molecule? Let us fix $$\ell$$ and add the $$2\ell+1$$ components of the messages entry by entry. Rotating the molecule multiplies every message by the same matrix, so we can factor it out of the sum.
 
@@ -373,7 +397,7 @@ When we rotate the two vectors, all four products change. We are looking for com
 - Summing the diagonal entries gives the **dot product** $$x_1 y_1 + x_2 y_2$$, which vanishes when the two vectors are orthogonal. For example, if $$\mathbf{x}$$ is a constant force and $$\mathbf{y}$$ is a displacement, their dot product is the work done by the force.
 - Taking the difference of the off-diagonal entries gives $$x_1 y_2 - x_2 y_1$$, the **signed area** of the parallelogram spanned by the two vectors. This quantity is negative when $$\mathbf{y}$$ is clockwise from $$\mathbf{x}$$ and vanishes for parallel vectors. If $$\mathbf{x}$$ is a lever arm and $$\mathbf{y}$$ is a force, it gives the component of the torque perpendicular to the plane.
 
-Both quantities are invariant to a simultaneous rotation of the two vectors in the plane. The remaining two degrees of freedom have a familiar interpretation as well. The pair $$x_1 y_1 - x_2 y_2$$ and $$x_1 y_2 + x_2 y_1$$ rotates by twice the rotation angle, just as we saw for $$m=2$$ on the circle. In fact, setting both vectors equal to $$(x,y)$$ gives us exactly the pair $$(x^2-y^2,2xy)$$ from our example with two opposite neighbors.
+Both quantities are invariant to a simultaneous rotation of the two vectors in the plane. The remaining two degrees of freedom have a familiar interpretation as well. The pair $$x_1 y_1 - x_2 y_2$$ and $$x_1 y_2 + x_2 y_1$$ rotates by twice the rotation angle, just as we saw for $$m=2$$ on the circle. In fact, setting both vectors equal to $$(x,y)$$ gives us exactly the pair $$(x^2-y^2,2xy)$$ from the circle.
 
 We would like to find a similar grouping in three dimensions. The sum of the diagonal entries is still the dot product, and we can take the difference of the off-diagonal entries for each of the three pairs of axes. These three differences form the cross product $$\mathbf{x} \times \mathbf{y}$$, which transforms as a vector under 3D rotations.
 

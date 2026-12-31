@@ -250,6 +250,190 @@ def circle(_, n=90):
     animate("eq_circle", frames, [110] * n, n // 9, quality=80)
 
 
+BOND = np.array([[0.0, 1.0], [1.02, -0.05]])                              # the two light atoms of the flat molecule, seen from the dark one
+
+
+def flat(over, center, angle, size=0.46, names=True):
+    """The molecule of the opening figure, drawn flat and turned about its dark atom."""
+    c, s = np.cos(angle), np.sin(angle)
+    center, atoms = np.asarray(center, float), size * BOND @ np.array([[c, s], [-s, c]])
+    for k, atom in enumerate(atoms):
+        over.plot(*np.array([center, center + atom]).T, color="#B9B0C9", lw=5, zorder=5, solid_capstyle="round")
+        over.add_patch(Circle(center + atom, 0.135, fc="#EFEAFB", ec="#8D83A3", lw=1.0, zorder=6))
+        if names:
+            write(over, *(center + atom), str(k + 1), 10.5)
+    over.add_patch(Circle(center, 0.185, fc="#5E5470", ec="none", zorder=6))
+
+
+def compose(_):
+    """Two turns one after the other end in the same place as the single composed turn."""
+    h, frames, times = 4.35, [], []
+    first, second = np.deg2rad(50), np.deg2rad(80)
+    top, low, xs = 2.78, 0.98, (1.05, 3.55, 6.15)
+    ease = lambda t: t * t * (3 - 2 * t)
+
+    def draw(a, b, both, done, ms):
+        fig, under, over = page(h, r"$R_1\cdot(R_2\cdot\mathbf{x}) \;=\; (R_1R_2)\cdot\mathbf{x}$")
+
+        def station(x, y, start, angle, name, shown):
+            if not shown:
+                return
+            if start is not None:                                        # where this turn began, and the angle covered so far
+                spot = np.array([x, y])
+                for level, color in ((start, bfs.SPINE), (angle, INK)):
+                    way = np.array([-np.sin(level), np.cos(level)])      # toward atom 1
+                    under.plot(*np.array([spot + 0.60 * way, spot + 0.84 * way]).T, color=color, lw=1.5, zorder=3)
+                arc(over, spot, 0.76, angle - start, start=start + np.pi / 2)
+            flat(over, (x, y), angle)
+            write(over, x, y - 0.80 if y == top else y - 0.76, name, 13)
+
+        def way(x0, x1, y, text, degrees, shown):
+            alpha = 1.0 if shown else 0.25
+            arrow(over, (x0, y), (x1, y), INK, lw=1.8, alpha=alpha)
+            write(over, (x0 + x1) / 2, y + 0.18, text, 12.5, alpha=alpha)
+            write(over, (x0 + x1) / 2, y - 0.18, rf"${degrees}^\circ$", 11, bfs.MUTED, alpha=alpha)
+
+        write(over, 0.12, h - 0.78, "two turns", 12, bfs.PURPLE_STRONG, ha="left")
+        write(over, 0.12, 1.78, "one turn", 12, bfs.PURPLE_STRONG, ha="left")
+        station(xs[0], top - 0.05, None, 0.0, r"$\mathbf{x}$", True)
+        way(1.95, 2.68, top, r"turn by $R_2$", 50, a > 0)
+        station(xs[1], top, 0.0, a * first, r"$R_2\cdot\mathbf{x}$", a > 0)
+        way(4.48, 5.22, top, r"turn by $R_1$", 80, b > 0)
+        station(xs[2], top, first, first + b * second, r"$R_1\cdot(R_2\cdot\mathbf{x})$", b > 0)
+        station(xs[0], low, None, 0.0, r"$\mathbf{x}$", True)
+        way(2.55, 4.65, low, r"turn by $R_1R_2$", 130, both > 0)
+        station(xs[2], low, 0.0, both * (first + second), r"$(R_1R_2)\cdot\mathbf{x}$", both > 0)
+        if done:
+            write(over, 4.98, 1.88, "same result", 12.5, bfs.PURPLE_STRONG)
+            for y0, y1 in ((2.08, 2.42), (1.68, 1.34)):
+                arrow(over, (4.98, y0), (5.40, y1), bfs.PURPLE_STRONG, lw=1.4)
+        frames.append(canvas(fig))
+        times.append(ms)
+        plt.close(fig)
+
+    draw(0, 0, 0, False, 1200)
+    for n, build in ((10, lambda t: (t, 0, 0)), (14, lambda t: (1, t, 0)), (20, lambda t: (1, 1, t))):
+        for k in range(1, n + 1):
+            draw(*build(ease(k / n)), False, 70 if k < n else 900)
+    draw(1, 1, 1, True, 4500)
+    animate("eq_compose", frames, times, len(frames) - 1, quality=80)
+
+
+def represent(_, n=72):
+    """One rotation acts on the energy and on the force, each with its own matrix."""
+    frames, h, amber = [], 3.95, "#EFA02F"
+    energy, force = -0.60, np.array([0.80, 0.35, 0.40])
+    before, cell, base = np.append(energy, force), 0.44, 0.92
+    names = ("$E$", "$v_1$", "$v_2$", "$v_3$")
+    for f in range(n):
+        angle = 2 * np.pi * f / n
+        c, s = np.cos(angle), np.sin(angle)
+        matrix = np.eye(4)
+        matrix[1:3, 1:3] = [[c, -s], [s, c]]
+        after = matrix @ before
+        fig, under, over = page(h, r"$E \;\mapsto\; 1\cdot E, \qquad\quad \mathbf{v} \;\mapsto\; R\,\mathbf{v}$")
+
+        o, scale = np.array([1.25, 1.95]), 0.98                          # the molecule, with the force on the dark atom
+        for axis, name in ((np.array([1, 0]), "1"), (np.array([0, 1]), "2")):
+            under.plot(*np.array([o - 1.05 * axis, o + 1.05 * axis]).T, color=bfs.SPINE, lw=1.1, zorder=1)
+            write(over, *(o + 1.15 * axis), name, 11, bfs.MUTED)
+        flat(over, o, angle + np.pi * 0.75, 0.62, names=False)           # the axes carry the numbers here
+        tip = o + scale * after[1:3]
+        for foot, v in (((tip[0], o[1]), after[1]), ((o[0], tip[1]), after[2])):
+            over.plot([o[0], foot[0]], [o[1], foot[1]], color=bfs.PURPLE if v > 0 else amber, lw=4, zorder=7, solid_capstyle="butt")
+            over.plot([tip[0], foot[0]], [tip[1], foot[1]], color=bfs.MUTED, lw=0.8, ls=(0, (2, 2)), zorder=7)
+        arrow(over, o, tip, INK, lw=2.4, alpha=1.0)
+        outward = (tip - o) / np.linalg.norm(tip - o)
+        write(over, *(tip + 0.15 * outward), r"$\mathbf{v}$", 13)
+        write(over, o[0], 0.42, rf"$R$: turn by ${360 * f // n}^\circ$", 12.5)
+
+        def column(x0, values, title):
+            for i, v in enumerate(np.atleast_2d(values.T).T):
+                for j, entry in enumerate(v):
+                    y0 = base + (3 - i) * cell
+                    over.add_patch(Rectangle((x0 + j * cell, y0), cell, cell, fc=SIGNED(0.5 + 0.36 * entry), ec="white", lw=1.0, zorder=3))
+                    write(over, x0 + (j + 0.5) * cell, y0 + cell / 2, signed(entry) if abs(entry) >= 0.005 else "0", 10.5)
+            wide = np.atleast_2d(values.T).T.shape[1] * cell
+            write(over, x0 + wide / 2, base + 4 * cell + 0.20, title, 12.5)
+            for start, size in ((0, 1), (1, 3)):                         # the energy block and the force block
+                y0 = base + (4 - start - size) * cell
+                left, w = (x0 + start * cell, size * cell) if wide > cell else (x0, cell)
+                over.add_patch(Rectangle((left, y0), w, size * cell, fill=False, ec=INK, lw=1.8, zorder=6))
+            return x0 + wide
+
+        for i, name in enumerate(names):
+            write(over, 6.48, base + (3.5 - i) * cell, name, 12.5)
+        end = column(3.12, matrix, "$D(R)$")
+        end = column(end + 0.14, before, "upright")
+        write(over, end + 0.16, base + 2 * cell, "$=$", 15)
+        column(end + 0.32, after, "turned")
+        write(over, 3.04, base + 3.5 * cell, "energy", 11.5, ha="right")
+        write(over, 3.04, base + 1.5 * cell, "force", 11.5, ha="right")
+        write(over, 4.60, 0.42, r"$E$ keeps its value, $\mathbf{v}$ turns with the molecule", 12)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("eq_represent", frames, [1300 if f % (n // 4) == 0 else 100 for f in range(n)], n // 9, quality=80)
+
+
+def triangle(_, n=72):
+    """The lecture's question: how does the area under the arrow change when the arrow turns?"""
+    frames, h, amber, t = [], 3.75, "#EFA02F", np.linspace(0, 2 * np.pi, 361)
+    middle, radius = 1.70, 0.80
+    for f in range(n):
+        angle = 2 * np.pi * f / n
+        x, y = np.cos(angle), np.sin(angle)
+        area_now = x * y / 2
+        assert np.isclose(area_now, np.sin(2 * angle) / 4)
+        color = bfs.PURPLE if area_now > 0 else amber
+        fig, under, over = page(h, r"signed area $\;=\; \frac{1}{2}\,x\,y \;=\; \frac{1}{4}\,\sin 2\phi$")
+        for spot, title in ((1.15, "the direction to neighbor $j$"), (3.72, "signed area"), (6.05, r"the pair $(\cos 2\phi,\,\sin 2\phi)$")):
+            write(over, spot, h - 0.80, title, 12)
+
+        c = np.array([1.15, middle])
+        tip = c + radius * np.array([x, y])
+        under.plot(c[0] + radius * np.cos(t), c[1] + radius * np.sin(t), color=bfs.SPINE, lw=0.8)
+        under.plot([c[0] - radius - 0.12, c[0] + radius + 0.12], [c[1], c[1]], color=bfs.SPINE, lw=1.2)
+        under.add_patch(plt.Polygon([c, (tip[0], c[1]), tip], closed=True, fc=color, ec="none", alpha=0.45, zorder=2))
+        under.plot([tip[0], tip[0]], [c[1], tip[1]], color=INK, lw=1.1, ls=(0, (3, 2)), zorder=3)
+        arrow(over, c, c + (radius - 0.13) * np.array([x, y]), INK, lw=2.2)
+        over.add_patch(Circle(tip, 0.14, fc=TEAL, ec="none", zorder=6))
+        write(over, *tip, "$j$", 11.5, "white")
+        over.add_patch(Circle(c, 0.10, fc=INK, ec="none", zorder=7))
+        write(over, *c, "$i$", 10.5, "white")
+        if abs(x) > 0.3 and abs(y) > 0.15:
+            write(over, (c[0] + tip[0]) / 2, c[1] - 0.12 * np.sign(y), "$x$", 12)
+        if abs(y) > 0.35 and abs(x) > 0.15:
+            write(over, tip[0] + 0.13 * np.sign(x), c[1] + 0.42 * (tip[1] - c[1]), "$y$", 12)
+        write(over, c[0], 0.42, rf"$\phi={360 * f / n:.0f}^\circ$", 12.5)
+
+        left, right, tall = 2.95, 4.50, 0.80                              # the area against the angle
+        across = lambda a: left + (right - left) * a / (2 * np.pi)
+        under.plot([left, right], [middle, middle], color=bfs.SPINE, lw=1.2)
+        for sign, name in ((1, r"\frac{1}{4}"), (-1, r"-\frac{1}{4}")):
+            under.plot([left, right], [middle + sign * tall] * 2, color=bfs.SPINE, lw=0.6, ls=(0, (2, 3)))
+            write(over, left - 0.17, middle + sign * tall, f"${name}$", 11.5, bfs.MUTED)
+        write(over, left - 0.17, middle, "$0$", 11, bfs.MUTED)
+        under.plot(across(t), middle + tall * np.sin(2 * t), color=INK, lw=1.5, zorder=3)
+        for degrees in (0, 180, 360):
+            write(over, across(np.deg2rad(degrees)), middle - tall - 0.2, rf"${degrees}^\circ$", 10.5, bfs.MUTED)
+        spot = np.array([across(angle), middle + 4 * tall * area_now])
+        over.plot([spot[0], spot[0]], [middle, spot[1]], color=color, lw=4, zorder=4, solid_capstyle="butt")
+        over.plot(*spot, "o", ms=6, color=INK, zorder=7)
+        write(over, 3.72, 0.42, f"${signed(area_now)}$", 12.5)
+
+        d, pair = np.array([6.05, middle]), np.array([np.cos(2 * angle), np.sin(2 * angle)])
+        under.plot(d[0] + radius * np.cos(t), d[1] + radius * np.sin(t), color=bfs.SPINE, lw=0.8)
+        under.plot([d[0] - radius - 0.12, d[0] + radius + 0.12], [d[1], d[1]], color=bfs.SPINE, lw=1.2)
+        end = d + radius * pair
+        over.plot([end[0], end[0]], [d[1], end[1]], color=color, lw=4, zorder=3, solid_capstyle="butt")
+        arrow(over, d, end, INK, lw=2.4)
+        over.plot(*d, "o", ms=4.5, color=INK, zorder=7)
+        write(over, d[0], 0.42, rf"$2\phi={(720 * f / n) % 360:.0f}^\circ$", 12.5)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("eq_triangle", frames, [1300 if f % (n // 8) == 0 else 100 for f in range(n)], n // 12, quality=80)
+
+
 FORMULAS = [["1"], ["y", "z", "x"], ["xy", "yz", "3z^2-1", "xz", "x^2-y^2"],
             [r"y(3x^2-y^2)", "xyz", "y(5z^2-1)", "z(5z^2-3)", "x(5z^2-1)", "z(x^2-y^2)", "x(x^2-3y^2)"]]
 
@@ -993,7 +1177,7 @@ def wiring(folder):
     save(fig, "eq_wiring")
 
 
-ALL = dict(forces=forces, circle=circle, pyramid=pyramid, mix=mix, stretch=stretch, table=table, area=area, pieces=pieces, blocks=blocks,
+ALL = dict(forces=forces, compose=compose, represent=represent, triangle=triangle, circle=circle, pyramid=pyramid, mix=mix, stretch=stretch, table=table, area=area, pieces=pieces, blocks=blocks,
            neighbors=neighbors, align=align, message_passing=message_passing, layer=layer, wiring=wiring)
 if __name__ == "__main__":
     data = Path(sys.argv[1])
