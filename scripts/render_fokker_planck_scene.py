@@ -77,7 +77,7 @@ def curtain(xs, hs, X, mat):
 def slice_at(t):
     h = HZ * model.density(xs, t)
     return [curtain(xs, h, TX * t, fill),
-            tube(np.c_[np.full_like(xs, TX * t), xs, h + 0.012], 0.024, edge),
+            tube(np.c_[np.full_like(xs, TX * t), xs, h + 0.012], 0.018, edge),
             tube(np.array([(TX * t, -X_MAX, 0.012), (TX * t, X_MAX, 0.012)]), 0.010, edge)]
 
 
@@ -95,12 +95,12 @@ rng = np.random.default_rng(4)
 times = np.linspace(0, model.T_END, 241)
 x0 = np.r_[-1.7 + 0.3 * rng.standard_normal(12), 1.7 + 0.3 * rng.standard_normal(12)]
 paths = model.simulate_sde(x0, times, rng)
-mats = [material("pathA", "#16877F", emit=0.15), material("pathB", "#D08A1E", emit=0.15)]
+mats = [material("pathA", "#2E1C86", rough=0.8, emit=0.25), material("pathB", "#B79BF2", rough=0.8, emit=0.25)]
 threads = []
 for i, p in enumerate(paths.T):
     p = np.clip(p, -X_MAX, X_MAX)
     z = np.full_like(times, 0.03 + 0.004 * i)
-    threads.append(tube(np.c_[TX * times, p, z], 0.015, mats[int(i >= 12)]))
+    threads.append(tube(np.c_[TX * times, p, z], 0.012, mats[int(i >= 12)]))
 
 # -- floor catches shadows only, so the page background shows through
 bpy.ops.mesh.primitive_plane_add(size=60, location=(4, 0, 0))

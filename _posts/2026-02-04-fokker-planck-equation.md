@@ -46,7 +46,7 @@ How large is the noise over a short time? Over an interval of length $$\Delta t$
 
 Given an initial point, we obtain different trajectories depending on the realization of the Brownian motion. In particular, at each time step, the particle moves by $$\mathbf{f}\,dt$$ due to the drift and by $$g\,d\mathbf{w}$$ due to the noise. Now suppose that we independently simulate a large number of trajectories from the same initial distribution. How would the histogram of their positions change over time?
 
-{% include animation.liquid path="assets/img/blog/fp_paths_movie.webp" still="assets/img/blog/fp_paths_movie-still.webp" alt="Three-dimensional view in which a density curve sweeps forward in time while rough sample paths grow on the floor behind it. Two separate peaks at time zero merge into one bell curve." caption="Paths and density for the SDE with drift \(f = -x\), which pulls every particle toward zero, and noise strength \(g = \sqrt{2}\). We compute this example exactly later in the post. Each thread on the floor is one random path, colored by the mode it starts in. The moving curve is the exact density \(p_t(x)\), which leaves a copy behind at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
+{% include animation.liquid path="assets/img/blog/fp_paths_movie.webp" still="assets/img/blog/fp_paths_movie-still.webp" alt="Three-dimensional view in which a density curve sweeps forward in time while rough sample paths grow on the floor behind it. Two separate peaks at time zero merge into one bell curve." caption="Paths and density for the SDE with drift \(f = -x\), which pulls every particle toward zero, and noise strength \(g = \sqrt{2}\). We compute this example exactly later in the post. Each thread on the floor is one random path, dark or light depending on the peak it starts from. The moving curve is the exact density \(p_t(x)\), which leaves a copy behind at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
 
 As we increase the number of samples and decrease the bin size appropriately, the histogram approximates the marginal density $$p_t(\mathbf{x})$$. Interestingly, the evolution of this density is deterministic and is given by
 
@@ -85,47 +85,51 @@ The drift moves the particle by an amount proportional to $$\Delta t$$, while th
 
 For simplicity, let us consider how much probability crosses a point $$x$$ in one dimension, taking the positive direction to be from left to right.
 
-**Drift.** Locally, we can approximate the drift by a constant. Hence, each particle moves by $$f\,\Delta t$$. If $$f > 0$$, the particles that cross $$x$$ are exactly those within a distance $$f\,\Delta t$$ to its left. That strip holds probability $$p_t(x)\,f\,\Delta t$$. Dividing by $$\Delta t$$ gives the drift flux:
+**Drift.** Locally, we can approximate the drift by a constant. Hence, each particle moves by $$f\,\Delta t$$. If $$f > 0$$, the particles that cross $$x$$ are exactly those within a distance $$f\,\Delta t$$ to its left. That strip has width $$f\,\Delta t$$ and density $$p_t(x)$$, so it holds probability $$f\,\Delta t \cdot p_t(x)$$.
+
+{% include animation.liquid path="assets/img/blog/fp_drift_crossing.webp" still="assets/img/blog/fp_drift_crossing-still.webp" alt="Dots fill the area under a density that decreases to the right. All dots move right by the same distance, and the amber ones, which started in a strip of that width, end up on the other side of the line at x. Next to it, an amber rectangle with that width and the height of the density." caption="Particles near \(x\) under the drift. The dots are spread evenly under the density \(p_t\) (purple), so equal areas hold equal probability. Every particle moves right by \(f\Delta t\). The ones that cross \(x\) (amber) come from the pale strip of width \(f\Delta t\), and the area of that strip is the probability that crosses." %}
+
+Dividing by $$\Delta t$$ gives the drift flux:
 
 $$J_{\text{drift}} = f\,p_t$$
 
 More particles cross when they move faster or when they are packed more densely.
 
-**Diffusion.** For now, let us replace the Gaussian noise with a random variable taking two values, plus or minus $$\sigma = g\sqrt{\Delta t}$$, with equal probability. This choice preserves the mean and variance of the noise.
+**Diffusion.** Unlike the drift, a Gaussian kick moves each particle by a different distance. To keep the count simple, let every particle jump by exactly $$\sigma = g\sqrt{\Delta t}$$, to the right or to the left with equal probability. This choice preserves the mean and variance of the noise.
 
-Among the particles within distance $$\sigma$$ to the left of $$x$$, half of them will cross $$x$$ on average. The same argument applies to the particles on the right. Approximating the density in each interval by its midpoint value, i.e., $$p_t(x - \frac{\sigma}{2})$$ and $$p_t(x + \frac{\sigma}{2})$$, respectively, the net probability crossing $$x$$ is approximately
+Now we can reuse the argument for the drift, once for each direction. Half of the particles jump to the right. The direction does not depend on where a particle is, so this half has density $$\frac{1}{2}p_t$$ everywhere. All of these particles move by the same distance $$\sigma$$, so the ones that cross $$x$$ are exactly those within a distance $$\sigma$$ to its left. The probability that crosses is again the width of the strip times the density in it:
 
-$$\frac{\sigma}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr) - \frac{\sigma}{2}\,p_t\Bigl(x + \frac{\sigma}{2}\Bigr) \approx -\frac{\sigma^2}{2}\,\frac{\partial p_t}{\partial x}$$
+$$\underbrace{\sigma}_{\text{width}} \cdot \underbrace{\frac{1}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr)}_{\text{density of the right-jumpers}}$$
 
-Substituting $$\sigma^2 = g^2\,\Delta t$$ and dividing by $$\Delta t$$ gives the diffusion flux:
+The other half jumps to the left, and the ones that cross $$x$$ are those within a distance $$\sigma$$ to its right. They carry $$\sigma \cdot \frac{1}{2}\,p_t(x + \frac{\sigma}{2})$$ the other way.
+
+For the drift, we simply used the density at $$x$$. Here, that would make the two crossings equal and hide the net flow, which is the small difference between them. This is why we take the density at the middle of each strip, at $$x \mp \frac{\sigma}{2}$$. These two midpoints are a distance $$\sigma$$ apart, so their densities differ by about $$\sigma\,\partial_x p_t$$. The net probability crossing $$x$$ from left to right is therefore
+
+$$\begin{aligned} &\sigma \cdot \frac{1}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr) - \sigma \cdot \frac{1}{2}\,p_t\Bigl(x + \frac{\sigma}{2}\Bigr) \\ &\qquad \approx \; \sigma \cdot \frac{1}{2}\Bigl(-\sigma\,\frac{\partial p_t}{\partial x}\Bigr) = -\frac{\sigma^2}{2}\,\frac{\partial p_t}{\partial x} \end{aligned}$$
+
+Where does the square come from? We can see it by drawing both crossings as areas and subtracting them:
+
+{% include animation.liquid path="assets/img/blog/fp_noise_crossing.webp" still="assets/img/blog/fp_noise_crossing-still.webp" alt="Three panels joined by a minus and an equals sign. Left: half of the particles jump right by sigma, and a teal strip crosses the line at x. Middle: the other half jumps left, and a smaller rose strip crosses. Right: the rose strip is folded over the line onto the teal strip, and a teal triangle with base sigma remains." caption="The two crossings and their difference, with the matching term of the equation below each panel. The purple line is the density \(\frac{1}{2}p_t\) of each half, drawn straight because we are close to \(x\), and it moves with its particles. Left: the right-jumpers that cross \(x\) (teal). Middle: the left-jumpers that cross \(x\) (rose). Right: both strips before the jump. Folding the rose strip over the line at \(x\) cancels the part that the two have in common and leaves the teal triangle." %}
+
+In the last panel, the common part cancels and a triangle is left over. Its base is the width of a strip, $$\sigma$$. Its height is the difference between $$\frac{1}{2}p_t(x-\sigma)$$ and $$\frac{1}{2}p_t(x+\sigma)$$. These points are $$2\sigma$$ apart, so the height is $$\frac{1}{2} \cdot 2\sigma\,\lvert\partial_x p_t\rvert = \sigma\,\lvert\partial_x p_t\rvert$$. The area is $$\frac{1}{2} \cdot \sigma \cdot \sigma\,\lvert\partial_x p_t\rvert$$, which is the net crossing above. In other words, a larger kick counts twice: it reaches particles from farther away, and it compares densities that are farther apart.
+
+Because of this square, the noise keeps up with the drift. Although a typical kick is proportional to $$\sqrt{\Delta t}$$, the net crossing is proportional to $$\sigma^2 = g^2\,\Delta t$$. Dividing by $$\Delta t$$ gives the diffusion flux:
 
 $$J_{\text{diffusion}} = -\frac{g^2}{2}\,\frac{\partial p_t}{\partial x}$$
 
-{% include figure.liquid loading="eager" path="assets/img/blog/fp_crossing.svg" alt="Two panels of particles under a density that decreases to the right, with a vertical line at x. Left: all particles move right and the six in a thin strip cross the line. Right: particles move left or right in equal numbers; seven cross to the right and three cross to the left." class="img-fluid rounded" zoomable=true caption="Counting the particles that cross \(x\). Colored particles cross; gray ones do not. Arrows show direction only. (a) Drift moves every particle by \(f\Delta t\), so the whole strip of that width crosses. (b) Noise moves each particle by \(\sigma\), left or right. Half of each strip crosses, but the left strip holds more particles, so seven cross to the right and three to the left. The net flow is to the right, toward lower density." %}
-
-Here, we assumed that each particle moves to the left or to the right with the same probability. Then why is there a nonzero flux? Simply because there are more particles on one side of the boundary than on the other. In particular, if the density is locally constant, the two contributions cancel out.
-
-The factor $$\frac{1}{2}$$ appears because only half of each strip moves toward $$x$$. The factor $$g^2$$ appears because the kick size enters twice: larger kicks reach particles from farther away, and they also compare densities that are farther apart. Each of these contributes $$g\sqrt{\Delta t}$$, so their product is proportional to $$\Delta t$$, the same order as the drift.
+Here, we assumed that each particle moves to the left or to the right with the same probability. Then why is there a nonzero flux? Simply because there are more particles on one side of the boundary than on the other. In particular, if the density is locally constant, the two strips are equal and nothing is left over.
 
 The same count works along each coordinate. Adding the two fluxes and inserting them into the continuity equation gives
 
 $$\frac{\partial p_t}{\partial t} = -\nabla \cdot \mathbf{J}_t, \qquad \mathbf{J}_t = \underbrace{\mathbf{f}\,p_t}_{\text{drift flux}} \; \underbrace{-\,\frac{g^2}{2}\,\nabla p_t}_{\text{diffusion flux}}$$
 
-This is the Fokker-Planck equation, because the divergence of the gradient $$\nabla p_t$$ is the Laplacian $$\Delta p_t$$.
+This is the Fokker-Planck equation, because the divergence of the gradient $$\nabla p_t$$ is the Laplacian $$\Delta p_t$$. It also answers the question we started with. Conservation of probability puts one derivative on both fluxes. The diffusion flux already contains a derivative, since it compares the two sides of a point, so the noise ends up with two.
 
-### From slope to curvature
+What do two derivatives do to a density? Let us apply only the noise to the two-peaked density from before:
 
-We have just seen that the flux due to diffusion is proportional to the first derivative of the density. Why do we need to differentiate it once more? Recall that we are interested in the change in the probability *inside* an interval, which depends on the difference between the fluxes at its two boundaries.
+{% include figure.liquid loading="eager" path="assets/img/blog/fp_noise_alone.svg" alt="A two-peaked density with small teal arrows below it that point away from each peak. A dashed curve shows the density a moment later: lower at both peaks, higher in the valley and in the tails." class="img-fluid rounded" zoomable=true caption="The noise acting alone on the density at \(t = 0.3\). Teal arrows show the diffusion flux, with length proportional to its size. The dashed curve is the exact density a short time later. It is lower where the arrows point apart (rose) and higher where they point toward each other (blue)." %}
 
-For example, if the density is linear in the interval and its neighborhood, the fluxes at the two boundaries are identical. On the other hand, around a local maximum, probability flows out through both boundaries, decreasing the density. The opposite happens around a local minimum.
-
-We can check this with the count above. Take an interval of width $$\sigma$$ centered at $$x$$, with its ends at $$x \pm \frac{\sigma}{2}$$. The net crossing is $$\frac{\sigma}{2}\,[p_t(x-\sigma) - p_t(x)]$$ at the left end and $$\frac{\sigma}{2}\,[p_t(x) - p_t(x+\sigma)]$$ at the right end. Inflow minus outflow, divided by the width $$\sigma$$, is
-
-$$\underbrace{\frac{p_t(x-\sigma) + p_t(x+\sigma)}{2}}_{\text{average of neighbors}} - \;p_t(x) \;\approx\; \frac{\sigma^2}{2}\,\frac{\partial^2 p_t}{\partial x^2}$$
-
-This is the change of the density in one step. Substituting $$\sigma^2 = g^2\,\Delta t$$ and dividing by $$\Delta t$$ gives the diffusion term $$\frac{g^2}{2}\,\partial_x^2 p_t$$. It also gives a second way to read this term. Noise moves the density at each point toward the average of its neighbors. On a straight slope, that average equals the value in the middle, so nothing changes. At a peak it is lower, and in a valley it is higher.
-
-{% include figure.liquid loading="eager" path="assets/img/blog/fp_curvature.svg" alt="Three densities with an interval marked around x. On a straight slope, equal arrows enter and leave. At a peak, arrows leave on both sides and the center moves down to the average of its neighbors. In a valley, arrows enter from both sides and the center moves up." class="img-fluid rounded" zoomable=true caption="Slope moves probability; curvature accumulates it. Teal arrows show the diffusion flux at the two ends of the shaded interval. The dotted line joins the neighbors at \(x \pm \sigma\), and its midpoint is their average. (a) On a straight slope, inflow equals outflow, and the average matches the density at \(x\). (b) At a peak, both arrows point out, and the average is lower. (c) In a valley, both arrows point in, and the average is higher." %}
+The arrows point down the slope, away from each peak. At a peak, probability leaves on both sides, so the density falls. In the valley, it arrives from both sides, so the density rises. Between them, the solid and dashed curves cross where the density is closest to a straight line. There, as much probability arrives from one side as leaves on the other.
 
 ### The two fluxes together
 
@@ -135,7 +139,7 @@ So far, we have considered the drift and the noise separately. Do they work toge
 
 Letting time run shows where this leads. Below is the same planar density drawn as a surface, with the exact rate of change as its color:
 
-{% include animation.liquid path="assets/img/blog/fp_density_surface.webp" still="assets/img/blog/fp_density_surface-still.webp" alt="A surface with three sharp peaks. The peaks are colored rose and sink while the blue region around and between them rises, until the surface becomes a single smooth hill." caption="The planar density from the previous figure over time. Height is \(p_t(\mathbf{x})\), and dark lines join points of equal height. Color shows the exact \(\partial_t p_t\): rose where the density falls, blue where it rises, and lavender where it barely changes. The peaks drain into the space between them. As the density approaches equilibrium, the two fluxes cancel and the color fades." %}
+{% include animation.liquid path="assets/img/blog/fp_density_surface.webp" still="assets/img/blog/fp_density_surface-still.webp" alt="A surface with three sharp peaks. The peaks are colored rose and sink while the blue region around and between them rises, until the surface becomes a single smooth hill." caption="The planar density from the previous figure over time. Height is \(p_t(\mathbf{x})\), and thin lines join points of equal height. Color shows the exact \(\partial_t p_t\): rose where the density falls, blue where it rises, and pale where it barely changes. The peaks drain into the space between them. As the density approaches equilibrium, the two fluxes cancel and the color fades." %}
 
 What does the density look like once it stops changing? In this example, the two fluxes balance at every point. More generally, if $$g$$ is constant and $$\mathbf{f} = -\nabla U$$ for a potential $$U$$, then $$\mathbf{J} = \mathbf{0}$$ for $$p \propto \exp(-2U/g^2)$$, whenever this can be normalized. This is the Boltzmann distribution, discussed further in the post on [ensembles and thermostats](/blog/2026/ensembles-thermostats-barostats/).
 
@@ -154,6 +158,12 @@ where $$\mathbf{y} \sim p_t$$. We track the density through each move.
 If the derivatives of $$\mathbf{f}$$ are bounded, two different points cannot be moved to the same place in a sufficiently short time. The map $$\mathbf{y} \mapsto \mathbf{u}$$ is then invertible for small $$\Delta t$$, with $$\mathbf{y} = \mathbf{u} - \mathbf{f}(\mathbf{u},t)\,\Delta t + \mathcal{O}(\Delta t^2)$$. By the change-of-variables formula, the density of $$\mathbf{u}$$ is
 
 $$q(\mathbf{u}) = p_t(\mathbf{y})\,\left\lvert\det \frac{\partial \mathbf{y}}{\partial \mathbf{u}}\right\rvert$$
+
+To see what the two factors do, let us apply the drift $$f = -x$$ of our example to the two-peaked density:
+
+{% include animation.liquid path="assets/img/blog/fp_transport.webp" still="assets/img/blog/fp_transport-still.webp" loading="lazy" alt="A two-peaked density above and the density after the drift below. Slanted lines join each starting point to where it lands, closer to zero. An amber strip of the upper density lands as a narrower and taller strip of the lower one." caption="The drift move for \(f = -x\) in one dimension, with an exaggerated step \(\Delta t = 0.15\). Top: the density \(p_t\) at \(t = 0.1\). Bottom: the density \(q\) after the move; the dashed curve is \(p_t\) again for comparison. Each line joins a starting point \(\mathbf{y}\) to the point \(\mathbf{u}\) where it lands. The two amber strips contain the same particles, so they have the same area." %}
+
+Every line leans toward zero, because this drift pulls each particle there. Follow the amber strip. The particles that land at $$\mathbf{u}$$ started at $$\mathbf{y}$$, so we read the density there. This is the first factor. The lines also come closer together on the way down, so the same particles now share a narrower strip and their density goes up. This is the second factor, which equals $$1/(1 - \Delta t) \approx 1.18$$ here.
 
 Each factor contributes one correction of order $$\Delta t$$. The density is evaluated at a shifted point:
 
@@ -175,9 +185,21 @@ A particle reaches $$\mathbf{x}$$ after a kick $$\boldsymbol{\epsilon}$$ only if
 
 $$p_{t+\Delta t}(\mathbf{x}) = \mathbb{E}_{\boldsymbol{\epsilon}}\bigl[q(\mathbf{x} - \boldsymbol{\epsilon})\bigr]$$
 
-The new density is a local average of the old one. In one dimension, with $$\epsilon \sim \mathcal{N}(0, \sigma^2)$$ and $$\sigma^2 = g^2\,\Delta t$$, a Taylor expansion around $$x$$ gives
+The new density is a local average of the old one. We can watch this average being taken one point at a time:
+
+{% include animation.liquid path="assets/img/blog/fp_blur.webp" still="assets/img/blog/fp_blur-still.webp" loading="lazy" alt="A teal Gaussian window hangs below a two-peaked purple density. As it slides from left to right, a dot at its center traces a teal curve with lower peaks and a higher valley." caption="The noise move, starting from the density \(q\) of the previous figure (purple). The teal bell below the axis shows how likely a particle that arrives at \(x\) is to have come from each position, and the same weights tint the area under \(q\). The dot is the average of \(q\) with these weights. As \(x\) moves, it traces the new density \(p_{t+\Delta t}\) (teal)." %}
+
+At a peak, the average includes lower values from both sides, so the new density is lower. In the valley, it includes higher values from both sides, so the new density is higher.
+
+For a short time step, the window is narrow, and the average depends only on the shape of $$q$$ close to $$x$$. This is why we can use a Taylor expansion. In one dimension, with $$\epsilon \sim \mathcal{N}(0, \sigma^2)$$ and $$\sigma^2 = g^2\,\Delta t$$, expanding around $$x$$ gives
 
 $$\begin{aligned} \mathbb{E}\bigl[q(x - \epsilon)\bigr] = q(x) &- \underbrace{\mathbb{E}[\epsilon]}_{0}\,q' + \frac{1}{2}\underbrace{\mathbb{E}[\epsilon^2]}_{g^2 \Delta t}\,q'' \\ &- \frac{1}{6}\underbrace{\mathbb{E}[\epsilon^3]}_{0}\,q^{(3)} + \frac{1}{24}\underbrace{\mathbb{E}[\epsilon^4]}_{3 g^4 \Delta t^2}\,q^{(4)} - \cdots \end{aligned}$$
+
+Why does the first derivative disappear while the second one stays? Let us draw the first three terms as a function of the kick $$\epsilon$$, each multiplied by the probability density of that kick. The expectation is then the area under the curve:
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/fp_taylor.svg" alt="Three curves plotted against the kick. The first is a purple bell. The second has a rose lobe below the axis on the left and an equal blue lobe above it on the right. The third has two equal blue lobes above the axis." class="img-fluid rounded" zoomable=true caption="The first three terms of the expansion, weighted by the density of the kick \(\epsilon\) and evaluated on the inner slope of the left peak of \(q\), at \(x = -0.62\) with \(\sigma = 0.3\). All panels share one vertical scale. Areas above the axis count as positive (purple, blue) and areas below as negative (rose). Below each panel is its total area, which is the expectation of that term." %}
+
+In the middle panel, a kick to the right and an equal kick to the left contribute opposite amounts, so the two areas cancel. In the right panel, the kick is squared, so both directions contribute with the same sign and the area remains. It is $$\frac{1}{2}\sigma^2\,q'' = \frac{1}{2}g^2\,\Delta t\,q''$$, which is positive here because $$q$$ bends upward at this point.
 
 We can now see the role of the scaling of the noise. Although its magnitude is of order $$\sqrt{\Delta t}$$, the first-order term vanishes in expectation since the noise has zero mean. The second-order term is proportional to the variance $$g^2\,\Delta t$$ and hence contributes to the time derivative after dividing by $$\Delta t$$.
 
@@ -244,7 +266,7 @@ The only unknown is the score $$\nabla \log p_t$$. This is the quantity that a s
 
 Note that the equivalence holds at the level of the marginal distributions. For the symmetric Gaussian mixture we considered above, a sample starting on the left of the origin stays on the left throughout the ODE trajectory. By symmetry, both the drift and the score are zero at the origin, so a particle placed there never moves. Since two trajectories of an ODE cannot meet, no other trajectory can pass through the origin. In contrast, a random kick can carry a particle across, so an SDE trajectory can cross the origin multiple times. We would observe the same histogram at any given time even though the individual trajectories are quite different.
 
-{% include animation.liquid path="assets/img/blog/fp_sde_vs_ode.webp" still="assets/img/blog/fp_sde_vs_ode-still.webp" alt="Two panels over the same shaded density, with ten particles moving forward in time. Left: jagged SDE paths that cross each other. Right: smooth probability-flow ODE paths that do not cross." caption="Ten trajectories from the same starting points, drawn over the same density \(p_t(x)\) (shading). Dots are colored by the mode they start in. (a) SDE paths are rough and switch sides. (b) Probability-flow ODE trajectories are smooth and never cross. Both processes have the same density at every time." %}
+{% include animation.liquid path="assets/img/blog/fp_sde_vs_ode.webp" still="assets/img/blog/fp_sde_vs_ode-still.webp" alt="Two panels over the same shaded density, with ten particles moving forward in time. Left: jagged SDE paths that cross each other. Right: smooth probability-flow ODE paths that do not cross." caption="Ten trajectories from the same starting points, drawn over the same density \(p_t(x)\) (shading). Filled dots started near \(-1.7\), open dots near \(+1.7\). (a) SDE paths are rough and switch sides. (b) Probability-flow ODE trajectories are smooth and never cross. Both processes have the same density at every time." %}
 
 ### The reverse-time SDE
 
