@@ -3,7 +3,7 @@ layout: post
 title: "Filling a Pore: Gas Adsorption for ML Researchers"
 date: 2026-05-21
 last_updated: 2026-12-31
-description: "How much gas fits in a pore? Isotherms, grand canonical Monte Carlo, classical DFT, and what a machine learning model should predict."
+description: "How much gas fits in a pore? Isotherms, and two derivations: grand canonical Monte Carlo and classical density functional theory."
 post_type: tutorial
 authors: ["Sungsoo Ahn"]
 order: 1
@@ -59,37 +59,55 @@ In this description, pressure enters in only one place: it multiplies the arriva
 For a dilute gas, the arrival rate is proportional to the pressure. At high pressure, the molecules in the reservoir also interact with each other, so doubling the pressure does not exactly double the arrivals. Instead of the pressure, papers therefore use one of the following three quantities, which all describe the same knob:
 
 - The **activity** $$z$$ is the number of beads per volume that the reservoir offers. For a dilute gas it is simply the density of the gas.
-- The **chemical potential** $$\mu$$ is the same knob on a logarithmic scale: $$\mu = k_BT\ln z$$ plus a constant that depends only on temperature. It is the change in the free energy of the reservoir when we add one molecule to it.
+- The **chemical potential** $$\mu$$ is the change in the free energy of the reservoir when we add one molecule to it. In units of $$k_BT$$, it is the same knob on a logarithmic scale: $$\mu=\log z$$, i.e., $$z=e^{\mu}$$.[^mu]
 - The **fugacity** $$f$$ is the same knob in units of pressure: $$z=f/k_BT$$. For a dilute gas it equals the pressure. For methane at 100 bar, it is about 82 bar.
 
-So far, we have only considered the number of beads. We would also like to know where they are, so we need a joint distribution over the number of molecules and their positions. Let $$U$$ be the total energy of $$N$$ molecules at positions $$\mathbf{r}_1,\dots,\mathbf{r}_N$$, including the attraction of the walls, and let $$\beta=1/k_BT$$.
+So far, we have only considered the number of beads. We would also like to know where they are, so we need a distribution over both the number and the positions. Let us denote a configuration by
 
-> **Grand canonical distribution.** At fixed volume, temperature and activity,
+$$x=(n,\mathbf{r}_1,\dots,\mathbf{r}_n)$$
+
+where $$n$$ is the number of molecules and $$\mathbf{r}_i$$ is the position of the $$i$$-th molecule. Which configurations are likely? This depends on their energy. The molecules interact with each other and with the material, so the energy has two parts:
+
+$$U(x)=\underbrace{\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)}_{\text{gas–gas}}+\underbrace{\sum_{i}v(\mathbf{r}_i)}_{\text{framework}}$$
+
+Here, $$u$$ is the interaction between two gas molecules, and $$v(\mathbf{r})$$ is the energy of a single molecule at position $$\mathbf{r}$$ due to the whole framework, which we assume to be rigid. In the tube, $$u$$ is infinite if two beads overlap and zero otherwise, and $$v$$ is the attraction of the two end walls. From now on, we measure every energy in units of $$k_BT$$, so that a Boltzmann factor is simply $$e^{-U}$$.
+
+If the tube were closed, $$n$$ would be fixed and the Boltzmann factor $$e^{-U(x)}$$ would be all we need. In our case, each molecule inside the pore has been taken out of the reservoir. By the definition of the chemical potential, removing $$n$$ molecules changes the free energy of the reservoir by $$-\mu n$$. We add this to the energy of the configuration:
+
+$$E(x)=U(x)-\mu n$$
+
+> **Grand canonical distribution.** At fixed volume, temperature and chemical potential,
 >
-> $$p(N,\mathbf{r}_1,\dots,\mathbf{r}_N) \propto \frac{z^N}{N!}\,e^{-\beta U(\mathbf{r}_1,\dots,\mathbf{r}_N)}$$
+> $$\pi(x)\propto\frac{e^{-E(x)}}{n!}$$
 {: .block-definition }
 
-This is the Boltzmann distribution with one addition: the number of molecules is random too, and each molecule brings a factor $$z$$. The $$N!$$ is there because the molecules are identical, so relabeling them gives the same state. (<a href="/blog/2026/ensembles-thermostats-barostats/">An earlier post</a> explains where such ensembles come from.)
+The $$n!$$ is there because the molecules are identical. When we integrate over the positions $$\mathbf{r}_1,\dots,\mathbf{r}_n$$, we visit each arrangement $$n!$$ times, once for every way of labeling the molecules. (<a href="/blog/2026/ensembles-thermostats-barostats/">An earlier post</a> explains where such ensembles come from.)
 
-For ML readers, this is an energy-based model over sets of variable size. The **uptake** is the average $$\langle N\rangle$$ under it. The two methods below are two ways to compute that average. For the tube, we can also compute it exactly. Since the beads keep their order, we can integrate over their positions one bead at a time.
+Since $$e^{\mu n}=z^n$$, each molecule brings a factor $$z$$. This is how a higher pressure favors configurations with more molecules, just as it multiplied the arrivals above.
+
+For ML readers, this is an energy-based model over sets of variable size. The **uptake** is the average number of molecules under it:
+
+$$N=\mathbb{E}_{\pi}[n]$$
+
+The two methods below are two ways to compute this average. For the tube, we can also compute it exactly. Since the beads keep their order, we can integrate over their positions one bead at a time.
 
 ## Adsorption in the Low-Pressure Limit
 
-Let us first consider the low-pressure limit, where we can neglect the interaction between gas molecules. In this case, each molecule only interacts with the adsorbent. Let us denote the potential energy of a single molecule at position $$\mathbf{r}$$ by $$V_{\text{wall}}(\mathbf{r})$$. The total energy is then a sum over the molecules, and the grand canonical distribution becomes a product.
+Let us first consider the low-pressure limit, where we can neglect the interaction between gas molecules, i.e., $$u=0$$. In this case, $$E(x)=\sum_i\left(v(\mathbf{r}_i)-\mu\right)$$, and the grand canonical distribution becomes a product.
 
-$$p(N,\mathbf{r}_1,\dots,\mathbf{r}_N) \propto \frac{1}{N!}\prod_{i=1}^N z\,e^{-\beta V_{\text{wall}}(\mathbf{r}_i)}$$
+$$\pi(x) \propto \frac{1}{n!}\prod_{i=1}^n e^{\mu-v(\mathbf{r}_i)}$$
 
-What is the average number of molecules at each position? Let $$Q = \int z\,e^{-\beta V_{\text{wall}}(\mathbf{r})}\,d\mathbf{r}$$. Integrating over the positions gives $$p(N) \propto Q^N/N!$$, which is a Poisson distribution with mean $$Q$$. Given the number of molecules, each of them is located at $$\mathbf{r}$$ with probability density $$z\,e^{-\beta V_{\text{wall}}(\mathbf{r})}/Q$$. Multiplying the average number by this probability density, $$Q$$ cancels and we obtain the density.
+What is the average number of molecules at each position? Let $$Q = \int e^{\mu-v(\mathbf{r})}\,d\mathbf{r}$$. Integrating over the positions gives $$\pi(n) \propto Q^n/n!$$, which is a Poisson distribution with mean $$Q$$. Given the number of molecules, each of them is located at $$\mathbf{r}$$ with probability density $$e^{\mu-v(\mathbf{r})}/Q$$. Multiplying the average number by this probability density, $$Q$$ cancels and we obtain the density.
 
-$$\rho(\mathbf{r}) = z\,e^{-\beta V_{\text{wall}}(\mathbf{r})}$$
+$$\rho(\mathbf{r}) = e^{\mu-v(\mathbf{r})}$$
 
 This looks like a Boltzmann distribution without its normalizing constant. The constant is missing because $$\rho$$ also determines how many molecules there are, so it should not integrate to one. The density is large where the wall attracts and zero where the wall is in the way. Its integral over the pore is the uptake:
 
-$$\langle N\rangle = \int \rho(\mathbf{r})\,d\mathbf{r}$$
+$$N = \int \rho(\mathbf{r})\,d\mathbf{r}$$
 
 This identity holds in general, not only for a thin gas, and we will use it throughout.
 
-In the low-pressure limit, computing the density simply amounts to evaluating the potential energy of a single molecule at each position. We will refer to this approximation as the shortcut in the figures below. How accurate is this approximation as we increase the pressure?
+In the low-pressure limit, computing the density simply amounts to evaluating the energy of a single molecule at each position. This approximation is a shortcut that ignores the crowding of the molecules, so we label it "no crowding" in the figures below. How accurate is this approximation as we increase the pressure?
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_alone.svg" class="img-fluid" zoomable=true alt="Density in the tube at low and high pressure. At low pressure the dashed no-crowding curve nearly matches the exact one, 0.8 against 0.7 beads. At high pressure it is far above the exact density, 99 against 5.7 beads." caption="The density of beads in the tube. Dashed: each bead sees only the walls. Purple: the exact answer. At low pressure they nearly agree. At high pressure the shortcut puts 99 beads in a tube that has room for nine." %}
 
@@ -105,22 +123,46 @@ We know the grand canonical distribution up to a constant, so we can estimate an
 2. **Insert** a new molecule at a random position.
 3. **Delete** a randomly chosen molecule.
 
-If we accepted every proposal, the molecules would soon overlap. To sample from the correct distribution, we accept or reject each proposal depending on how it changes the probability of the state. Let $$\Delta U$$ be the change of energy that the proposal would cause, $$V$$ the volume of the cell, and $$N$$ the number of molecules before the move.
+If we accepted every proposal, the molecules would soon overlap. To sample from $$\pi$$, we use the Metropolis-Hastings rule. Suppose that the current configuration is $$x$$ and that we propose $$x'$$ with probability $$q(x'\mid x)$$. We accept the proposal with probability
 
-> **Acceptance rule.** Accept the proposal with probability
+$$\min\left(1,\;\frac{\pi(x')\,q(x\mid x')}{\pi(x)\,q(x'\mid x)}\right)$$
+
+The normalizing constant of $$\pi$$ cancels in this ratio, so we only need $$E$$ and the $$n!$$. Let us compute the ratio for each of the three moves. We write $$\Delta U=U(x')-U(x)$$ for the change of energy and $$V$$ for the volume of the cell.
+
+**Move.** The number of molecules does not change, so neither $$\mu n$$ nor $$n!$$ does. Moving a molecule from one place to another is as likely to be proposed as moving it back. The ratio is therefore $$e^{-\Delta U}$$.
+
+**Insert.** The number of molecules goes from $$n$$ to $$n+1$$, so the energy $$E$$ changes by $$\Delta U-\mu$$ and
+
+$$\frac{\pi(x')}{\pi(x)}=\frac{n!}{(n+1)!}\,e^{-(\Delta U-\mu)}=\frac{e^{\mu}}{n+1}\,e^{-\Delta U}$$
+
+Next, the proposals. The insertion picks a position uniformly in the volume, with probability density $$1/V$$, and puts the new molecule at a random place in the list of $$n+1$$ molecules, with probability $$1/(n+1)$$. The deletion that undoes it has to pick this molecule among the $$n+1$$, also with probability $$1/(n+1)$$. If we attempt insertions and deletions equally often, then
+
+$$\frac{q(x\mid x')}{q(x'\mid x)}=\frac{1/(n+1)}{(1/V)\cdot 1/(n+1)}=V$$
+
+The product of the two ratios is $$\frac{zV}{n+1}e^{-\Delta U}$$, where $$z=e^{\mu}$$.
+
+**Delete.** Deleting one of $$n$$ molecules undoes an insertion into $$n-1$$ molecules. We take the inverse of the previous ratio, with $$n$$ replaced by $$n-1$$ and the opposite sign of $$\Delta U$$, and obtain $$\frac{n}{zV}e^{-\Delta U}$$.
+
+> **Acceptance rule.** With $$n$$ molecules before the proposal, accept it with probability
 >
 > $$\begin{aligned}
-> \text{move:}\quad & \min\left(1,\; e^{-\beta\Delta U}\right)\\
-> \text{insert:}\quad & \min\left(1,\; \frac{zV}{N+1}\,e^{-\beta\Delta U}\right)\\
-> \text{delete:}\quad & \min\left(1,\; \frac{N}{zV}\,e^{-\beta\Delta U}\right)
+> \text{move:}\quad & \min\left(1,\; e^{-\Delta U}\right)\\
+> \text{insert:}\quad & \min\left(1,\; \frac{zV}{n+1}\,e^{-\Delta U}\right)\\
+> \text{delete:}\quad & \min\left(1,\; \frac{n}{zV}\,e^{-\Delta U}\right)
 > \end{aligned}$$
 {: .block-lemma }
 
-The rule contains the balance between arrivals and departures. A higher pressure raises $$z$$, which helps insertions and hinders deletions. In the tube, we put the whole effect into the arrivals, but the ratio of the two rates, and hence the equilibrium, is the same. A new molecule near an attractive wall lowers the energy, so it is likely to be accepted. A new molecule on top of another one has a huge energy, so it is rejected. The appendix derives the three formulas.
+The rule contains the balance between arrivals and departures. A higher pressure raises $$z$$, which helps insertions and hinders deletions. In the tube, we put the whole effect into the arrivals, but the ratio of the two rates, and hence the equilibrium, is the same. A new molecule near an attractive wall lowers the energy, so it is likely to be accepted. A new molecule on top of another one has a huge energy, so it is rejected.
 
 {% include animation.liquid path="assets/img/blog/ads_moves.webp" still="assets/img/blog/ads_moves-still.webp" alt="Purple beads in a transparent tube. Beads are moved, inserted and deleted; accepted proposals are teal and rejected ones are rose. Below, a histogram of bead positions grows from a few bars into the exact density, with peaks at the walls." caption="Grand canonical Monte Carlo in the tube at medium pressure. Teal proposals are accepted and rose ones are rejected. Below: the average density of beads so far. After the first moves, the movie switches to a time lapse, and the bars approach the exact density (dashed)." %}
 
 Watch the two parts of the movie together. The top shows one state at a time. The bottom counts how often each place was occupied. After two moves the histogram is a few isolated bars. After many thousands of moves it is the density $$\rho(\mathbf{r})$$, and its area is the uptake.
+
+In formulas, suppose that we record $$M$$ configurations $$x_1,\dots,x_M$$ along the chain, and let $$n_m$$ be the number of molecules in the $$m$$-th one. The uptake is estimated by the average count,
+
+$$N=\mathbb{E}_{\pi}[n]\approx\frac{1}{M}\sum_{m=1}^{M}n_m$$
+
+and the density by the average count in a small box around each position, divided by the volume of the box.
 
 Note that if we reject a proposal, we need to include the current configuration once more when computing the average. Otherwise, we would underestimate the probability of configurations with a high rejection rate.
 
@@ -132,68 +174,126 @@ So far, we have estimated the equilibrium density by first sampling the position
 
 This is the idea behind **classical density functional theory** (<span id="cite-evans1979"></span>[Evans, 1979](#ref-evans1979)). If you have read my previous post on DFT in quantum chemistry, the formulation will look quite familiar. The main difference is that we are interested in the density of classical gas molecules, whereas in quantum chemistry we were interested in the electron density.
 
-To solve for the density, we need a property that singles it out among all possible densities. Equilibrium provides one: the equilibrium density minimizes a free energy, just as the ground-state electron density minimizes the energy.
+To solve for the density, we need a property that singles it out among all possible densities. We will obtain it in two steps. First, we write the grand canonical distribution as the solution of an optimization problem over distributions. Then, we turn it into an optimization problem over densities.
 
-> **Classical DFT.** There is a functional $$\Omega[\rho]$$, called the grand potential, whose minimum over all densities is reached at the equilibrium density:
+### From distributions to densities
+
+Consider any distribution $$\nu$$ over configurations, which we call a trial distribution. We look for the one that solves
+
+$$\min_{\nu}\left\{\mathbb{E}_{\nu}[E]-S[\nu]\right\},\qquad S[\nu]=-\mathbb{E}_{\nu}\left[\log\left(n!\,\nu(x)\right)\right]$$
+
+The first term prefers configurations with a low energy. The second term is the entropy, which prefers to spread the probability over many configurations. The $$n!$$ appears for the same reason as before: the molecules are identical.
+
+If you know variational inference, this looks familiar. Let $$\Xi$$ be the normalizing constant of $$\pi$$, so that $$E(x)=-\log\left(n!\,\pi(x)\right)-\log\Xi$$. Inserting this into the objective, the two $$n!$$ cancel and we get
+
+$$\mathbb{E}_{\nu}[E]-S[\nu]=\mathbb{E}_{\nu}\left[\log\frac{\nu(x)}{\pi(x)}\right]-\log\Xi=\mathrm{KL}(\nu\,\|\,\pi)-\log\Xi$$
+
+The KL divergence is smallest when $$\nu=\pi$$. Hence, the grand canonical distribution is the solution.
+
+So far, we have not gained anything, since a distribution over all configurations is what we wanted to avoid. However, we only need its density. Let us therefore carry out the same minimization in two stages. First, fix a density $$\rho$$ and consider only the trial distributions with this average density, which we write as $$\nu\to\rho$$. The smallest value of the objective among them depends only on $$\rho$$:
+
+$$\Omega[\rho]=\min_{\nu\to\rho}\left\{\mathbb{E}_{\nu}[E]-S[\nu]\right\}$$
+
+This is called the **grand potential**. It is a functional, i.e., it takes a whole density and returns one number. Second, we minimize it over the density.
+
+> **Classical DFT.** The equilibrium density is the solution of
 >
-> $$\begin{aligned}
-> \beta\,\Omega[\rho] = {}& \int \rho(\mathbf{r})\left[\ln\frac{\rho(\mathbf{r})}{z} - 1 + \beta V_{\text{wall}}(\mathbf{r})\right]d\mathbf{r}\\
-> &+ F_{\text{crowd}}[\rho]
-> \end{aligned}$$
+> $$\min_{\rho}\,\Omega[\rho]$$
 {: .block-definition }
 
-Each part has a simple meaning. The term $$\rho\,(\ln\rho - 1)$$ is the entropy of molecules that ignore each other, with a minus sign, and it spreads the density out. The $$-1$$ appears because $$\rho$$ integrates to the average number of molecules and not to one. The term $$-\rho\ln z$$ rewards more molecules when the pressure is high. The term with $$V_{\text{wall}}$$ puts them where the walls attract. The last part, $$F_{\text{crowd}}$$, contains everything that the molecules do to each other.
+There is no approximation here. Every trial distribution has some density, so finding the best one for each density and then the best density covers all of them. The overall winner is $$\pi$$, and the density we find is the density of $$\pi$$.
 
-If you know variational inference, this looks familiar. Let $$p$$ be the grand canonical distribution and $$\Xi$$ its normalizing constant. For any distribution $$q$$ over the number of molecules and their positions, the usual variational objective is $$\mathrm{KL}(q\,\|\,p) - \ln\Xi$$, and its minimum is $$-\ln\Xi$$, reached at $$q=p$$.
+What does it mean that many distributions share one density? The following figure shows two of them for the tube, with five configurations each.
 
-However, there is an important difference. Here, we do not optimize over $$q$$ but only over $$\rho$$, which tells us nothing about how the molecules are arranged relative to each other. How can the minimum still be exact? We can carry out the same minimization in two stages. First, for a given density $$\rho$$, consider all the distributions $$q$$ with this density and take the smallest value of the objective. The result depends only on $$\rho$$, and this is what we call $$\beta\,\Omega[\rho]$$. Then, we minimize over $$\rho$$. Since every $$q$$ belongs to some density, we do not miss the optimum.
+{% include figure.liquid loading="lazy" path="assets/img/blog/ads_sharing.svg" class="img-fluid" zoomable=true alt="Five configurations of beads in the tube from each of two distributions. On the left the beads are placed independently and some of them overlap. On the right they never overlap. The density drawn below is the same for both." caption="Two trial distributions for the tube with the same average density. Left: the number of beads and their positions are drawn independently, so some beads overlap (rose). Right: configurations from the grand canonical distribution, in which beads never overlap. Averaged over many configurations, both give the density at the bottom." %}
 
-Of course, the first stage is as difficult as the original problem. Classical DFT hides this difficulty in $$F_{\text{crowd}}$$. Fortunately, the walls contribute $$\int \rho\,\beta V_{\text{wall}}\,d\mathbf{r}$$ for every $$q$$ with density $$\rho$$, so they do not affect the first stage. Hence, once we have $$F_{\text{crowd}}$$ for a given gas and temperature, we can use it for every material.
+On the left, we first draw the number of beads from a Poisson distribution and then place each bead independently according to the density. On the right, we draw from the grand canonical distribution. If we only saw the density, we could not tell them apart. But the objective can: a configuration with overlapping beads has infinite energy, so the distribution on the left has an infinite value. For this density, the distribution on the right attains the minimum.
 
-### A fixed-point iteration for the density
+### Which part is hard?
 
-How do we find the minimum? At the minimum, the derivative of $$\beta\Omega$$ with respect to the density at every point is zero:
+The first stage is as difficult as the original problem, since it still searches over distributions. Do we really need this search for every part of the energy? Let us write out the energy of a configuration:
 
-$$\ln\frac{\rho(\mathbf{r})}{z} + \beta V_{\text{wall}}(\mathbf{r}) + c(\mathbf{r};\rho) = 0, \qquad c(\mathbf{r};\rho) = \frac{\delta F_{\text{crowd}}}{\delta\rho(\mathbf{r})}$$
+$$E(x)=\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)+\sum_i v(\mathbf{r}_i)-\mu n$$
 
-Solving for the density gives
+The last two terms are simple. A small box $$d\mathbf{r}$$ at $$\mathbf{r}$$ contains $$\rho(\mathbf{r})\,d\mathbf{r}$$ molecules on average, and each of them contributes $$v(\mathbf{r})$$. Adding up the boxes, we obtain
 
-$$\rho(\mathbf{r}) = z\,\exp\Big[-\beta V_{\text{wall}}(\mathbf{r}) - c(\mathbf{r};\rho)\Big]$$
+$$\mathbb{E}_{\nu}\left[\sum_i v(\mathbf{r}_i)\right]=\int v(\mathbf{r})\,\rho(\mathbf{r})\,d\mathbf{r},\qquad \mathbb{E}_{\nu}[\mu n]=\mu\int\rho(\mathbf{r})\,d\mathbf{r}=\mu N$$
 
-Comparing this expression with the low-pressure limit, we have an additional term $$c(\mathbf{r};\rho)$$. We can interpret it as the free energy cost, in units of $$k_BT$$, of adding a molecule at $$\mathbf{r}$$ due to its interaction with the other molecules. For example, this cost is high in a crowded region and can be negative when attractive interactions dominate.
+These are the same for every $$\nu$$ with density $$\rho$$, so we can take them out of the minimum. What remains to be minimized is the gas–gas energy minus the entropy:
 
-Since this additional term itself depends on the density, we obtain a fixed-point equation. We can solve it iteratively as follows.
+$$\Omega[\rho]=\min_{\nu\to\rho}\left\{\mathbb{E}_{\nu}\left[\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)\right]-S[\nu]\right\}+\int v\rho\,d\mathbf{r}-\mu N$$
 
-1. Initialize the density using the low-pressure approximation, capped at a value that physically fits.
-2. Compute the crowding cost at every point.
-3. Update the density with the formula, taking only a small step.
-4. Repeat until the density stops changing.
+Consider first the case without interaction, $$u=0$$, which is called an ideal gas. Then we are looking for the distribution with the largest entropy among those with density $$\rho$$. The candidate is the one on the left of the figure, which places the molecules independently:
 
-Without the cap, the first step would already fail at high pressure. In the tube, the low-pressure approximation puts more than one bead into a space that fits only one, and the crowding cost of such a density is undefined. In the following figure, we therefore cap the density at 0.5 beads per unit length.
+$$\nu_{\rho}(x)=\frac{e^{-N}}{n!}\prod_{i=1}^n\rho(\mathbf{r}_i)$$
+
+Its negative entropy is again a sum over the molecules, so we can compute it from the density alone. We call it $$F_{\mathrm{id}}$$:
+
+$$F_{\mathrm{id}}[\rho]=\mathbb{E}_{\nu_\rho}\left[\log\left(n!\,\nu_\rho(x)\right)\right]=\mathbb{E}_{\nu_\rho}\left[\sum_i\log\rho(\mathbf{r}_i)\right]-N=\int\rho\,(\log\rho-1)\,d\mathbf{r}$$
+
+No other distribution with this density does better. The average of $$\log(n!\,\nu_\rho)$$ is the same under every $$\nu$$ with density $$\rho$$, so the negative entropy of $$\nu$$ exceeds $$F_{\mathrm{id}}[\rho]$$ by exactly $$\mathrm{KL}(\nu\,\|\,\nu_\rho)\geq 0$$.
+
+With the interaction, the minimum is different. We call the difference $$F_{\mathrm{gg}}[\rho]$$, where gg stands for gas–gas. Putting everything together, we arrive at
+
+$$\Omega[\rho]=F_{\mathrm{id}}[\rho]+F_{\mathrm{gg}}[\rho]+\int v\rho\,d\mathbf{r}-\mu N$$
+
+The following figure compares this with the energy of a configuration, term by term.
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/ads_terms.svg" class="img-fluid" zoomable=true alt="Top row: the energy of a configuration as zero plus a gas-gas sum plus a framework sum minus mu n. Arrows lead to the bottom row: the grand potential as F id plus F gg plus the integral of v rho minus mu N. The gas-gas term is marked as hard in general and the other three as known." caption="Top: the energy of one configuration. Bottom: the grand potential of a density, in the same order. The framework and the reservoir contribute plain averages. The first column has no energy, but it still contributes the entropy of independent molecules." %}
+
+Reading the columns from left to right, $$F_{\mathrm{id}}$$ spreads the molecules out, $$F_{\mathrm{gg}}$$ contains everything that they do to each other, the framework term puts them where the walls attract, and the reservoir term rewards more molecules when the pressure is high. Three of them can be computed directly from the density. The whole difficulty of the first stage is in $$F_{\mathrm{gg}}$$.
+
+Note that $$F_{\mathrm{gg}}$$ is not only an energy. In the tube, configurations without overlap have zero gas–gas energy, and yet for the density shared by the two distributions above we have $$F_{\mathrm{id}}=-6.41$$ and $$F_{\mathrm{gg}}=3.68$$. Here, $$F_{\mathrm{gg}}$$ is the entropy that the beads give up in order to avoid each other.
+
+### Approximating the gas–gas term
+
+The definition of $$F_{\mathrm{gg}}$$ involves neither the framework nor the reservoir. Hence, once we have it for a given gas and temperature, we can use it for every material and every pressure. But the definition is a search over distributions and not a formula that we can evaluate.
+
+For beads on a line, <span id="cite-percus1976"></span>[Percus (1976)](#ref-percus1976) found the exact formula. For realistic three-dimensional molecules, we generally do not have one, and we replace $$F_{\mathrm{gg}}$$ by an approximation $$\widetilde{F}_{\mathrm{gg}}$$ that we can compute:
+
+$$\widetilde{\Omega}[\rho]=F_{\mathrm{id}}[\rho]+\widetilde{F}_{\mathrm{gg}}[\rho]+\int v\rho\,d\mathbf{r}-\mu N$$
+
+This is the only approximation in classical DFT. The other three terms are exact for any density. Papers call $$F_{\mathrm{gg}}$$ the **excess free energy functional**, and finding better approximations of it, such as the PC-SAFT functional that we will meet in the comparison below, is an active research area.
+
+### Picard iteration
+
+How do we find the minimum of $$\widetilde{\Omega}$$? At the minimum, changing the density slightly at any point $$\mathbf{r}$$ does not change the value, i.e., the functional derivative is zero. The derivative of $$\rho(\log\rho-1)$$ is $$\log\rho$$, and the framework and reservoir terms are linear in $$\rho$$. We obtain one equation for every point:
+
+$$\log\rho(\mathbf{r})+\frac{\delta\widetilde{F}_{\mathrm{gg}}}{\delta\rho(\mathbf{r})}+v(\mathbf{r})-\mu=0$$
+
+Solving for the density in the first term gives
+
+$$\rho_{\mathrm{new}}(\mathbf{r})=e^{\mu-v(\mathbf{r})}\,\exp\left[-\frac{\delta\widetilde{F}_{\mathrm{gg}}}{\delta\rho(\mathbf{r})}\right]$$
+
+The first factor is the density in the low-pressure limit. It is fixed by the framework and the reservoir. The second factor corrects it for the other molecules. We can interpret the derivative as the free energy cost, in units of $$k_BT$$, of adding a molecule at $$\mathbf{r}$$ due to its interaction with the other molecules. This cost is high in a crowded region and can be negative when attractive interactions dominate.
+
+However, the cost itself depends on the density, so the equation has $$\rho$$ on both sides. We solve it by repeated substitution, which is called **Picard iteration**. We evaluate the cost at the current density, compute $$\rho_{\mathrm{new}}$$, and move only a part of the way towards it:
+
+$$\rho\leftarrow(1-\alpha)\,\rho+\alpha\,\rho_{\mathrm{new}},\qquad 0<\alpha\leq 1$$
+
+Without this mixing, the iteration tends to overshoot. If the density is too high somewhere, the cost there is also too high, and the next density is too low. We stop when $$\rho_{\mathrm{new}}$$ and $$\rho$$ agree before mixing. The change after mixing is not a good criterion, since it is small whenever $$\alpha$$ is small.
+
+It remains to choose the initial density. The low-pressure limit is a natural choice, but at high pressure it already fails. In the tube, it puts more than one bead into a space that fits only one, and the cost of such a density is undefined. In the following figure, we therefore cap the initial density at 0.5 beads per unit length. Since the beads are on a line, we can use the exact functional of Percus.
 
 {% include animation.liquid path="assets/img/blog/ads_relax.webp" still="assets/img/blog/ads_relax-still.webp" alt="Left: a teal density curve in the tube moves step by step onto the purple Monte Carlo histogram. Right: the number of beads inside, which starts far too high, drops to 4 beads because of the cap, and settles on the Monte Carlo value of 4.9 after 74 steps." caption="Classical DFT in the tube, at a pressure between the medium and the high one of the earlier figures. The first frame shows the shortcut without crowding, which is far off the chart. Capping it gives the flat line at step 1, which is then corrected step by step. After 74 steps it lies on the Monte Carlo average (purple), including the dips and the ripples. Right: the number of beads inside, which is the area under the teal curve." %}
 
-Here, each iteration updates the density function itself. After 74 iterations, the integral of the density gives 4.887 beads, compared to 4.886 obtained from a long Monte Carlo simulation.
-
-### What is the functional?
-
-The loop runs only if we can compute the cost, and for this we need $$F_{\text{crowd}}$$. The other part of $$\Omega$$ is known exactly. Everything difficult sits in $$F_{\text{crowd}}$$, which papers call the **excess free energy functional**. The two-stage argument shows that it exists and that it does not depend on the walls, but it does not give us a formula. For beads on a line, <span id="cite-percus1976"></span>[Percus (1976)](#ref-percus1976) found the exact form, and this is why the teal curve above lands on the Monte Carlo result.
-
-For realistic three-dimensional molecular systems, we generally do not have access to the exact functional. Hence, even if the above iteration converges, the resulting density can differ systematically from the true equilibrium density. This distinction becomes important when using classical DFT calculations as training data.
+Here, each iteration updates the density function itself. After 74 iterations, the integral of the density gives 4.887 beads, compared to 4.886 obtained from a long Monte Carlo simulation. The two agree because the functional is exact. With an approximate functional, the resulting density can differ systematically from the true equilibrium density, even if the iteration converges. This distinction becomes important when using classical DFT calculations as training data.
 
 ### Two routes to one density
 
-The tube made both methods easy to draw, but we are interested in real materials. There, the two methods look like this, for carbon dioxide in a crystal with long hexagonal channels:
+The tube made both methods easy to draw, but we are interested in real materials. Let us return to methane in MOF-5 and follow both methods at a pressure of 65 bar.
 
-{% include figure.liquid loading="lazy" path="assets/img/blog/adsorption_gcmc_cdft_particle_density.png" class="img-fluid" zoomable=true alt="Panel a: Monte Carlo deletes, inserts, moves and rotates carbon dioxide molecules in a crystal with hexagonal channels, and averages the number of molecules over many snapshots. Panel b: classical DFT turns a faint initial density into a converged density along the channel walls, whose integral is the uptake. Panel c: the Monte Carlo snapshots are averaged into a density that also follows the channel walls." caption="Two routes to the density of gas in a crystal. (a) Monte Carlo collects snapshots of molecules, and the average count is the uptake. (b) Classical DFT starts from a guess and iterates to the converged density, and its integral is the uptake. (c) Averaging the Monte Carlo snapshots on a grid gives a density too, so the two methods can be compared point by point. The label “mean-field approx.” in (b) refers to the approximate functionals used in three dimensions. Adapted from our MADField project." %}
+{% include figure.liquid loading="lazy" path="assets/img/blog/ads_routes.webp" class="img-fluid" zoomable=true alt="Top row: three snapshots of the MOF-5 cell with 93, 109 and 104 methane molecules, and an arrow labeled average that leads to a purple cloud in the pores with N equal to 101. Bottom row: a pale and even teal cloud with 60 molecules that sharpens at steps 5 and 15 and ends at step 77 as a cloud with N equal to 120. The two final clouds have the same pattern." caption="Two routes to the density of methane in MOF-5 at 65 bar. Top: Monte Carlo collects configurations, and their average is a density. Bottom: classical DFT starts from an almost even density and updates it until it stops changing. The framework is gray. A darker cloud means more molecules, with the same scale in all five clouds." %}
 
-Each panel has a partner in the tube. Panel (a) is the row of beads that changes move by move. Carbon dioxide is a rod and not a ball, so the moves also rotate it. Panel (b) is the teal curve that settles step by step. Panel (c) is the histogram that grows under the beads.
+The top row is Monte Carlo. Each picture is one configuration, with the methane molecules in amber. The number of molecules differs from one to the next, e.g., $$n_1=93$$ and $$n_2=109$$. Averaging $$M=48{,}000$$ such configurations from a long run gives the cloud on the right and the uptake $$N=101$$. This is the histogram that grew under the beads, now in three dimensions.
 
-The uptake can be read from either route, by counting molecules or by integrating the density. **The density is the common language of the two methods.** We will use it to compare them, and later to train a model on both.
+The bottom row is classical DFT. There are no molecules in these pictures, only a density. It starts almost even, because we cap the initial density as we did in the tube. Within 15 steps, the density gathers at the corners of the pores, next to the metal clusters, and after 77 steps it no longer changes. Its integral is $$N=120$$.
+
+Both rows end in the same kind of object, so we can compare them point by point. The clouds have the same pattern, but the total of classical DFT is higher. Where does this difference come from?
 
 ## Comparison of GCMC and Classical DFT
 
-How much do the two methods differ in practice? Let us now come back to methane adsorption in MOF-5. I implemented both methods using the same crystal structure, interaction parameters, and temperature. For classical DFT, I used a hard-sphere functional with a mean-field approximation for the attractive interactions between methane molecules.
+The two routes solve the same problem, so apart from small sampling and grid errors, any difference must come from the approximation of $$F_{\mathrm{gg}}$$. Let us see how large it is as we vary the pressure. I implemented both methods using the same crystal structure, interaction parameters, and temperature. For classical DFT, I used a hard-sphere functional with a mean-field approximation for the attractive interactions between methane molecules.
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/ads_isotherm.svg" class="img-fluid" zoomable=true alt="Left: methane isotherms in MOF-5. Without crowding the uptake rises almost in a straight line; classical DFT bends and reaches 131 molecules at 100 bar; Monte Carlo reaches 116. Right: the fraction of accepted insertions falls from 33 percent in a nearly empty cell to 5 percent at 116 molecules." caption="Methane in MOF-5 at 298 K. Left: the isotherm from the shortcut without crowding, from classical DFT with a simple functional, and from Monte Carlo. Right: the fraction of insertions that Monte Carlo accepts, which falls as the cell fills." %}
 
@@ -213,35 +313,13 @@ The isotherm only compares the totals. Do the two methods at least agree on *whe
 
 At 1 bar, all three methods predict high densities near the metal clusters. At 65 bar, the low-pressure approximation continues to increase the density at these sites. In contrast, both classical DFT and GCMC predict that additional molecules occupy other regions of the pore as these sites become saturated.
 
-The last two maps at 65 bar show nearly the same pattern, and the correlation between the two densities is 0.995. The totals are 120 and 101. **In this example, classical DFT gets the picture right and the total wrong.** This suggests how to train a model on both.
-
-## What Should a Model Predict?
-
-If we would like to screen a large number of materials, a natural approach is to train a regression model to predict the uptake given the structure of a material and the adsorption conditions. How much information do we lose by using only the uptake as supervision?
-
-{% include figure.liquid loading="lazy" path="assets/img/blog/ads_twins.svg" class="img-fluid" zoomable=true alt="Two tubes at the same pressure hold 2.1 beads each. In the first the beads gather at the walls, in the second they gather in the middle. Their isotherms lie almost on top of each other." caption="Two tubes with different walls. Left: in tube 1 the beads gather at the ends, and in tube 2 they gather in the middle. Right: their isotherms are almost the same at every pressure." %}
-
-In the first tube, the beads are attracted to the two ends, whereas in the second tube, they are attracted to the center. Despite this difference, the maximum discrepancy between their isotherms is only 0.09 beads. Hence, two materials with almost identical uptake can have very different adsorption sites.
-
-To keep this information, we can predict the density $$\rho(\mathbf{r})$$ and integrate it. This has three advantages:
-
-- **It is a richer label.** One simulation gives one uptake, but a value of the density at every point of the cell.
-- **It is mostly local.** The density at a point depends mainly on the nearby atoms and the nearby gas. The uptake depends on the whole cell.
-- **It can be inspected.** The map shows which part of the pore holds the gas.
-
-Note that $$\langle N\rangle$$ is the integral of the density. If we normalize the density to integrate to one, as we typically do in generative modeling, we lose precisely the quantity we would like to predict. We therefore need to learn both the spatial distribution and its normalization.
-
-Which of the two simulation methods should we use to generate the training data? We can reduce the sampling error of GCMC by running longer simulations, which can be computationally expensive. Classical DFT is typically cheaper, but increasing the number of iterations does not resolve the error due to the approximate functional.
-
-An observation from the previous section is that even when classical DFT overestimates the uptake, it can still identify the relevant adsorption sites. This suggests pretraining a model on a large number of classical DFT calculations and fine-tuning it on a smaller GCMC dataset. In our recent work on [MADField](/blog/2026/madfield-adsorption/) ([Kim et al., 2026](https://arxiv.org/abs/2606.21284)), we used this approach to predict density fields and integrated them to screen materials for methane storage.
-
-Of course, both approaches depend on the choice of the potential energy function and typically assume a rigid, defect-free crystal. Even if we perfectly reproduce the GCMC results, we still inherit these assumptions.
+The last two maps at 65 bar show nearly the same pattern, and the correlation between the two densities is 0.995. The totals are 120 and 101. **In this example, classical DFT gets the picture right and the total wrong.** This makes classical DFT useful even when its uptake is off. In our work on [MADField](/blog/2026/madfield-adsorption/), we train a neural network to predict the density from a large number of cheap classical DFT calculations and then correct it with a smaller number of GCMC simulations.
 
 ## What the Experiment Reports
 
-In the end, a prediction has to be compared with a measurement, and here one more detail matters. The simulation counts every molecule in the cell, and so does a model trained on it. This is the **absolute uptake**. An experiment usually cannot count the molecules inside the pores. A common procedure is to let a known amount of gas into a container with the sample and measure the final pressure. From this pressure, we can compute how much gas the open space would hold if the walls did not attract it. The rest of the gas must be there because of the attraction. The experiment therefore measures how much *more* gas the sample holds than the same open space would hold without any attraction. This is the **excess uptake** (<span id="cite-myers2002"></span>[Myers and Monson, 2002](#ref-myers2002)):
+In the end, a prediction has to be compared with a measurement, and here one more detail matters. Both simulations count every molecule in the cell. This is the **absolute uptake**. An experiment usually cannot count the molecules inside the pores. A common procedure is to let a known amount of gas into a container with the sample and measure the final pressure. From this pressure, we can compute how much gas the open space would hold if the walls did not attract it. The rest of the gas must be there because of the attraction. The experiment therefore measures how much *more* gas the sample holds than the same open space would hold without any attraction. This is the **excess uptake** (<span id="cite-myers2002"></span>[Myers and Monson, 2002](#ref-myers2002)):
 
-$$N_{\text{excess}} = \langle N\rangle - \rho_{\text{gas}}\,V_{\text{open}}$$
+$$N_{\text{excess}} = N - \rho_{\text{gas}}\,V_{\text{open}}$$
 
 Here $$\rho_{\text{gas}}$$ is the density of the gas outside, and $$V_{\text{open}}$$ is the open volume of the cell. For MOF-5 it is 81% of the cell in our model.
 
@@ -249,7 +327,7 @@ Here $$\rho_{\text{gas}}$$ is the density of the gas outside, and $$V_{\text{ope
 
 The two curves start together and then separate. The absolute uptake keeps rising. The excess uptake is flat near 80 bar and then falls. The pore is not losing gas there. The gas outside is getting denser faster than the gas inside.
 
-A model trained on one of these numbers should not be scored on the other. At 100 bar they differ by 41 molecules out of 116.
+Before comparing a simulation with a measurement, we therefore have to check which of the two is reported. At 100 bar they differ by 41 molecules out of 116.
 
 Which number should we use for storage? When we empty a tank, all the gas in the pores can leave, no matter whether it was attracted by the walls. We therefore use the absolute uptake. However, some gas remains at the pressure at which we have to refill the tank. The relevant number is the **working capacity**: the absolute uptake when the tank is full minus the absolute uptake when it counts as empty. For methane the usual pressures are 65 and 5.8 bar. For MOF-5 our isotherm gives about 85 molecules per cell, or roughly 184 cm³ of gas (at standard conditions) per cm³ of crystal.
 
@@ -257,36 +335,25 @@ Which number should we use for storage? When we empty a tank, all the gas in the
 
 In this post, we considered how to compute the uptake of a gas in a porous material at a given temperature and pressure. In the low-pressure limit, we only need to evaluate the interaction between a single molecule and the adsorbent. At higher pressures, we also need to account for interactions among the adsorbate molecules.
 
-GCMC accounts for these interactions by sampling configurations with a varying number of molecules, although inserting a molecule becomes increasingly difficult at high densities. Classical DFT directly optimizes the density using an approximate functional. The density obtained from either method gives us both the adsorption sites and, upon integration, the absolute uptake. When comparing with experimental measurements of excess uptake, we need to subtract the contribution of the bulk gas occupying the accessible volume.
+GCMC accounts for these interactions by sampling configurations with a varying number of molecules, although inserting a molecule becomes increasingly difficult at high densities. Classical DFT rewrites the same problem as an optimization over the density, in which only the gas–gas term has to be approximated. The density obtained from either method gives us both the adsorption sites and, upon integration, the absolute uptake. When comparing with experimental measurements of excess uptake, we need to subtract the contribution of the bulk gas occupying the accessible volume.
+
+The density is also a natural target for a machine learning model. I explain why, and how to combine the two methods for training, in the post on [MADField](/blog/2026/madfield-adsorption/).
 
 ## Appendix
 
-### Deriving the acceptance rule
-
-Write a state as an ordered list of $$N$$ positions in the volume $$V$$. Its probability is $$\pi_N \propto \frac{z^N}{N!}e^{-\beta U_N}$$. The chain keeps this distribution if the flow between every pair of states is equal in both directions (detailed balance).
-
-- An insertion picks a position uniformly, with probability density $$1/V$$, and puts the new molecule at a random place in the list, with probability $$1/(N+1)$$.
-- The reverse deletion picks that molecule among $$N+1$$, with probability $$1/(N+1)$$.
-
-If insertions and deletions are attempted equally often, the Metropolis ratio for the insertion is
-
-$$\frac{\pi_{N+1}\cdot\frac{1}{N+1}}{\pi_N\cdot\frac{1}{V}\cdot\frac{1}{N+1}} = \frac{z^{N+1}/(N+1)!}{z^N/N!}\,V\,e^{-\beta\Delta U} = \frac{zV}{N+1}\,e^{-\beta\Delta U}$$
-
-The deletion from $$N$$ molecules is the inverse of the insertion from $$N-1$$, which gives $$\frac{N}{zV}e^{-\beta\Delta U}$$. In terms of the chemical potential, $$z=e^{\beta\mu}/\Lambda^3$$, where $$\Lambda$$ is the thermal wavelength of the molecule.
-
 ### The arrival curve
 
-In the balance figure, the departure rate with $$N$$ beads is $$N$$ (each bead leaves at rate 1). The arrival rate is
+In the balance figure, the departure rate with $$n$$ beads is $$n$$ (each bead leaves at rate 1). The arrival rate is
 
-$$a_N = z\int \left\langle e^{-\beta\Delta U(\mathbf{r})}\right\rangle_N d\mathbf{r}$$
+$$a_n = z\int \left\langle e^{-\Delta U(\mathbf{r})}\right\rangle_n d\mathbf{r}$$
 
-where the average runs over states with $$N$$ beads, and $$\Delta U(\mathbf{r})$$ is the energy of adding a bead at $$\mathbf{r}$$. For hard beads the integral is the average free space, weighted by the attraction of the walls. Balance between neighboring counts gives $$p(N+1)/p(N) = a_N/(N+1)$$, which is how the right panel follows from the left.
+where the average runs over states with $$n$$ beads, and $$\Delta U(\mathbf{r})$$ is the energy of adding a bead at $$\mathbf{r}$$. For hard beads the integral is the average free space, weighted by the attraction of the walls. Balance between neighboring counts gives $$\pi(n+1)/\pi(n) = a_n/(n+1)$$, which is how the right panel follows from the left.
 
 ### The tube
 
-The bead centers move in $$[0,8]$$ with wall energy $$-2.5\,(e^{-x/0.6}+e^{-(8-x)/0.6})\,k_BT$$. If the reservoir is a line of the same beads with density $$b$$, its activity is $$z=\frac{b}{1-b}e^{b/(1-b)}$$. Low, medium and high pressure mean $$b=0.05$$, $$0.3$$ and $$0.6$$, and the DFT movie uses $$0.5$$. In the movie, the first density has 0.5 beads per unit length everywhere, i.e., 4 beads in total. Percus' functional in units of $$k_BT$$ is
+The bead centers move in $$[0,8]$$ with wall energy $$-2.5\,(e^{-x/0.6}+e^{-(8-x)/0.6})\,k_BT$$. If the reservoir is a line of the same beads with density $$b$$, its activity is $$z=\frac{b}{1-b}e^{b/(1-b)}$$. Low, medium and high pressure mean $$b=0.05$$, $$0.3$$ and $$0.6$$, and the DFT movie uses $$0.5$$. In the movie, the first density has 0.5 beads per unit length everywhere, i.e., 4 beads in total. The iteration mixes the logarithms of the two densities with $$\alpha=0.1$$, which keeps the density positive. Percus' functional in units of $$k_BT$$ is
 
-$$F_{\text{crowd}}[\rho] = -\int \rho(x)\,\ln\left(1-\int_{x-1}^{x}\rho(y)\,dy\right)dx$$
+$$F_{\mathrm{gg}}[\rho] = -\int \rho(x)\,\ln\left(1-\int_{x-1}^{x}\rho(y)\,dy\right)dx$$
 
 The inner integral is the chance that the space just before $$x$$ is taken. It has to stay below one, which is why the first density has to be capped. The low-pressure approximation exceeds $$z = 2.7$$ everywhere at this pressure. It shows why the functional must look at a neighborhood: a version that uses only the density at the point $$x$$ gives 4.32 beads instead of 4.89 for the movie.
 
@@ -327,6 +394,8 @@ The numbers behind the isotherm figure, in molecules per cell:
 ### PC-SAFT in one paragraph
 
 SAFT stands for statistical associating fluid theory. PC-SAFT describes a molecule as a chain of $$m$$ round segments with diameter $$\sigma$$ and attraction strength $$\varepsilon$$, which interact through a modified square-well potential. The three numbers are fitted to the measured properties of the pure fluid. To use it in classical DFT, the hard-sphere part is replaced by a theory like the one above, and the attraction is evaluated with a density averaged over a small neighborhood. Unlike the average attraction in my functional, it is tuned to reproduce the real fluid in bulk.
+
+[^mu]: The usual convention is $$z=e^{\mu/k_BT}/\Lambda^3$$, where $$\Lambda$$ is the thermal wavelength of the molecule. The factor $$\Lambda^3$$ depends only on the temperature and the mass of the molecule. We absorb it into $$\mu$$, which shifts the zero of the chemical potential and changes nothing else.
 
 ## References
 

@@ -82,7 +82,13 @@ A common limitation of the two approaches is that we need to solve a separate pr
 
 Given that our goal is to predict the uptake $$N$$, the most straightforward approach would be to train a regression model with a scalar output. Why introduce the additional complexity of predicting $$\rho_P(\mathbf r)$$ at every point in the unit cell?
 
-One reason is that the density carries more than its integral. The regions where it concentrates are the binding sites of the gas. It also shows where the working capacity comes from. Subtracting the integrals at the two pressures gives
+Let us first ask how much information we lose by using only the uptake as supervision. Consider the simplest pore we can think of, a narrow tube in which the gas molecules line up in a single row. We treat the molecules as beads that cannot overlap, for which we can compute both the density and the uptake exactly (see the <a href="/blog/2026/adsorption-gcmc-classical-dft/">adsorption tutorial</a>). The following figure compares two such tubes. On the right, we plot the uptake against the pressure at a fixed temperature, a curve called an **isotherm**.
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/ads_twins.svg" class="img-fluid" zoomable=true alt="Two tubes at the same pressure hold 2.1 beads each. In the first the beads gather at the walls, in the second they gather in the middle. Their isotherms lie almost on top of each other." caption="Two tubes with different walls. Left: the density at the pressure marked by the black dot. In tube 1 the beads gather at the ends, and in tube 2 they gather in the middle. Right: their isotherms are almost the same at every pressure." %}
+
+In the first tube, the beads are attracted to the two ends, whereas in the second tube, they are attracted to the center. At the pressure marked by the black dot, both hold 2.1 beads on average. Over the whole range of pressures, their uptakes never differ by more than 0.09 beads. Hence, two materials with almost identical uptake can have very different adsorption sites, and a model trained on the uptake alone would never see the difference.
+
+The density keeps this information. The regions where it concentrates are the binding sites of the gas, so we can inspect which part of the pore holds the molecules. It also shows where the working capacity comes from. Subtracting the integrals at the two pressures gives
 
 $$
 \Delta N=\int_{\mathcal V}
@@ -95,7 +101,7 @@ Does predicting the density field also improve the accuracy of the uptake predic
 
 Why would it be easier to learn an entire field than a single number? We have not isolated the cause, but there are two plausible reasons. First, each simulation provides a target at every point of the cell, whereas the scalar model learns from a single number. Second, the density at a point mainly depends on the nearby atoms, and similar local environments appear in many different materials. The scalar model has to learn both how each environment attracts the gas and how to add up their contributions. When we predict the density, the second part is simply an integral, which we compute without learning.
 
-Which density should the model predict? Density prediction is not new (<span id="cite-sun2024"></span>[Sun & Siepmann, 2024](#ref-sun2024), [Burner et al., 2026](#ref-burner2026)), but the units matter. A density normalized to one tells us where a molecule tends to sit, while throwing away how many molecules are there. In the toy pore, doubling every local count would leave the normalized picture unchanged. A predictor of a normalized field therefore needs a separate estimate of the uptake, and a model that takes the uptake as an input already assumes we have solved that part of the problem. MADField predicts molecules per cubic ångström, so its integral is the count.
+Which density should the model predict? Density prediction is not new (<span id="cite-sun2024"></span>[Sun & Siepmann, 2024](#ref-sun2024), [Burner et al., 2026](#ref-burner2026)), but the units matter. A density normalized to one tells us where a molecule tends to sit, while throwing away how many molecules are there. In the pore of the first figure, doubling every local count would leave the normalized picture unchanged. A predictor of a normalized field therefore needs a separate estimate of the uptake, and a model that takes the uptake as an input already assumes we have solved that part of the problem. MADField predicts molecules per cubic ångström, so its integral is the count.
 
 Conversely, a small error in the uptake does not necessarily imply that the predicted density is accurate. For example, overestimating the density near one adsorption site and underestimating it near another site can result in the correct integral. We therefore also evaluated the predicted density fields directly.
 
@@ -117,7 +123,9 @@ Note that the result does not depend on trusting the neural network. The solver 
 
 ## Learning from two simulation methods
 
-The remaining question is how to obtain the density fields for training MADField. While we would like to use GCMC to generate the training data, performing a large number of GCMC simulations is computationally expensive. On the other hand, cDFT allows us to generate a much larger dataset at the cost of introducing errors due to the approximate functional. This motivates our second design choice of using both sources of supervision.
+The remaining question is how to obtain the density fields for training MADField. While we would like to use GCMC to generate the training data, performing a large number of GCMC simulations is computationally expensive. On the other hand, cDFT allows us to generate a much larger dataset at the cost of introducing errors due to the approximate functional. The two kinds of error also behave differently. We can reduce the sampling error of GCMC by running longer simulations, but more iterations do not remove the error of the functional in cDFT.
+
+Are the cDFT densities still useful for training? In the <a href="/blog/2026/adsorption-gcmc-classical-dft/#comparison-of-gcmc-and-classical-dft">adsorption tutorial</a>, we computed the density of methane in the crystal MOF-5 at 65 bar with both methods. With a simple functional, cDFT finds 120 molecules in the unit cell, whereas GCMC finds 101. Nevertheless, the correlation between the two density fields is 0.995. In other words, cDFT overestimates how many molecules there are, but it still finds where they are. A model can therefore learn the adsorption sites from many cDFT calculations and then correct the amount using a smaller number of GCMC simulations. This motivates our second design choice of using both sources of supervision.
 
 We first trained on 280,000 cDFT calculations covering 4,000 MOFs and nine adsorbates. We then fine-tuned that model on a GCMC dataset 14.7 times smaller. We call the two models MADField-cDFT and MADField-GCMC.
 
@@ -147,7 +155,7 @@ Why does a small change in the error make such a large difference? Consider the 
 
 ## Generalization to other classes of materials
 
-So far, most of our results concerned MOFs, which are also the materials used for training. We have already seen that the density remains fairly accurate for amorphous carbons. How well does the uptake generalize to a different class of materials, e.g., amorphous carbons without the periodic structure of MOFs? To investigate this, we varied the pressure at a fixed temperature and compared the resulting uptake curves, called *isotherms*.
+So far, most of our results concerned MOFs, which are also the materials used for training. We have already seen that the density remains fairly accurate for amorphous carbons. How well does the uptake generalize to a different class of materials, e.g., amorphous carbons without the periodic structure of MOFs? To investigate this, we varied the pressure at a fixed temperature and compared the resulting isotherms.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/madfield_isotherms.png" alt="Methane isotherms compare model predictions with reference values for a MOF and an amorphous carbon." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Representative CH₄ isotherms (uptake vs. pressure).</strong> For both an in-distribution QMOF and an out-of-distribution amorphous carbon, MADField (red) tracks the cDFT reference (circles) across the full pressure range, while the uptake baselines drift off. The uptake is in cm³/g and the pressure in bar. Adapted from our paper." %}
 
@@ -161,7 +169,7 @@ Which errors in the isotherm matter for methane storage? Recall that the working
 
 In this work, we studied how to predict gas adsorption by learning the equilibrium density field from cDFT and GCMC simulations. Predicting the density field improved the accuracy of the uptake prediction and also allowed us to initialize the cDFT solver. Pretraining on cDFT data was particularly helpful when generalizing to classes of materials absent from the GCMC fine-tuning dataset.
 
-There are several limitations to our study. We only considered single-component adsorption, whereas in a gas mixture, different species compete for the same adsorption sites. Also, we evaluated our predictions against simulations performed with a given force field. How well the resulting ranking agrees with experimental measurements is an important question that remains to be addressed.
+There are several limitations to our study. We only considered single-component adsorption, whereas in a gas mixture, different species compete for the same adsorption sites. Also, we evaluated our predictions against simulations performed with a given force field and a rigid, defect-free crystal. A model that reproduces the GCMC results perfectly would still inherit these assumptions. How well the resulting ranking agrees with experimental measurements is an important question that remains to be addressed.
 
 ## References
 
