@@ -424,7 +424,14 @@ $$\begin{aligned}
 
 where the output degrees $$\ell'$$ range from $$\lvert\ell_1 - \ell_2\rvert$$ to $$\ell_1 + \ell_2$$, each appearing exactly once. For our $$\ell_1 = \ell_2 = 1$$ example, the 9D tensor product decomposes into $$D^{(0)} \oplus D^{(1)} \oplus D^{(2)}$$ (dimensions $$1 + 3 + 5 = 9$$).
 
-Why this range? Multiplying two waves on the circle gives the sum and the difference of their frequencies, e.g., $$2\cos(m_1\varphi)\cos(m_2\varphi) = \cos((m_1+m_2)\varphi) + \cos((m_1-m_2)\varphi)$$. Since the order is the frequency around the $$z$$-axis, the products contain no order larger than $$\ell_1 + \ell_2$$, and hence no higher degree. Counting the dimensions tells us where the range stops at the other end. For example, a type-1 and a type-2 feature give $$3 \times 5 = 15$$ products, which is exactly $$3 + 5 + 7$$, i.e., degrees 1, 2, and 3.
+Why this range? Multiplying two waves on the circle gives the sum and the difference of their frequencies, e.g.,
+
+$$\begin{aligned}
+2\cos(m_1\varphi)\cos(m_2\varphi) ={}& \cos((m_1+m_2)\varphi) \\
+&+ \cos((m_1-m_2)\varphi).
+\end{aligned}$$
+
+Since the order is the frequency around the $$z$$-axis, the products contain no order larger than $$\ell_1 + \ell_2$$, and hence no higher degree. Counting the dimensions tells us where the range stops at the other end. For example, a type-1 and a type-2 feature give $$3 \times 5 = 15$$ products, which is exactly $$3 + 5 + 7$$, i.e., degrees 1, 2, and 3.
 
 Since the same matrix $$\mathbf{C}$$ works for every rotation, we can apply it to the products once and pass the result on to the next layer. This motivates the definition of the Clebsch-Gordan (CG) tensor product $$\otimes_{\text{cg}}$$, which applies the change of basis directly:
 
