@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P scripts/render_enhanced_sampling.py -- DATA_DIR KIND [FRAME ...]
 
-KIND is stuck, fill, or wrong; the input is DATA_DIR/KIND.npz. Height is U + V in kT; the sheet ends where U = CAP.
+KIND is stuck, fill, wrong, or round (hills in both coordinates); the input is DATA_DIR/KIND.npz. Height is U + V in kT; the sheet ends where U = CAP.
 Purple is the bare landscape and amber is the bias that has been added.
 """
 
@@ -109,9 +109,9 @@ world.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
 world.node_tree.nodes["Background"].inputs[1].default_value = 0.8
 
 cam = bpy.data.cameras.new("cam")
-cam.type, cam.ortho_scale = "ORTHO", 9.0 if KIND == "fill" else 8.6
+cam.type, cam.ortho_scale = "ORTHO", 9.0 if KIND in ("fill", "round") else 8.6
 camo = bpy.data.objects.new("cam", cam)
-target = Vector((0, 0, 1.95 if KIND == "fill" else 1.3))
+target = Vector((0, 0, 1.95 if KIND in ("fill", "round") else 1.3))
 camo.location = target + Vector((0.22, -1.0, 0.95)) * 18
 camo.rotation_euler = (target - camo.location).to_track_quat("-Z", "Y").to_euler()
 bpy.context.collection.objects.link(camo)
@@ -142,6 +142,16 @@ for f in ([int(a) for a in args[2:]] or range(len(data["pos"]))):
     if "bias" in data:
         def bias(u, v):
             return np.interp(v if AXIS else u, data["grid"], data["bias"][f])
+    elif "spots" in data:
+        n = data["hills"][f]
+        spots, high = data["spots"][:n], data["high"][:n]
+
+        def bias(u, v):
+            u, v = np.asarray(u, float), np.asarray(v, float)
+            total = np.zeros(u.shape)
+            for (a, b), h in zip(spots, high):
+                total += h * np.exp(-((u - a) ** 2 + (v - b) ** 2) / (2 * float(data["width"]) ** 2))
+            return total
     else:
         def bias(u, v):
             return 0.0 * np.asarray(u)
