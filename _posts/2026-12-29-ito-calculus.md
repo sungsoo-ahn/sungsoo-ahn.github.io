@@ -106,9 +106,9 @@ The noise integral adds up kicks instead of time. The natural idea is to keep th
 
 $$\int_0^T h(t)\,dw \;\overset{?}{=}\; \lim\,\sum_{k=0}^{n-1} h(s_k)\,\bigl[w(t_{k+1}) - w(t_k)\bigr]$$
 
-We may again pick any point $$s_k$$ in each step, and we again need every choice to lead to the same limit. Let us test this on two noise integrals. In Example 1, we take $$h = 1$$, so every kick is multiplied by one. In Example 2, we take $$h = w$$, so every kick is multiplied by the current position of the path. Each of them is the solution of a small SDE.
+We may again pick any point $$s_k$$ in each step, and we again need every choice to lead to the same limit. Let us test this on two noise integrals. In Example 1, we take $$h = 1$$, so every kick is multiplied by one. In Example 2, we take $$h = w$$, so every kick is multiplied by the current position of the path.
 
-### Example 1: the noise integral of $$dx = dw$$ {#example-1}
+### Example 1: the noise integral $$\int_0^T dw$$ {#example-1}
 
 The simplest noise integral is $$\int_0^T dw$$, with $$h = 1$$. It belongs to the simplest SDE of all, without drift and with $$g = 1$$, which we start at $$x(0) = 0$$:
 
@@ -120,53 +120,35 @@ $$x(T) = \int_0^T dw = w(T)$$
 
 The solution is Brownian motion itself. For this noise integral, the old definition works.
 
-### Example 2: the noise integral of $$dy = x\,dw$$ {#example-2}
+### Example 2: the noise integral $$\int_0^T w\,dw$$ {#example-2}
 
-Keep the path $$x = w$$ from Example 1, and ask a simple question about it. The square $$x^2$$ measures how far the path has moved from its start. How does it grow? We know the average answer in advance. Since $$x(T)$$ is Gaussian with mean zero and variance $$T$$,
+In Example 1, the choice of the point could not matter, because $$h$$ was constant. The simplest integrand for which it can matter is the path itself, $$h = w$$:
 
-$$\mathbb{E}[x(T)^2] = T$$
+$$\int_0^T w\,dw$$
 
-Let us check whether ordinary calculus agrees. The chain rule says $$d(x^2) = 2x\,dx$$, and $$dx = dw$$. So $$x^2$$ should be twice the solution $$y$$ of a second SDE, which starts at $$y(0) = 0$$:
+Each kick is now multiplied by the current position of the path, and this position changes during the step. The same happens in every SDE whose noise strength $$g$$ depends on $$x$$.
 
-$$dy = x\,dw$$
-
-The kicks are no longer multiplied by one. Each kick is multiplied by the current position $$x$$, and this position changes all the time. Since $$x = w$$, the solution is the integral
-
-$$y(T) = \int_0^T w\,dw$$
-
-and ordinary calculus claims that $$x(T)^2 = 2\,y(T)$$.
-
-To find $$y(T)$$, we apply the definition. Cut the time into steps of length $$\Delta t$$. Step $$k$$ starts at position $$w_k$$, receives the kick $$\Delta w_k$$, and ends at $$w_{k+1} = w_k + \Delta w_k$$. We may multiply the kick by the position at any point of the step, so we try its two ends.
-
-First, multiply each kick by the position before it. The kick is independent of everything that happened earlier, including $$w_k$$, so the average of $$2\,y(T)$$ is
-
-$$2\sum_k \mathbb{E}[w_k\,\Delta w_k] = 2\sum_k \mathbb{E}[w_k]\,\mathbb{E}[\Delta w_k] = 0$$
-
-Second, multiply each kick by the position after it, $$w_{k+1}$$. This position already contains the kick, so the kick also multiplies itself, and $$\mathbb{E}[\Delta w_k^2]$$ is its variance, $$\Delta t$$:
-
-$$2\sum_k \mathbb{E}[(w_k + \Delta w_k)\,\Delta w_k] = 2\sum_k \Delta t = 2T$$
-
-Neither result depends on $$\Delta t$$, so the two averages stay different however fine the steps are. The definition allows both choices and requires them to have the same limit. The averages suggest that they do not, and then $$\int_0^T w\,dw$$ does not exist as an ordinary integral. To be sure, we have to look at the sums themselves and not only at their averages, which we do next.
-
-So Example 1 works, and Example 2 is in trouble. The chain rule turned a simple question about $$dx = dw$$ into an integral that has no single value. And neither $$0$$ nor $$2T$$ is the true average, $$T$$.
-
-### Two answers for one integral
-
-Why do the two choices disagree? We stay with Example 2, follow a single path, and compute $$\int_0^T w\,dw$$ by hand, with both choices. They are also known as the left and right Riemann sums:
+As for the ordinary integral, we compare the start and the end of each step. Step $$k$$ starts at position $$w_k$$, receives the kick $$\Delta w_k$$, and ends at $$w_{k+1} = w_k + \Delta w_k$$. The two choices give the left and right Riemann sums, which we again call the start sum and the end sum:
 
 $$\note{gray}{\sum_k w_k\,\Delta w_k}{start: before the kick} \qquad\qquad \note{gray}{\sum_k w_{k+1}\,\Delta w_k}{end: after the kick}$$
+
+Do they have the same limit? In a single step, the two terms differ by
+
+$$w_{k+1}\,\Delta w_k - w_k\,\Delta w_k = (w_{k+1} - w_k)\,\Delta w_k = \Delta w_k^2$$
+
+so over all steps, the two sums differ by
+
+$$\text{end} - \text{start} = \sum_k \Delta w_k^2$$
+
+For the ordinary integral, the values in between canceled, and only $$1/n$$ was left. Here nothing can cancel, because a square is never negative. The two sums can only meet if the squared kicks themselves shrink fast enough. We first look at these squares for a few steps, and then make the steps finer.
 
 **Four coin flips.** Take four steps of length $$\Delta t = 1$$. To keep the numbers simple, replace each Gaussian kick by a coin flip, $$+1$$ or $$-1$$, which has the same mean and variance. Suppose the flips give $$+1, +1, -1, +1$$. The path then visits the positions $$0, 1, 2, 1, 2$$, and the two sums are
 
 $$\begin{aligned} \text{start} &= 0\cdot(+1) + 1\cdot(+1) + 2\cdot(-1) + 1\cdot(+1) = 0 \\ \text{end} &= 1\cdot(+1) + 2\cdot(+1) + 1\cdot(-1) + 2\cdot(+1) = 4 \end{aligned}$$
 
-The chain rule promised a third value. If $$x^2 = 2\int w\,dw$$, then the integral should be $$\frac{1}{2}w(T)^2 = \frac{1}{2}\cdot 2^2 = 2$$. This lies halfway between the two sums.
+They differ by four, because each of the four squared kicks is one.
 
-**Where the numbers come from.** Why do the two sums differ by exactly four, and why does the ordinary answer lie in the middle? For the first question, look at the two terms of a single step. Their difference is
-
-$$w_{k+1}\,\Delta w_k - w_k\,\Delta w_k = (w_{k+1} - w_k)\,\Delta w_k = \Delta w_k^2$$
-
-We can see this difference by drawing the sums under the path. To have more to look at, continue the same path to 16 flips. In both sums, every step gives a bar that is as wide as the kick. Only the height differs: the start sum uses the position $$w_k$$ at the start of the step, and the end sum uses the position $$w_{k+1}$$ at its end.
+**One square per step.** We can see this difference by drawing the sums under the path. To have more to look at, continue the same path to 16 flips. In both sums, every step gives a bar that is as wide as the kick. Only the height differs: the start sum uses the position $$w_k$$ at the start of the step, and the end sum uses the position $$w_{k+1}$$ at its end.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/ito_flips.svg" alt="A zigzag path of 16 coin flips from 0 to 4. Amber blocks fill the area under the lower end of each step. One teal square per step lies on top of them, between the two ends of the step, and the path runs along its diagonal." class="img-fluid rounded" zoomable=true caption="The bars of both sums under a path of 16 coin flips, which begins with the four flips from above. In each step, one bar reaches the path at the start of the step, and the other bar at the end. They share the amber part. The teal square is the difference between them. Both of its sides are as long as the kick, so its area is \(\Delta w_k^2\). When the path goes down, the kick is negative, so both bars are subtracted." %}
 
@@ -176,21 +158,7 @@ In the next step, the path falls back from $$4$$ to $$3$$. Now the start bar is 
 
 So the end sum gains one square in every step, whether the path goes up or down. After 16 steps, the start sum is $$0$$ and the end sum is $$16$$.
 
-For the second question, take the average of the two terms:
-
-$$\tfrac{1}{2}(w_{k+1} + w_k)(w_{k+1} - w_k) = \tfrac{1}{2}\bigl(w_{k+1}^2 - w_k^2\bigr)$$
-
-Now add up all steps. In the average, each $$w_k^2$$ in the middle appears once with a plus and once with a minus, so everything cancels except the last position. What is left is $$\frac{1}{2}w(T)^2$$, the ordinary answer. The two sums lie at equal distances below and above it:
-
-$$\begin{aligned} \text{start} &= \tfrac{1}{2}\,w(T)^2 - \tfrac{1}{2}\sum_k \Delta w_k^2 \\ \text{end} &= \tfrac{1}{2}\,w(T)^2 + \tfrac{1}{2}\sum_k \Delta w_k^2 \end{aligned}$$
-
-In the four coin flips, every squared kick is one, so $$\sum_k\Delta w_k^2 = 4$$. The formulas give $$2 - 2 = 0$$ and $$2 + 2 = 4$$, as we found.
-
-**Finer steps.** The formulas hold for any path and any number of steps. Subtract the first from the second:
-
-$$\text{end} - \text{start} = \sum_k \Delta w_k^2$$
-
-The ordinary integral exists only if this difference goes to zero as the steps get finer. Let us compute it for two paths, with $$T = 1$$ and $$n$$ steps of length $$\Delta t = 1/n$$.
+**Finer steps.** What happens to these squares as the steps get finer? Let us add them up for two paths, with $$T = 1$$ and $$n$$ steps of length $$\Delta t = 1/n$$.
 
 A smooth path, such as $$w(t) = t$$, moves by $$\Delta w_k = 1/n$$ in each step. The $$n$$ squares add up to
 
@@ -211,9 +179,21 @@ Each block stands for one teal square from the previous figure. Its height shows
 
 A Brownian path behaves like the coin flips. Its kicks are Gaussian, so the terms have different sizes, but each is $$\Delta t$$ on average. There are $$T/\Delta t$$ of them, so they add up to $$T$$ on average, however fine the steps are. The next animation shows what this means for the start and end sums themselves:
 
-{% include animation.liquid path="assets/img/blog/ito_two_sums.webp" still="assets/img/blog/ito_two_sums-still.webp" alt="Running totals of the two sums as the number of steps grows from 4 to 4096. For a smooth path, the shaded gap between them closes. For a Brownian path, the gap stays open and widens steadily with time." caption="Running totals of the two sums up to time \(t\), as the steps get finer. (a) If we replace \(w\) by a smooth path, the gap closes and both sums agree. (b) For a Brownian path, the gap never closes. Ordinary calculus would give \(\frac{1}{2}w(t)^2\), which lies halfway between the two curves. Neither sum gives it." %}
+{% include animation.liquid path="assets/img/blog/ito_two_sums.webp" still="assets/img/blog/ito_two_sums-still.webp" alt="Running totals of the two sums as the number of steps grows from 4 to 4096. For a smooth path, the shaded gap between them closes. For a Brownian path, the gap stays open and widens steadily with time." caption="Running totals of the two sums up to time \(t\), as the steps get finer. (a) If we replace \(w\) by a smooth path, the gap closes and both sums agree. (b) For a Brownian path, the gap never closes." %}
 
-For a Brownian path, the start sum and the end sum never meet. On average, they stay a distance $$T$$ apart, and we will see below that this distance becomes exactly $$T$$ along each path. The ordinary definition asks for one limit and finds two, so the symbol $$\int w\,dw$$ has no meaning until we say which point of the step we use.
+For a Brownian path, the start sum and the end sum never meet. On average, they stay a distance $$T$$ apart, and we will see below that this distance becomes exactly $$T$$ along each path.
+
+**The ordinary answer.** Which of the two sums, if any, agrees with ordinary calculus? For a smooth path that starts at zero, the chain rule says that $$\frac{1}{2}w^2$$ changes by $$w\,dw$$, so the integral is $$\frac{1}{2}w(T)^2$$. To find this value among our sums, take the average of the two terms of a step:
+
+$$\tfrac{1}{2}(w_{k+1} + w_k)(w_{k+1} - w_k) = \tfrac{1}{2}\bigl(w_{k+1}^2 - w_k^2\bigr)$$
+
+Now add up all steps. Each $$w_k^2$$ in the middle appears once with a plus and once with a minus, so everything cancels except the last position. What is left is $$\frac{1}{2}w(T)^2$$, the ordinary answer. It is the average of the two sums, and they lie at equal distances below and above it:
+
+$$\begin{aligned} \text{start} &= \tfrac{1}{2}\,w(T)^2 - \tfrac{1}{2}\sum_k \Delta w_k^2 \\ \text{end} &= \tfrac{1}{2}\,w(T)^2 + \tfrac{1}{2}\sum_k \Delta w_k^2 \end{aligned}$$
+
+In the four coin flips, the path ends at $$2$$ and $$\sum_k\Delta w_k^2 = 4$$. The formulas give $$2 - 2 = 0$$ and $$2 + 2 = 4$$, as we found. They hold for any path and any number of steps. For a smooth path, the squared kicks vanish, and both sums reach the ordinary answer. For a Brownian path, the squared kicks remain, and neither sum does.
+
+So Example 1 works, and Example 2 does not. The ordinary definition asks for one limit and finds two, so the symbol $$\int w\,dw$$ has no meaning until we say which point of the step we use.
 
 ## The Itô Integral {#ito-integral}
 
@@ -304,13 +284,21 @@ In standard diffusion models, $$g$$ depends only on time, and all three integral
 
 ## Itô's Lemma {#itos-lemma}
 
-The Itô integral repairs the integral. We still have to repair the chain rule. The question is the same as before: if $$x$$ follows an SDE, how does a function $$\varphi(x)$$ change over time?
+The Itô integral repairs the integral. We still have to repair the chain rule. To see what goes wrong with the ordinary one, ask a simple question about the path $$dx = dw$$ from Example 1. The square $$x^2$$ measures how far the path has moved from its start. How does it grow? We know the average answer in advance. Since $$x(T)$$ is Gaussian with mean zero and variance $$T$$,
 
-We answer it in three moves. Write the total change of $$\varphi$$ as a sum of small changes, one per step. Work out one small change. Then add them all up, so that the sums become integrals.
+$$\mathbb{E}[x(T)^2] = T$$
+
+The ordinary chain rule says $$d(x^2) = 2x\,dx$$. Since $$x = w$$, this would mean
+
+$$x(T)^2 \;\overset{?}{=}\; 2\int_0^T w\,dw$$
+
+But the Itô integral has mean zero, so the right side is $$0$$ on average, and not $$T$$. The ordinary chain rule misses all of the growth.
+
+We therefore need a new rule, and not only for $$x^2$$. If $$x$$ follows an SDE, how does a function $$\varphi(x)$$ change over time? We answer this in three moves. Write the total change of $$\varphi$$ as a sum of small changes, one per step. Work out one small change. Then add them all up, so that the sums become integrals.
 
 ### First, a quadratic function
 
-Return to $$dx = dw$$ with $$x(0) = 0$$, so that $$x = w$$. In Example 2, we asked about $$x^2$$. We now take any quadratic function,
+We stay with $$dx = dw$$ and $$x(0) = 0$$, so that $$x = w$$. Instead of $$x^2$$ alone, we take any quadratic function,
 
 $$\varphi(x) = a x^2 + b x + c$$
 
@@ -350,7 +338,7 @@ The ordinary chain rule keeps only the first sum. The second one, $$a\,T$$, is t
 
 $$d\varphi = \varphi'(x)\,dx + a\,dt$$
 
-This also completes Example 2. With $$a = 1$$ and $$b = c = 0$$, it says $$w(T)^2 = 2\int_0^T w\,dw + T$$. The Itô integral has mean zero, so the average is now $$\mathbb{E}[w(T)^2] = T$$, as it should be.
+This also answers our question about $$x^2$$. With $$a = 1$$ and $$b = c = 0$$, it says $$w(T)^2 = 2\int_0^T w\,dw + T$$. The Itô integral has mean zero, so the average is now $$\mathbb{E}[w(T)^2] = T$$, as it should be.
 
 ### Any smooth function
 
