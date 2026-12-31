@@ -37,7 +37,7 @@ Consider a process in $$\mathbb{R}^D$$ that starts from a random point and is pu
 
 > **SDE.** For $$t \in [0,T]$$ and $$\mathbf{x}(0) \sim p_0$$,
 >
-> $$d\mathbf{x}(t) = \mathbf{f}(\mathbf{x}(t), t)\,dt + g(t)\,d\mathbf{w}(t)$$
+> $$d\mathbf{x}(t) = \note{amber}{\mathbf{f}(\mathbf{x}(t), t)\,dt}{drift} + \note{teal}{g(t)\,d\mathbf{w}(t)}{noise}$$
 >
 > The drift $$\mathbf{f}: \mathbb{R}^D \times [0,T] \to \mathbb{R}^D$$ is a velocity, the diffusion coefficient $$g: [0,T] \to \mathbb{R}$$ sets the noise strength, and $$\mathbf{w}(t)$$ is a $$D$$-dimensional Brownian motion.
 {: .block-definition }
@@ -52,7 +52,7 @@ As we increase the number of samples and decrease the bin size appropriately, th
 
 > **Fokker-Planck equation.** The density of $$\mathbf{x}(t)$$ satisfies
 >
-> $$\frac{\partial p_t(\mathbf{x})}{\partial t} = \underbrace{-\nabla \cdot \bigl[\mathbf{f}(\mathbf{x},t)\,p_t(\mathbf{x})\bigr]}_{\text{transport by drift}} + \underbrace{\frac{g^2(t)}{2}\,\Delta p_t(\mathbf{x})}_{\text{spreading by noise}}$$
+> $$\frac{\partial p_t(\mathbf{x})}{\partial t} = \note{amber}{-\nabla \cdot \bigl[\mathbf{f}(\mathbf{x},t)\,p_t(\mathbf{x})\bigr]}{transport by drift} + \note{teal}{\frac{g^2(t)}{2}\,\Delta p_t(\mathbf{x})}{spreading by noise}$$
 >
 > where $$\nabla \cdot$$ is the divergence and $$\Delta = \sum_{i=1}^{D} \partial^2/\partial x_i^2$$ is the Laplacian, both in $$\mathbf{x}$$.
 {: .block-lemma }
@@ -99,13 +99,13 @@ More particles cross when they move faster or when they are packed more densely.
 
 Now we can reuse the argument for the drift, once for each direction. Half of the particles jump to the right. The direction does not depend on where a particle is, so this half has density $$\frac{1}{2}p_t$$ everywhere. All of these particles move by the same distance $$\sigma$$, so the ones that cross $$x$$ are exactly those within a distance $$\sigma$$ to its left. The probability that crosses is again the width of the strip times the density in it:
 
-$$\underbrace{\sigma}_{\text{width}} \cdot \underbrace{\frac{1}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr)}_{\text{density of the right-jumpers}}$$
+$$\note{gray}{\sigma}{width} \cdot \note{teal}{\frac{1}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr)}{density of the right-jumpers}$$
 
 The other half jumps to the left, and the ones that cross $$x$$ are those within a distance $$\sigma$$ to its right. They carry $$\sigma \cdot \frac{1}{2}\,p_t(x + \frac{\sigma}{2})$$ the other way.
 
 For the drift, we simply used the density at $$x$$. Here, that would make the two crossings equal and hide the net flow, which is the small difference between them. This is why we take the density at the middle of each strip, at $$x \mp \frac{\sigma}{2}$$. These two midpoints are a distance $$\sigma$$ apart, so their densities differ by about $$\sigma\,\partial_x p_t$$. The net probability crossing $$x$$ from left to right is therefore
 
-$$\begin{aligned} &\sigma \cdot \frac{1}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr) - \sigma \cdot \frac{1}{2}\,p_t\Bigl(x + \frac{\sigma}{2}\Bigr) \\ &\qquad \approx \; \sigma \cdot \frac{1}{2}\Bigl(-\sigma\,\frac{\partial p_t}{\partial x}\Bigr) = -\frac{\sigma^2}{2}\,\frac{\partial p_t}{\partial x} \end{aligned}$$
+$$\begin{aligned} &\note{teal}{\sigma \cdot \frac{1}{2}\,p_t\Bigl(x - \frac{\sigma}{2}\Bigr)}{right-jumpers} - \note{rose}{\sigma \cdot \frac{1}{2}\,p_t\Bigl(x + \frac{\sigma}{2}\Bigr)}{left-jumpers} \\[2.8em] &\qquad \approx \; \sigma \cdot \frac{1}{2}\Bigl(-\sigma\,\frac{\partial p_t}{\partial x}\Bigr) = -\frac{\sigma^2}{2}\,\frac{\partial p_t}{\partial x} \end{aligned}$$
 
 Where does the square come from? We can see it by drawing both crossings as areas and subtracting them:
 
@@ -121,7 +121,7 @@ Here, we assumed that each particle moves to the left or to the right with the s
 
 The same count works along each coordinate. Adding the two fluxes and inserting them into the continuity equation gives
 
-$$\frac{\partial p_t}{\partial t} = -\nabla \cdot \mathbf{J}_t, \qquad \mathbf{J}_t = \underbrace{\mathbf{f}\,p_t}_{\text{drift flux}} \; \underbrace{-\,\frac{g^2}{2}\,\nabla p_t}_{\text{diffusion flux}}$$
+$$\frac{\partial p_t}{\partial t} = -\nabla \cdot \mathbf{J}_t, \qquad \mathbf{J}_t = \note{amber}{\mathbf{f}\,p_t}{drift flux} \; \note{teal}{-\,\frac{g^2}{2}\,\nabla p_t}{diffusion flux}$$
 
 This is the Fokker-Planck equation, because the divergence of the gradient $$\nabla p_t$$ is the Laplacian $$\Delta p_t$$. It also answers the question we started with. Conservation of probability puts one derivative on both fluxes. The diffusion flux already contains a derivative, since it compares the two sides of a point, so the noise ends up with two.
 
@@ -193,7 +193,7 @@ At a peak, the average includes lower values from both sides, so the new density
 
 For a short time step, the window is narrow, and the average depends only on the shape of $$q$$ close to $$x$$. This is why we can use a Taylor expansion. In one dimension, with $$\epsilon \sim \mathcal{N}(0, \sigma^2)$$ and $$\sigma^2 = g^2\,\Delta t$$, expanding around $$x$$ gives
 
-$$\begin{aligned} \mathbb{E}\bigl[q(x - \epsilon)\bigr] = q(x) &- \underbrace{\mathbb{E}[\epsilon]}_{0}\,q' + \frac{1}{2}\underbrace{\mathbb{E}[\epsilon^2]}_{g^2 \Delta t}\,q'' \\ &- \frac{1}{6}\underbrace{\mathbb{E}[\epsilon^3]}_{0}\,q^{(3)} + \frac{1}{24}\underbrace{\mathbb{E}[\epsilon^4]}_{3 g^4 \Delta t^2}\,q^{(4)} - \cdots \end{aligned}$$
+$$\begin{aligned} \mathbb{E}\bigl[q(x - \epsilon)\bigr] = q(x) &- \note{gray}{\mathbb{E}[\epsilon]}{$0$}\,q' + \frac{1}{2}\note{teal}{\mathbb{E}[\epsilon^2]}{$g^2\,\Delta t$}\,q'' \\[2.8em] &- \frac{1}{6}\note{gray}{\mathbb{E}[\epsilon^3]}{$0$}\,q^{(3)} + \frac{1}{24}\note{gray}{\mathbb{E}[\epsilon^4]}{$3g^4\,\Delta t^2$}\,q^{(4)} - \cdots \end{aligned}$$
 
 Why does the first derivative disappear while the second one stays? Let us draw the first three terms as a function of the kick $$\epsilon$$, each multiplied by the probability density of that kick. The expectation is then the area under the curve:
 
@@ -213,7 +213,7 @@ $$p_{t+\Delta t}(\mathbf{x}) = q(\mathbf{x}) + \frac{g^2(t)\,\Delta t}{2}\,\Delt
 
 Substitute $$q$$ from Step 1. Its drift correction is already of order $$\Delta t$$, so blurring it changes only the $$\mathcal{O}(\Delta t^2)$$ remainder:
 
-$$p_{t+\Delta t} - p_t = -\Delta t\;\nabla \cdot (\mathbf{f}\,p_t) + \frac{g^2(t)\,\Delta t}{2}\,\Delta p_t + \mathcal{O}(\Delta t^2)$$
+$$p_{t+\Delta t} - p_t = \note{amber}{-\Delta t\;\nabla \cdot (\mathbf{f}\,p_t)}{drift} + \note{teal}{\frac{g^2(t)\,\Delta t}{2}\,\Delta p_t}{noise} + \mathcal{O}(\Delta t^2)$$
 
 Dividing by $$\Delta t$$ and letting $$\Delta t \to 0$$ gives the Fokker-Planck equation.
 
@@ -257,7 +257,7 @@ The Fokker-Planck equation is now a continuity equation with a single velocity f
 
 > **Probability-flow ODE.** Started from $$\mathbf{x}(0) \sim p_0$$, the ODE
 >
-> $$\frac{d\mathbf{x}}{dt} = \mathbf{f}(\mathbf{x}, t) - \frac{g^2(t)}{2}\,\nabla \log p_t(\mathbf{x})$$
+> $$\frac{d\mathbf{x}}{dt} = \note{amber}{\mathbf{f}(\mathbf{x}, t)}{drift} - \frac{g^2(t)}{2}\,\note{purple}{\nabla \log p_t(\mathbf{x})}{score}$$
 >
 > has the same marginal density $$p_t$$ as the SDE at every time $$t$$.
 {: .block-lemma }
@@ -282,7 +282,7 @@ This is a Fokker-Planck equation again, so we can read off its SDE:
 
 > **Reverse-time SDE.** Started from $$p_T$$ and run forward in $$\tau$$, the process
 >
-> $$d\mathbf{x} = \bigl[-\mathbf{f}(\mathbf{x}, t) + g^2(t)\,\nabla \log p_t(\mathbf{x})\bigr]\,d\tau + g(t)\,d\bar{\mathbf{w}}(\tau)$$
+> $$d\mathbf{x} = \bigl[\note{amber}{-\mathbf{f}(\mathbf{x}, t)}{drift} + g^2(t)\,\note{purple}{\nabla \log p_t(\mathbf{x})}{score}\bigr]\,d\tau + \note{teal}{g(t)\,d\bar{\mathbf{w}}(\tau)}{noise}$$
 >
 > has marginal density $$p_t$$ at every time $$t = T - \tau$$. Here $$\bar{\mathbf{w}}$$ is a Brownian motion in $$\tau$$.
 {: .block-lemma }

@@ -87,7 +87,7 @@ How can a protein fold at all? The folded conformation has to be more than a mil
 In other words, we need to compare the *sum* of the probabilities of all the conformations belonging to each state. The **free energy** of a state $$S$$ expresses this sum on the scale of an energy.
 
 $$
-F_S = -k_BT \log \sum_{x \in S} e^{-E(x)/k_BT}
+F_S = -k_BT \log \note{gray}{\sum_{x \in S}}{all conformations of the state} \note{purple}{e^{-E(x)/k_BT}}{weight of each one}
 $$
 
 The state with the lower free energy has the higher probability at equilibrium. In our example, if we set the energy of an unfolded conformation to zero, the million unfolded conformations give $$-k_BT\log 10^6 \approx -13.8\,k_BT$$, whereas the single folded conformation reaches $$-k_BT\log 2.5^{20} \approx -18.3\,k_BT$$. With a factor of only ten, as in the first example, the unfolded state would win.
@@ -129,7 +129,7 @@ Can we infer how strongly two proteins bind simply by looking at the structure o
 To quantify how strongly two proteins bind, we can compare the bound and unbound states in the same way as the folded and unfolded states. One difference is that two molecules meet more often when there are more of them, so the answer depends on their concentrations. For a simple reversible association $$A+B\rightleftharpoons AB$$, the equilibrium dissociation constant is
 
 $$
-K_d=\frac{[A][B]}{[AB]}.
+K_d=\frac{\noteup{gray}{[A][B]}{unbound}}{\note{rose}{[AB]}{bound}}.
 $$
 
 Brackets denote equilibrium concentrations of the indicated species. When the free concentration of B equals $$K_d$$, the concentrations of A and AB are equal. Half the A molecules are bound. A smaller $$K_d$$ means tighter binding under these conditions. For LCB1, the authors reported a $$K_d$$ below 1 nM, which was too strong to measure reliably with their instrument. In other words, a free concentration of 1 nM is already sufficient to occupy more than half of the binding sites. We would also like the protein not to bind to anything else. *Specificity* asks how the affinity compares across different partners.
@@ -171,7 +171,7 @@ In the LCB1 paper, one set of coordinates came from the design. The other came f
 How do we summarize the differences over all the atoms by a single number? Let $$x_i$$ and $$y_i$$ be the two positions of the $$i$$th such atom after this alignment. For $$n$$ matched atoms, the root mean square deviation is
 
 $$
-\mathrm{RMSD} = \sqrt{\frac{1}{n}\sum_{i=1}^n \lVert x_i-y_i\rVert^2}.
+\mathrm{RMSD} = \sqrt{\frac{1}{n}\sum_{i=1}^n \note{purple}{\lVert x_i-y_i\rVert^2}{squared distance of one atom}}.
 $$
 
 For example, suppose that we translate LCB1 by 5 Å while fixing its binding partner. The squared distance between each pair of corresponding atoms is then 25 Å², resulting in an RMSD of 5 Å. If we align the two structures of LCB1 with each other, we remove the translation and obtain an RMSD of zero.

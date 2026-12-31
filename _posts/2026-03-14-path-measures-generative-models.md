@@ -31,7 +31,7 @@ The two problems have the same form. We are given an unnormalized density $$\hat
 
 **Annealed importance sampling** (AIS, <span id="cite-neal2001"></span>[Neal, 2001](#ref-neal2001)) is a standard tool for both problems. We draw samples from an easy distribution $$p_0$$ and move them through a sequence of distributions that leads to $$p_K$$, using one random step $$T_k$$ for each. The samples lag behind the moving distribution, so they do not end up exactly at $$p_K$$. AIS corrects for this by giving each run $$\mathbf{x}_0, \ldots, \mathbf{x}_K$$ an importance weight:
 
-$$w = \underbrace{\frac{\hat{p}_K(\mathbf{x}_K)}{\hat{p}_0(\mathbf{x}_0)}}_{\text{end over start}}\;\times\;\underbrace{\prod_{k=0}^{K-1}\frac{\tilde{T}_{k+1}(\mathbf{x}_k\mid\mathbf{x}_{k+1})}{T_{k+1}(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}}_{\text{steps back over steps forward}}$$
+$$w = \note{gray}{\frac{\hat{p}_K(\mathbf{x}_K)}{\hat{p}_0(\mathbf{x}_0)}}{end over start}\;\times\;\note{gray}{\prod_{k=0}^{K-1}\frac{\tilde{T}_{k+1}(\mathbf{x}_k\mid\mathbf{x}_{k+1})}{T_{k+1}(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}}{steps back over steps forward}$$
 
 Here, $$\tilde{T}_k$$ is the step $$T_k$$ run in reverse. The average weight is exactly $$Z_K/Z_0$$, no matter how far the samples lag behind.
 
@@ -99,14 +99,14 @@ A distribution over whole paths is called a path measure. The **forward path mea
 
 $$\begin{aligned}
 &\mathcal{P}_F[\mathbf{x}_0,\ldots,\mathbf{x}_K]\\
-&\quad = p_0(\mathbf{x}_0)\prod_{k=0}^{K-1} T_{k+1}(\mathbf{x}_{k+1}\mid\mathbf{x}_k)
+&\quad = \note{gray}{p_0(\mathbf{x}_0)}{start}\note{teal}{\prod_{k=0}^{K-1} T_{k+1}(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}{steps forward}
 \end{aligned}$$
 
 This is how we generated the path. We compare it with a second process that has the correct samples by construction. The **reverse path measure** starts from the target $$p_K$$ and steps backward:
 
 $$\begin{aligned}
 &\mathcal{P}_R[\mathbf{x}_0,\ldots,\mathbf{x}_K]\\
-&\quad = p_K(\mathbf{x}_K)\prod_{k=0}^{K-1} \tilde{T}_{k+1}(\mathbf{x}_{k}\mid\mathbf{x}_{k+1})
+&\quad = \note{gray}{p_K(\mathbf{x}_K)}{target}\note{amber}{\prod_{k=0}^{K-1} \tilde{T}_{k+1}(\mathbf{x}_{k}\mid\mathbf{x}_{k+1})}{steps backward}
 \end{aligned}$$
 
 Here, $$\tilde{T}_k$$ is the time reversal of $$T_k$$ under its invariant density, defined by
@@ -207,8 +207,8 @@ In the figure, the bead sits on the left side of the bowl. When the bowl moves t
 Summing over all steps gives the total work and the total heat:
 
 $$\begin{aligned}
-W &= \sum_{k=0}^{K-1}\bigl[U_{k+1}(\mathbf{x}_k) - U_k(\mathbf{x}_k)\bigr]\\
-Q &= \sum_{k=0}^{K-1}\bigl[U_{k+1}(\mathbf{x}_{k+1}) - U_{k+1}(\mathbf{x}_k)\bigr]
+W &= \sum_{k=0}^{K-1}\note{indigo}{\bigl[U_{k+1}(\mathbf{x}_k) - U_k(\mathbf{x}_k)\bigr]}{the bowl shifts}\\[2.8em]
+Q &= \sum_{k=0}^{K-1}\note{rose}{\bigl[U_{k+1}(\mathbf{x}_{k+1}) - U_{k+1}(\mathbf{x}_k)\bigr]}{the bead relaxes}
 \end{aligned}$$
 
 The work is the energy we spend on changing the distribution, evaluated at the places where the bead happened to be. Inserting $$\ln\hat{p}_k = -\beta U_k$$ into the recorded weight gives
@@ -218,7 +218,7 @@ $$\ln w = -\beta W$$
 The introduction split the weight into two factors. Together, work and heat account for the entire energy change of the bead, $$\Delta U = U_K(\mathbf{x}_K) - U_0(\mathbf{x}_0) = W + Q$$. This is the first law of thermodynamics. The end over the start is $$e^{-\beta\Delta U}$$, and by the definition of $$\tilde{T}_k$$, the steps back over the steps forward are $$e^{\beta Q}$$:
 
 $$\begin{aligned}
-w &= \underbrace{e^{-\beta\Delta U}}_{\text{end over start}}\times\underbrace{e^{\beta Q}}_{\text{steps back over steps forward}}\\
+w &= \note{gray}{e^{-\beta\Delta U}}{end over start}\times\note{gray}{e^{\beta Q}}{steps back over steps forward}\\[2.8em]
 &= e^{-\beta(\Delta U - Q)} = e^{-\beta W}
 \end{aligned}$$
 
@@ -328,8 +328,8 @@ and $$\lVert\Delta\mathbf{x}_k\rVert^2$$ cancels again. There are two difference
 >
 > $$\begin{aligned}
 > \ln\frac{d\mathcal{P}_F}{d\mathcal{P}_R} ={}& \ln\frac{\mu(\mathbf{x}(0))}{\nu(\mathbf{x}(T))}\\
-> &+ \frac{1}{\sigma^2}\int_0^T\Bigl(\mathbf{a}\cdot\overrightarrow{d\mathbf{x}} - \tfrac{1}{2}\lVert\mathbf{a}\rVert^2dt\Bigr)\\
-> &- \frac{1}{\sigma^2}\int_0^T\Bigl(\mathbf{b}\cdot\overleftarrow{d\mathbf{x}} - \tfrac{1}{2}\lVert\mathbf{b}\rVert^2dt\Bigr)
+> &+ \note{teal}{\frac{1}{\sigma^2}\int_0^T\Bigl(\mathbf{a}\cdot\overrightarrow{d\mathbf{x}} - \tfrac{1}{2}\lVert\mathbf{a}\rVert^2dt\Bigr)}{forward process}\\[2.8em]
+> &- \note{amber}{\frac{1}{\sigma^2}\int_0^T\Bigl(\mathbf{b}\cdot\overleftarrow{d\mathbf{x}} - \tfrac{1}{2}\lVert\mathbf{b}\rVert^2dt\Bigr)}{reverse process}
 > \end{aligned}$$
 {: .block-lemma }
 
@@ -358,7 +358,7 @@ $$-\frac{\beta}{2}\int_0^T\nabla U\cdot\bigl(\overrightarrow{d\mathbf{x}}+\overl
 
 What does this integral mean? Unlike the Itô integral, the Stratonovich integral obeys the ordinary chain rule. The energy of the bead therefore changes for two reasons:
 
-$$dU = \underbrace{\partial_tU\,dt}_{\text{work}} + \underbrace{\nabla U\circ d\mathbf{x}}_{\text{heat}}$$
+$$dU = \note{indigo}{\partial_tU\,dt}{work} + \note{rose}{\nabla U\circ d\mathbf{x}}{heat}$$
 
 The first term is the change due to the movement of the bowl while the bead stays in place, and the second is the change due to the movement of the bead. This is the first law of thermodynamics again, and shift and relax now happen at the same time. The sum over shifts has become an integral over time:
 
@@ -504,8 +504,8 @@ The two processes also start from different distributions, which adds one more t
 > **Path KL of a diffusion model.**
 >
 > $$\begin{aligned}
-> \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_\theta) ={}& \mathrm{KL}(p_T\,\Vert\,\pi)\\
-> &+ \int_0^T \frac{g^2}{2}\,\mathbb{E}_{p_t}\lVert\nabla\ln p_t-\mathbf{s}_\theta\rVert^2\,dt
+> \mathrm{KL}(\mathcal{P}_F\,\Vert\,\mathcal{P}_\theta) ={}& \note{gray}{\mathrm{KL}(p_T\,\Vert\,\pi)}{prior}\\[2.8em]
+> &+ \note{gray}{\int_0^T \frac{g^2}{2}\,\mathbb{E}_{p_t}\lVert\nabla\ln p_t-\mathbf{s}_\theta\rVert^2\,dt}{score matching}
 > \end{aligned}$$
 {: .block-lemma }
 
@@ -551,7 +551,7 @@ $$\ln\frac{\hat{\pi}_{t+\Delta t}(\mathbf{x}+\mathbf{u}\,\Delta t)\,\bigl(1+\nab
 
 The relaxation leaves $$\pi_{t+\Delta t}$$ invariant, so it does not contribute, as before. Summing over the steps, the weight along a path becomes
 
-$$\ln w = \int_0^T \bigl[\partial_t\ln\hat{\pi}_t + \mathbf{u}\cdot\nabla\ln\pi_t + \nabla\cdot\mathbf{u}\bigr]dt$$
+$$\ln w = \int_0^T \bigl[\note{indigo}{\partial_t\ln\hat{\pi}_t}{work} + \note{gray}{\mathbf{u}\cdot\nabla\ln\pi_t + \nabla\cdot\mathbf{u}}{correction for the push}\bigr]dt$$
 
 The first term is $$-\beta$$ times the work, consistent with $$w = e^{-\beta W}$$, and the other two are the correction for being pushed. For our bowl with $$\beta=1$$ and $$\mathbf{u}=\dot{\mathbf{c}}$$, the first term is $$\dot{\mathbf{c}}\cdot(\mathbf{x}-\mathbf{c})$$, the second is $$-\dot{\mathbf{c}}\cdot(\mathbf{x}-\mathbf{c})$$, and the third is zero. Hence, $$\ln w = 0$$ for every path, although the work itself still varies from path to path.
 
@@ -569,7 +569,7 @@ The second option is useful when the relevant paths are rare. Our group used it 
 
 None of this requires the states to be continuous. GFlowNets (<span id="cite-bengio2021"></span>[Bengio et al., 2021](#ref-bengio2021)) carry the idea to discrete objects such as molecular graphs. A forward policy $$P_F$$ builds an object step by step, a backward policy $$P_B$$ takes it apart, and the target is a reward $$R(\mathbf{x})$$ in place of $$\hat{p}_K$$. Trajectory balance (<span id="cite-malkin2022"></span>[Malkin et al., 2022](#ref-malkin2022)) is
 
-$$\left(\ln\frac{Z_\theta\prod_k P_F(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}{R(\mathbf{x}_K)\prod_k P_B(\mathbf{x}_k\mid\mathbf{x}_{k+1})}\right)^2$$
+$$\left(\ln\frac{\noteup{teal}{Z_\theta\prod_k P_F(\mathbf{x}_{k+1}\mid\mathbf{x}_k)}{forward}}{\note{amber}{R(\mathbf{x}_K)\prod_k P_B(\mathbf{x}_k\mid\mathbf{x}_{k+1})}{backward}}\right)^2$$
 
 Inside the logarithm is the path ratio once more. The reverse process starts from an object drawn in proportion to its reward and takes it apart. When the loss is zero for all paths, the forward policy has the same path measure, so it builds objects in proportion to their reward.
 

@@ -61,7 +61,7 @@ For example, suppose we use a multilayer perceptron (MLP) to map a 3D vector to 
 
 > **Equivariance.** A function $$\phi$$ is equivariant with respect to a symmetry, such as rotation, if transforming the input and then applying $$\phi$$ gives the same result as applying $$\phi$$ first and then transforming the output. For example, if we rotate a molecule $$\mathbf{x}$$ by a rotation $$R$$ and then predict forces, we should obtain the same result as predicting forces first and then rotating them:
 >
-> $$\phi(R\,\mathbf{x}) = R\,\phi(\mathbf{x}) \quad \text{for every rotation } R$$
+> $$\note{gray}{\phi(R\,\mathbf{x})}{rotate, then predict} = \note{gray}{R\,\phi(\mathbf{x})}{predict, then rotate} \quad \text{for every rotation } R$$
 >
 > If the output is a single number such as an energy, rotating it does nothing, and we call $$\phi$$ invariant: $$\phi(R\,\mathbf{x}) = \phi(\mathbf{x})$$. We will state this for general features once we have introduced representations.
 {: .block-definition }
@@ -321,7 +321,7 @@ We would like to ask whether this transformation splits into irreps. Our definit
 
 $$\begin{aligned}
 R \cdot \operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})
-&= \underbrace{\bigl(D^{(\ell_2)}(R) \otimes D^{(\ell_1)}(R)\bigr)}_{\text{new group representation}}\;\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})
+&= \note{gray}{\bigl(D^{(\ell_2)}(R) \otimes D^{(\ell_1)}(R)\bigr)}{new group representation}\;\operatorname{vec}(\mathbf{x}^{(\ell_1)} \otimes \mathbf{y}^{(\ell_2)})
 \end{aligned}$$
 
 The Kronecker product $$D^{(\ell_2)}(R) \otimes D^{(\ell_1)}(R)$$ is a new, larger representation matrix of dimension $$(2\ell_1+1)(2\ell_2+1)$$. This is still a valid equivariant representation, since it respects the group structure, but it is reducible whenever both degrees are at least 1: it can be decomposed into smaller, independent blocks.
@@ -334,8 +334,8 @@ Let us derive the decomposition for two 3D vectors. Recall that the trace of the
 
 $$
 \begin{aligned}
-\mathbf{x}\mathbf{y}^\top ={}& \underbrace{\tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}_{\text{degree 0}} + \underbrace{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top - \mathbf{y}\mathbf{x}^\top\bigr)}_{\text{degree 1}} \\
-&+ \underbrace{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top + \mathbf{y}\mathbf{x}^\top\bigr) - \tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}_{\text{degree 2, called } S}
+\mathbf{x}\mathbf{y}^\top ={}& \note{gray}{\tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}{degree 0} + \note{gray}{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top - \mathbf{y}\mathbf{x}^\top\bigr)}{degree 1} \\[2.8em]
+&+ \note{gray}{\tfrac{1}{2}\bigl(\mathbf{x}\mathbf{y}^\top + \mathbf{y}\mathbf{x}^\top\bigr) - \tfrac{1}{3}(\mathbf{x} \cdot \mathbf{y})\,I}{degree 2, called $S$}
 \end{aligned}
 $$
 
@@ -426,7 +426,7 @@ Let $$\mathbf{h}_j^{(\ell)}$$ denote a type-$$\ell$$ feature of atom $$j$$, and 
 
 > **Equivariant message.** The type-$$\ell$$ part of the message from node $$j$$ to node $$i$$ is:
 >
-> $$\mathbf{m}_{ij}^{(\ell)} = \sum_{\ell_{\text{in}},\, \ell_f} W^{(\ell_{\text{in}}, \ell_f, \ell)}(r_{ij}) \left( \mathbf{h}_j^{(\ell_{\text{in}})} \otimes_{\text{cg}} Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij}) \right)^{(\ell)}$$
+> $$\mathbf{m}_{ij}^{(\ell)} = \sum_{\ell_{\text{in}},\, \ell_f} \note{teal}{W^{(\ell_{\text{in}}, \ell_f, \ell)}(r_{ij})}{distance} \left( \note{purple}{\mathbf{h}_j^{(\ell_{\text{in}})}}{neighbor} \otimes_{\text{cg}} \note{teal}{Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij})}{direction} \right)^{(\ell)}$$
 >
 > $$Y^{(\ell_f)}(\hat{\mathbf{r}}_{ij})$$ encodes the edge direction as a degree-$$\ell_f$$ spherical harmonic (the "filter" degree), $$\otimes_{\text{cg}}$$ combines neighbor features with this directional encoding, and $$W(r_{ij})$$ is a learnable radial function, which is rotation-invariant because it depends only on distance, not direction. With several channels, $$W(r_{ij})$$ is a matrix that mixes them. The sum runs over the pairs with $$\lvert \ell_{\text{in}} - \ell_f \rvert \leq \ell \leq \ell_{\text{in}} + \ell_f$$.
 {: .block-definition }
@@ -469,7 +469,7 @@ where $$\sigma$$ is an activation function such as sigmoid or SiLU. For example,
 
 We can now write down the node update $$\psi$$ from the introduction. It combines the previous feature of the atom with the aggregated message. Both have type $$\ell$$, so we can mix their channels linearly and then apply the gate.
 
-$$\mathbf{h}_i'^{(\ell)} = \sigma\bigl(s_i^{(\ell)}\bigr)\,\bigl(\mathbf{h}_i^{(\ell)} A^{(\ell)} + \mathbf{m}_i^{(\ell)} B^{(\ell)}\bigr)$$
+$$\mathbf{h}_i'^{(\ell)} = \note{amber}{\sigma\bigl(s_i^{(\ell)}\bigr)}{gate}\,\bigl(\note{gray}{\mathbf{h}_i^{(\ell)} A^{(\ell)}}{previous feature} + \note{indigo}{\mathbf{m}_i^{(\ell)} B^{(\ell)}}{message}\bigr)$$
 
 Here, $$A^{(\ell)}$$ and $$B^{(\ell)}$$ are learned matrices acting on the channels, i.e., the columns of the feature, and $$s_i^{(\ell)}$$ is a scalar feature. This completes the layer in the first figure. A network repeats this layer several times.
 

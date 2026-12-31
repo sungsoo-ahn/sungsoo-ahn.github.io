@@ -95,7 +95,7 @@ There are many processes that start from $$\mu$$ and end at $$\nu$$. To obtain a
 > If an admissible control generates
 >
 > $$
-> dX_t=[f_t(X_t)+\sigma_tu_t(X_t)]dt+\sigma_t dW_t,
+> dX_t=[f_t(X_t)+\note{indigo}{\sigma_tu_t(X_t)}{control}]dt+\note{teal}{\sigma_t dW_t}{noise},
 > $$
 >
 > the KL divergence is
@@ -206,9 +206,9 @@ In the discrete case, the solution was determined by the row and column factors 
 >
 > $$
 > p_{0,1}^*(x_0,x_1)
-> =\hat\varphi_0(x_0)
-> r_{1\mid0}(x_1\mid x_0)
-> \varphi_1(x_1),
+> =\note{purple}{\hat\varphi_0(x_0)}{source potential}\,
+> \note{gray}{r_{1\mid0}(x_1\mid x_0)}{reference}\,
+> \note{purple}{\varphi_1(x_1)}{terminal potential},
 > $$
 >
 > $$
@@ -253,21 +253,21 @@ If we knew $$\varphi_1$$, we could compute the control. We do not, and the const
 > $$
 > g(x)=-\log\varphi_1(x)
 > =\log\frac{\hat\varphi_1(x)}{\nu(x)}
-> =E(x)+\log\hat\varphi_1(x)+\log Z.
+> =\note{amber}{E(x)}{energy}+\note{purple}{\log\hat\varphi_1(x)}{correction}+\note{gray}{\log Z}{constant}.
 > $$
 >
 > Therefore
 >
 > $$
-> \nabla g(x)=\nabla E(x)+\nabla\log\hat\varphi_1(x).
+> \nabla g(x)=\note{amber}{\nabla E(x)}{energy gradient}+\note{purple}{\nabla\log\hat\varphi_1(x)}{endpoint corrector}.
 > $$
 >
 > The bridge control solves the unconstrained terminal-cost problem
 >
 > $$
 > \inf_u\mathbb E_{P^u}\!\left[
-> \frac12\int_0^1\lVert u_t(X_t)\rVert^2dt
-> +\log\frac{\hat\varphi_1(X_1)}{\nu(X_1)}
+> \note{indigo}{\frac12\int_0^1\lVert u_t(X_t)\rVert^2dt}{control cost}
+> +\note{amber}{\log\frac{\hat\varphi_1(X_1)}{\nu(X_1)}}{terminal cost}
 > \right].
 > $$
 >
@@ -495,7 +495,7 @@ Suppose for now that we know the corrector. We then know the gradient of the ter
 > \mathcal L_{\mathrm{AM}}(v;\bar u,h)
 > =\mathbb E\!\left[
 > \left\lVert
-> v_t(X_t)+\sigma_t[\nabla E+h](X_1)
+> \note{indigo}{v_t(X_t)}{control}+\note{amber}{\sigma_t[\nabla E+h](X_1)}{scaled adjoint}
 > \right\rVert^2
 > \right].
 > $$
@@ -780,7 +780,7 @@ $$
 =
 \mathbb E_{(X_0,X_1)\sim P^u_{0,1}}\!\left[
 \left\lVert
-h(X_1)-\nabla_{X_1}\log r_{1\mid0}(X_1\mid X_0)
+\note{purple}{h(X_1)}{corrector}-\note{gray}{\nabla_{X_1}\log r_{1\mid0}(X_1\mid X_0)}{regression target}
 \right\rVert^2
 \right].
 $$

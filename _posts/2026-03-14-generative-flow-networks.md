@@ -63,7 +63,7 @@ Standard RL maximizes the expected reward. A policy that always generates the si
 Soft RL, also called maximum entropy RL, additionally rewards the policy for being random. Let $$\tau$$ denote a trajectory, i.e., the sequence of construction steps that ends at an object $$x$$, and let $$p(\tau)$$ be the probability that the policy follows it. Soft RL maximizes the expected reward plus the entropy of the trajectory,
 
 $$
-J(p)=\mathbb E_{\tau\sim p}\left[R(x)-\log p(\tau)\right].
+J(p)=\mathbb E_{\tau\sim p}\left[\note{indigo}{R(x)}{reward} \; \note{gray}{-\log p(\tau)}{entropy}\right].
 $$
 
 Since $$p(\tau)$$ is a product of the probabilities of the individual decisions, $$-\log p(\tau)$$ is a sum of one term per decision. This is the usual entropy bonus that soft RL adds at every step.
@@ -101,7 +101,7 @@ The figure shows the consequence. The two tickets of $$x_2$$ are counted once on
 In general, let $$n(x)$$ be the number of trajectories that end at $$x$$. Each of them has probability proportional to $$w(x)$$, so soft RL generates $$x$$ with probability ([Bengio et al., 2021](#ref-bengio2021), Proposition 1)
 
 $$
-p(x)=\frac{n(x)\,w(x)}{\sum_{x'\in\mathcal X}n(x')\,w(x')}.
+p(x)=\frac{\noteup{rose}{n(x)}{number of trajectories}\,w(x)}{\sum_{x'\in\mathcal X}n(x')\,w(x')}.
 $$
 
 How large can this effect be? Suppose that we construct a set by adding one element at a time and can stop at any size. There are $$3!=6$$ orders for a set of three elements and $$10!=3{,}628{,}800$$ orders for a set of ten. Even if the two sets have the same weight, soft RL generates the larger one about 600,000 times more often. In the same way, soft RL favors larger molecules simply because there are more ways to construct them.
@@ -179,7 +179,7 @@ $$
 We can therefore define a normalized target over paths by first drawing an object and then drawing its history,
 
 $$
-q_\mathrm{B}(\tau)=\frac{w(x)}{Z}p_\mathrm{B}(\tau\mid x).
+q_\mathrm{B}(\tau)=\note{gray}{\frac{w(x)}{Z}}{draw an object}\;\note{amber}{p_\mathrm{B}(\tau\mid x)}{draw its history}.
 $$
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_backward_policy.svg" alt="From x₂, arrows point left to either parent with probability one half, then to the root with probability one." class="img-fluid mx-auto d-block" zoomable=true caption="Start at x₂ on the right. A uniform backward policy chooses either parent with probability 1/2. Each parent has only one predecessor, so the next step is certain. These probabilities are conditional on having finished at x₂." %}
@@ -203,7 +203,7 @@ Once all the tickets are in place, we can also count them at a state. Five stran
 These counts give us the forward policy. Now read the picture from left to right. Of the five tickets at $$s_1$$, four go to $$x_1$$ and one goes to $$x_2$$, so we should move to $$x_1$$ with probability $$4/5$$ and to $$x_2$$ with probability $$1/5$$. If the forward policy divides the tickets in this way at every state, it generates each trajectory with probability equal to its share of the $$Z$$ tickets. In other words, the **forward flow** $$Z\,p_\mathrm{F}(\tau)$$ equals the backward flow for every trajectory,
 
 $$
-Z\,p_\mathrm{F}(\tau)=f_\mathrm{B}(\tau).
+\note{purple}{Z\,p_\mathrm{F}(\tau)}{forward flow} = \note{amber}{f_\mathrm{B}(\tau)}{backward flow}.
 $$
 
 Dividing both sides by $$Z$$ gives $$p_\mathrm{F}(\tau)=q_\mathrm{B}(\tau)$$, which is the condition that we were looking for. A GFlowNet learns to match these two flows, hence the name Generative *Flow* Network.
@@ -241,7 +241,7 @@ The trajectory balance objective (<span id="cite-malkin2022"></span>[Malkin et a
 
 > **Trajectory Balance.** For a trajectory $$\tau = (s_0, \ldots, s_T = x)$$:
 >
-> $$\mathcal L_\mathrm{TB}(\tau)=\left(\log\frac{f_\mathrm{F}(\tau)}{f_\mathrm{B}(\tau)}\right)^2$$
+> $$\mathcal L_\mathrm{TB}(\tau)=\left(\log\frac{\noteup{purple}{f_\mathrm{F}(\tau)}{forward flow}}{\note{amber}{f_\mathrm{B}(\tau)}{backward flow}}\right)^2$$
 >
 > The loss is zero when the forward flow $$Z_\theta \prod p_\mathrm{F}$$ equals the backward flow $$\exp R(x) \prod p_\mathrm{B}$$ for every trajectory.
 {: .block-definition }
@@ -274,7 +274,7 @@ TB applies to entire trajectories, which can be long. Can we impose a condition 
 
 > **Detailed Balance.** Write $$u=s_{t-1}$$ and $$v=s_t$$ for the two ends of an edge.
 >
-> $$\mathcal L_\mathrm{DB}(u,v)=\left(\log\frac{f_\theta(u)\,p_\mathrm{F}(v\mid u)}{f_\theta(v)\,p_\mathrm{B}(u\mid v)}\right)^2$$
+> $$\mathcal L_\mathrm{DB}(u,v)=\left(\log\frac{\noteup{purple}{f_\theta(u)\,p_\mathrm{F}(v\mid u)}{forward flow}}{\note{amber}{f_\theta(v)\,p_\mathrm{B}(u\mid v)}{backward flow}}\right)^2$$
 >
 > where $$f_\theta(s)$$ is a learned state flow — the total flow through state $$s$$. At the terminal states, it is fixed by the reward, $$f_\theta(x) = \exp R(x)$$. At the initial state, it is trainable and plays the role of the partition function, $$f_\theta(s_0) = Z_\theta$$.
 {: .block-definition }
@@ -297,7 +297,7 @@ TB enforces balance over the full trajectory (a global residual); DB enforces ba
 >
 > $$\begin{aligned}F_{ij}&=f_\theta(s_i)\prod_{t=i+1}^{j}p_\mathrm{F}(s_t\mid s_{t-1}),\\ B_{ij}&=f_\theta(s_j)\prod_{t=i+1}^{j}p_\mathrm{B}(s_{t-1}\mid s_t).\end{aligned}$$
 >
-> $$\mathcal L_\mathrm{SubTB}(s_i,\ldots,s_j)=\left(\log\frac{F_{ij}}{B_{ij}}\right)^2.$$
+> $$\mathcal L_\mathrm{SubTB}(s_i,\ldots,s_j)=\left(\log\frac{\noteup{purple}{F_{ij}}{forward flow}}{\note{amber}{B_{ij}}{backward flow}}\right)^2.$$
 >
 > Here $$f_\theta(s)$$ is the learned state flow. Setting $$\ell = 1$$ recovers DB; setting $$i = 0$$, $$\ell = T$$, and using the boundary conditions $$f_\theta(s_0) = Z_\theta$$, $$f_\theta(x) = \exp R(x)$$ recovers TB.
 {: .block-definition }
@@ -439,7 +439,7 @@ The same loss has recently appeared in the post-training of large language model
 Given a prompt $$c$$, an LLM generates a response $$x$$ one token at a time, and we receive a reward $$r(c,x)$$. We would like to increase the reward without moving too far from a reference policy $$p_\mathrm{ref}$$, e.g., the model before the update. A standard objective is the expected reward minus $$\beta$$ times the KL divergence from the reference policy. We can repeat the derivation for soft RL in Part I, which shows that the optimal policy is
 
 $$
-p^*(x\mid c)=\frac{1}{Z(c)}\,p_\mathrm{ref}(x\mid c)\exp\frac{r(c,x)}{\beta}.
+p^*(x\mid c)=\frac{1}{Z(c)}\,\note{gray}{p_\mathrm{ref}(x\mid c)}{reference policy}\,\note{indigo}{\exp\frac{r(c,x)}{\beta}}{reward}.
 $$
 
 This is our target distribution with the log reward $$R(x)=\log p_\mathrm{ref}(x\mid c)+r(c,x)/\beta$$. How many ways are there to construct a response? Tokens are only added at the end, so there is exactly one. The graph is a tree, the backward policy is one everywhere, and we do not have to split any weight. This is the case in which soft RL already samples correctly.

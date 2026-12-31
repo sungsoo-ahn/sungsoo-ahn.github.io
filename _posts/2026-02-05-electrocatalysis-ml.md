@@ -124,7 +124,7 @@ Each step involves an adsorbate ($$*$$O or $$*$$OH) bound to the catalyst surfac
 
 In the above example, we compared the steps by the free energy they release. Why do we use the free energy rather than the energy computed by DFT? At a fixed temperature and pressure, the direction of a step also depends on the entropy. For example, a molecule loses much of its freedom to move when it leaves the gas and binds to the surface. The Gibbs free energy takes this into account:
 
-$$G = H - TS$$
+$$G = \note{gray}{H}{enthalpy} \;-\; \note{indigo}{TS}{entropy}$$
 
 where $$H$$ is enthalpy,[^enthalpy] $$T$$ is temperature, and $$S$$ is entropy.[^gibbs] A step with $$\Delta G < 0$$ is thermodynamically favorable, whereas a step with $$\Delta G > 0$$ requires energy input. In practice, we first compute an adsorption energy $$\Delta E$$ using DFT and then add a correction for the vibrations and the entropy of the adsorbate to obtain $$\Delta G$$. It is common to use the same correction for a given intermediate on every surface, in which case ranking the surfaces by $$\Delta E$$ or by $$\Delta G$$ gives the same result.
 
@@ -145,7 +145,7 @@ How can we use this observation to screen catalysts? A commonly used quantity is
 
 How strong is an intermediate binding strength? To find the optimum, we need to relate the binding strength to the reaction rate. We can do this using the Brønsted-Evans-Polanyi (BEP) relations: across a family of catalysts, the activation energy $$E_a$$ for a given elementary step is linearly related to the reaction energy $$\Delta E$$:
 
-$$E_a = \alpha \, \Delta E + \beta$$
+$$\note{amber}{E_a}{activation energy} = \alpha \, \note{gray}{\Delta E}{reaction energy} + \beta$$
 
 where $$\alpha$$ and $$\beta$$ are constants specific to the reaction step.[^bep] A higher barrier makes the step slower. Its rate follows the Arrhenius equation:[^arrhenius]
 
@@ -178,7 +178,7 @@ We also need to choose the free energy of a proton and an electron. We set it to
 
 With this definition, the free energies of $$*$$OH and $$*$$OOH often follow an approximate linear relation within families of related adsorption sites, with an offset near 3.2 eV:
 
-$$\Delta G_{*\text{OOH}} \approx \Delta G_{*\text{OH}} + 3.2 \;\text{eV}$$
+$$\Delta G_{*\text{OOH}} \approx \Delta G_{*\text{OH}} + \note{purple}{3.2 \;\text{eV}}{offset}$$
 
 This empirical correlation is called a *scaling relation*. It arises because both $$*$$OH and $$*$$OOH bond to the surface through oxygen, so the catalyst surface "sees" similar binding chemistry. The rest of each molecule points away from the surface and contributes little to the interaction. If we change the surface such that it binds one of them more strongly, it therefore binds the other more strongly by a similar amount.
 
@@ -195,7 +195,7 @@ What changes when we ask for a voltage $$U$$? Each step takes one electron from 
 Let $$g_i$$ denote the free energy *released* in step $$i$$ at zero potential. In the simple model where each step transfers one electron and the adsorption energies otherwise stay fixed, its free-energy change at potential $$U$$ is
 
 $$
-\Delta G_i(U)=-g_i+eU,
+\Delta G_i(U)=\note{gray}{-g_i}{released} + \note{amber}{eU}{cost of the voltage},
 $$
 
 where $$e$$ is the positive elementary charge. The largest potential at which all four steps are downhill or level is therefore $$U_L=\min_i g_i/e$$. We call it the *limiting potential*.
@@ -220,7 +220,7 @@ How much voltage does this cost? Take 3.2 eV as exact for a moment. The first an
 
 We can also answer our first question, i.e., why the adsorption energy should be close to a particular value. Under the scaling relation, $$g_1 = 1.72\,\text{eV} - \Delta G_{*\text{OH}}$$ and $$g_4 = \Delta G_{*\text{OH}}$$. Hence, the limiting potential satisfies
 
-$$eU_L \leq \min\bigl(\Delta G_{*\text{OH}},\; 1.72\,\text{eV} - \Delta G_{*\text{OH}}\bigr).$$
+$$eU_L \leq \min\bigl(\note{rose}{\Delta G_{*\text{OH}}}{last step},\; \note{teal}{1.72\,\text{eV} - \Delta G_{*\text{OH}}}{first step}\bigr).$$
 
 This is again an inverted V with its peak at $$\Delta G_{*\text{OH}} = 0.86$$ eV. If OH is bound more strongly than this, it is difficult to remove, and if it is bound more weakly, the first step releases too little. Platinum, at about 0.8 to 0.9 eV in the above figures, lies close to the peak. Note that we did not use any barriers here. A step that goes uphill by some amount has a barrier of at least that amount, so $$U_L$$ tells us up to which voltage we can hope for a fast reaction.
 

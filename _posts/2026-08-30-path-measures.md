@@ -204,9 +204,9 @@ Adding up all the terms gives
 $$
 \begin{aligned}
 D_{\mathrm{KL}}(P\|R)
-&=D_{\mathrm{KL}}(p_0\|r_0)\\
-&\quad+\sum_{k=0}^{N-1}
-\mathbb E_{X_k\sim P_k}[d_k(X_k)].
+&=\note{gray}{D_{\mathrm{KL}}(p_0\|r_0)}{initial states}\\[2.8em]
+&\quad+\note{amber}{\sum_{k=0}^{N-1}
+\mathbb E_{X_k\sim P_k}[d_k(X_k)]}{transitions}.
 \end{aligned}
 $$
 
@@ -223,7 +223,7 @@ Consider the reference and controlled SDEs
 $$
 \begin{aligned}
 \text{reference } R:\quad dX_t&=f_t(X_t)dt+\sigma\,dW_t,\\
-\text{controlled } P^u:\quad dX_t&=\left[f_t(X_t)+\sigma u_t(X_t)\right]dt+\sigma\,dW_t.
+\text{controlled } P^u:\quad dX_t&=\left[f_t(X_t)+\note{indigo}{\sigma u_t(X_t)}{control}\right]dt+\sigma\,dW_t.
 \end{aligned}
 $$
 
@@ -419,7 +419,7 @@ Let $$w(x)\geq 0$$ assign a weight to the terminal state $$x$$, where a larger w
 
 $$
 \frac{dP^{\mathrm{tilt}}}{dR}
-=\frac{w(X_T)}{Z},
+=\frac{\noteup{purple}{w(X_T)}{weight of the last state}}{Z},
 \qquad
 Z=\mathbb E_R[w(X_T)],
 $$
@@ -469,8 +469,8 @@ Starting from the end, this carries the preference back to every earlier time. T
 
 $$
 K_k^h(y\mid x)
-=K_k(y\mid x)
-\frac{h_{k+1}(y)}{h_k(x)}.
+=\note{gray}{K_k(y\mid x)}{reference}\,
+\frac{\noteup{purple}{h_{k+1}(y)}{expected weight}}{\note{gray}{h_k(x)}{normalization}}.
 $$
 
 By the recursion, $$h_k(x)$$ is the right normalization:
@@ -616,7 +616,7 @@ The second derivatives appear as before, so the noise does not change. The new t
 
 $$
 b_t^h(x)
-=f_t(x)+a_t(x)\nabla\log h_t(x).
+=\note{gray}{f_t(x)}{reference drift}+\note{purple}{a_t(x)\nabla\log h_t(x)}{toward larger weights}.
 $$
 
 > **Doob h-transform for a diffusion.** Suppose $$h_t$$ is positive for $$t<T$$ and sufficiently smooth. The conditionally normalized law $$P^h$$ satisfies
@@ -665,8 +665,8 @@ The conditioned process therefore satisfies
 
 $$
 dX_t
-=\frac{y-X_t}{T-t}dt
-+\sqrt{\varepsilon}\,dW_t^h.
+=\note{purple}{\frac{y-X_t}{T-t}dt}{toward $y$}
++\note{teal}{\sqrt{\varepsilon}\,dW_t^h}{noise}.
 $$
 
 The drift is the remaining distance divided by the remaining time, i.e., the constant velocity that would bring the process to $$y$$ exactly on time. Interestingly, the noise level cancels. With more noise, $$\log h_t$$ becomes flatter, but the covariance in front of its gradient grows by the same factor.
@@ -753,11 +753,11 @@ The KL divergence splits in the same way as for the Markov chains, into the KL d
 $$
 \begin{aligned}
 D_{\mathrm{KL}}(P\|R)
-&=D_{\mathrm{KL}}(P_{0,T}\|R_{0,T})\\
+&=\note{purple}{D_{\mathrm{KL}}(P_{0,T}\|R_{0,T})}{endpoints}\\[2.8em]
 &\quad+
-\mathbb E_{(x,y)\sim P_{0,T}}\!\left[
+\note{gray}{\mathbb E_{(x,y)\sim P_{0,T}}\!\left[
 D_{\mathrm{KL}}(P^{x,y}\|R^{x,y})
-\right].
+\right]}{routes between them}.
 \end{aligned}
 $$
 
@@ -835,7 +835,7 @@ The first ratio changes the initial distribution from $$r_0$$ to $$\mu$$. The se
 
 $$
 b_t^*(x)
-=f_t(x)+a_t(x)\nabla\log\varphi_t(x),
+=\note{gray}{f_t(x)}{reference drift}+\note{purple}{a_t(x)\nabla\log\varphi_t(x)}{toward the endpoint},
 $$
 
 i.e., it follows the SDE

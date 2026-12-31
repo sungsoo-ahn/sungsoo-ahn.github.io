@@ -49,7 +49,7 @@ The integral is a limit of sums: cut the time into small steps, multiply the len
 
 An SDE adds a second term:
 
-$$dx = \underbrace{f(x, t)\,dt}_{\text{drift}} + \underbrace{g(x, t)\,dw}_{\text{noise}}$$
+$$dx = \note{amber}{f(x, t)\,dt}{drift} + \note{teal}{g(x, t)\,dw}{noise}$$
 
 The drift $$f$$ is the velocity from before. The noise comes from **Brownian motion** $$w(t)$$, the path of a point that is pushed at random all the time. It starts at zero. Over a step $$\Delta t$$ it moves by a Gaussian random amount, independent of everything that happened earlier:
 
@@ -69,7 +69,7 @@ Randomness alone is not the reason. If we draw one random number $$z$$ and let a
 
 So the first definition is lost, and an SDE can only mean an integral equation:
 
-$$x(T) = x(0) + \int_0^T f(x, t)\,dt + \int_0^T g(x, t)\,dw$$
+$$x(T) = x(0) + \note{amber}{\int_0^T f(x, t)\,dt}{ordinary integral} + \note{teal}{\int_0^T g(x, t)\,dw}{noise integral}$$
 
 The first integral is an ordinary one. The second is new. Instead of small amounts of time $$dt$$, it adds up small kicks $$dw$$, each multiplied by $$g$$. We call it the **noise integral**, and we still have to say what it is.
 
@@ -92,7 +92,7 @@ To see what goes wrong with the noise integral, we need the precise definition o
 
 The last sentence is the important one. The definition does not tell us which point to pick. It requires that the choice does not matter. For a continuous function, this is always true. To see why, compare two choices, the start and the end of each step. Take a function $$h$$ that rises from $$h(0) = 0.5$$ to $$h(1) = 1.5$$, and cut $$[0, 1]$$ into $$n$$ steps of length $$\Delta t = 1/n$$. The two sums differ by
 
-$$\begin{aligned} \underbrace{\sum_k h(t_{k+1})\,\Delta t}_{\text{end sum}} - \underbrace{\sum_k h(t_k)\,\Delta t}_{\text{start sum}} &= \sum_k \bigl[h(t_{k+1}) - h(t_k)\bigr]\,\Delta t \\ &= \bigl[h(1) - h(0)\bigr]\,\Delta t = \frac{1}{n} \end{aligned}$$
+$$\begin{aligned} \note{gray}{\sum_k h(t_{k+1})\,\Delta t}{end sum} - \note{gray}{\sum_k h(t_k)\,\Delta t}{start sum} &= \sum_k \bigl[h(t_{k+1}) - h(t_k)\bigr]\,\Delta t \\[2.8em] &= \bigl[h(1) - h(0)\bigr]\,\Delta t = \frac{1}{n} \end{aligned}$$
 
 The values in between cancel, so only the first and the last one are left. The figure draws each term as a teal slab:
 
@@ -154,7 +154,7 @@ So Example 1 works, and Example 2 is in trouble. The chain rule turned a simple 
 
 Why do the two choices disagree? We stay with Example 2, follow a single path, and compute $$\int_0^T w\,dw$$ by hand, with both choices. They are also known as the left and right Riemann sums:
 
-$$\underbrace{\sum_k w_k\,\Delta w_k}_{\text{start: before the kick}} \qquad \underbrace{\sum_k w_{k+1}\,\Delta w_k}_{\text{end: after the kick}}$$
+$$\note{gray}{\sum_k w_k\,\Delta w_k}{start: before the kick} \qquad\qquad \note{gray}{\sum_k w_{k+1}\,\Delta w_k}{end: after the kick}$$
 
 **Four coin flips.** Take four steps of length $$\Delta t = 1$$. To keep the numbers simple, replace each Gaussian kick by a coin flip, $$+1$$ or $$-1$$, which has the same mean and variance. Suppose the flips give $$+1, +1, -1, +1$$. The path then visits the positions $$0, 1, 2, 1, 2$$, and the two sums are
 
@@ -254,7 +254,7 @@ It does not mean that one squared kick equals $$dt$$. It means that squared kick
 
 This finishes Example 2. The Itô integral is
 
-$$\int_0^T w\,dw = \tfrac{1}{2}\,w(T)^2 - \tfrac{1}{2}\,T$$
+$$\int_0^T w\,dw = \note{gray}{\tfrac{1}{2}\,w(T)^2}{ordinary answer} - \note{teal}{\tfrac{1}{2}\,T}{squared kicks}$$
 
 It differs from the ordinary answer by $$\frac{1}{2}T$$. This is not a flaw of the definition. It tells us that the ordinary chain rule, which gave the ordinary answer, needs a correction.
 
@@ -322,7 +322,7 @@ $$\varphi(w(T)) - \varphi(0) = \sum_k \bigl[\varphi(w_{k+1}) - \varphi(w_k)\bigr
 
 **One step.** The step ends at $$w_{k+1} = w_k + \Delta w_k$$. Insert this and multiply out the square:
 
-$$\begin{aligned} \varphi(w_{k+1}) - \varphi(w_k) &= a\,(w_k + \Delta w_k)^2 + b\,(w_k + \Delta w_k) + c - \bigl(a w_k^2 + b w_k + c\bigr) \\ &= \underbrace{(2a w_k + b)\,\Delta w_k}_{\text{slope part}} + \underbrace{a\,\Delta w_k^2}_{\text{squared kick}} \end{aligned}$$
+$$\begin{aligned} \varphi(w_{k+1}) - \varphi(w_k) &= a\,(w_k + \Delta w_k)^2 + b\,(w_k + \Delta w_k) + c - \bigl(a w_k^2 + b w_k + c\bigr) \\ &= \note{amber}{(2a w_k + b)\,\Delta w_k}{slope part} + \note{teal}{a\,\Delta w_k^2}{squared kick} \end{aligned}$$
 
 The factor $$2a w_k + b$$ is the slope $$\varphi'(w_k)$$ at the start of the step. The constant $$c$$ is gone, because it does not change. The linear part $$bx$$ appears only in the slope. The squared kick comes from $$ax^2$$ alone.
 
@@ -334,11 +334,11 @@ In total, $$\varphi$$ does not change, as it should be. But look at the two part
 
 **Add up all steps.** The total change splits into two sums:
 
-$$\varphi(w(T)) - \varphi(0) = \sum_k (2a w_k + b)\,\Delta w_k + a\sum_k \Delta w_k^2$$
+$$\varphi(w(T)) - \varphi(0) = \shade{amber}{\sum_k (2a w_k + b)\,\Delta w_k} + \shade{teal}{a\sum_k \Delta w_k^2}$$
 
 Now refine the steps. The first sum multiplies each kick by the slope before it, so it becomes an Itô integral. The second is $$a$$ times the sum of the squared kicks. In the previous section, we saw that this sum becomes the elapsed time $$T$$. Together,
 
-$$\varphi(w(T)) - \varphi(0) = \int_0^T (2a w + b)\,dw + a\,T$$
+$$\varphi(w(T)) - \varphi(0) = \shade{amber}{\int_0^T (2a w + b)\,dw} + \shade{teal}{a\,T}$$
 
 The figure draws this equation for $$\varphi(x) = 2x^2 + x + 1$$, i.e., $$a = 2$$ and $$b = c = 1$$:
 
@@ -362,7 +362,7 @@ $$\varphi(x(T)) - \varphi(x(0)) = \sum_k \bigl[\varphi(x_{k+1}) - \varphi(x_k)\b
 
 **One step.** We cannot multiply out a general function, but we can use its Taylor expansion around the start of the step:
 
-$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi'(x_k)\,\Delta x_k}_{\text{first order}} + \underbrace{\tfrac{1}{2}\,\varphi''(x_k)\,\Delta x_k^2}_{\text{second order}}$$
+$$\varphi(x_{k+1}) - \varphi(x_k) \approx \note{amber}{\varphi'(x_k)\,\Delta x_k}{first order} + \note{teal}{\tfrac{1}{2}\,\varphi''(x_k)\,\Delta x_k^2}{second order}$$
 
 The first-order part is the change along the tangent line. The second-order part is there because the curve bends away from its tangent. For the quadratic function, $$\varphi' = 2ax + b$$ and $$\frac{1}{2}\varphi'' = a$$, so these are the two terms from above, and the expansion is exact.
 
@@ -375,8 +375,8 @@ The first-order part is the change along the tangent line. The second-order part
 So the right kick changes the height by $$4 - 1 = 3$$, and the left kick by $$0 - 1 = -1$$. Now split each change into its two parts. At the start, the slope is $$\varphi'(1) = 2$$, so the first-order part is $$2\,\Delta x_k$$. With $$\varphi'' = 2$$, the second-order part is $$\tfrac{1}{2}\cdot 2\,\Delta x_k^2 = \Delta x_k^2$$:
 
 $$\begin{aligned}
-\text{right:}\quad \varphi(2) - \varphi(1) &= \phantom{-}3 = \underbrace{2\cdot(+1)}_{\text{first order: } +2} + \underbrace{(+1)^2}_{\text{second order: } +1} \\
-\text{left:}\quad \varphi(0) - \varphi(1) &= -1 = \underbrace{2\cdot(-1)}_{\text{first order: } -2} + \underbrace{(-1)^2}_{\text{second order: } +1}
+\text{right:}\quad \varphi(2) - \varphi(1) &= \phantom{-}3 = \note{amber}{2\cdot(+1)}{first order: $+2$} + \note{teal}{(+1)^2}{second order: $+1$} \\[2.8em]
+\text{left:}\quad \varphi(0) - \varphi(1) &= -1 = \note{amber}{2\cdot(-1)}{first order: $-2$} + \note{teal}{(-1)^2}{second order: $+1$}
 \end{aligned}$$
 
 {% include figure.liquid loading="eager" path="assets/img/blog/ito_step.svg" alt="Left: the curve x squared, with position on the horizontal axis and height on the vertical axis, and its tangent at position one. A right kick raises the height by two along the tangent and one more to the curve, from one to four. A left kick lowers it by two along the tangent and raises it by one to the curve, from one to zero. Right: the two first-order arrows point in opposite directions and sum to zero. The two second-order arrows both point up and sum to two." class="img-fluid rounded" zoomable=true caption="(a) The dark dot is the start, at position 1 and height 1. The open dots are the two possible results of the kick. Each arrow is a change in height: amber along the tangent line (first order), teal from the tangent to the curve (second order). (b) The same four arrows, sorted by order. The first-order arrows are equally long and point in opposite directions, so they cancel. The second-order arrows both point up, so they add." %}
@@ -395,11 +395,11 @@ Along a path, only one of the two kicks happens in each step, so the first-order
 
 **Add up all steps.** With $$\Delta x_k = \Delta w_k$$, the two parts give two sums again:
 
-$$\underbrace{\sum_k \varphi'(x_k)\,\Delta w_k}_{\to\;\int_0^T \varphi'(x)\,dw} \;+\; \underbrace{\frac{1}{2}\sum_k \varphi''(x_k)\,\Delta w_k^2}_{\to\;\frac{1}{2}\int_0^T \varphi''(x)\,dt}$$
+$$\note{amber}{\sum_k \varphi'(x_k)\,\Delta w_k}{$\to\int_0^T \varphi'(x)\,dw$} \;+\; \note{teal}{\frac{1}{2}\sum_k \varphi''(x_k)\,\Delta w_k^2}{$\to\frac{1}{2}\int_0^T \varphi''(x)\,dt$}$$
 
 The first sum evaluates $$\varphi'$$ at the start of each step, so it becomes an Itô integral. The second sum is a sum of squared kicks, each multiplied by $$\varphi''$$. During a short stretch of time, $$\varphi''$$ hardly changes, and the squared kicks add up to the length of that stretch. So $$\Delta w_k^2$$ can be replaced by $$\Delta t$$, and the sum becomes an ordinary integral over time. In the limit,
 
-$$\varphi(x(T)) - \varphi(x(0)) = \int_0^T \varphi'(x)\,dw + \frac{1}{2}\int_0^T \varphi''(x)\,dt$$
+$$\varphi(x(T)) - \varphi(x(0)) = \shade{amber}{\int_0^T \varphi'(x)\,dw} + \shade{teal}{\frac{1}{2}\int_0^T \varphi''(x)\,dt}$$
 
 Why can we stop at the second term? The next Taylor term contains $$\Delta w_k^3$$, which has size $$\Delta t^{3/2}$$. There are $$T/\Delta t$$ steps, so all of these terms together are at most of order $$\sqrt{\Delta t}$$, and they vanish. For a smooth path, $$\Delta x_k$$ itself has size $$\Delta t$$, so already the second term vanishes. This is why ordinary calculus never sees it.
 
@@ -411,17 +411,17 @@ $$\Delta x_k \approx f\,\Delta t + g\,\Delta w_k$$
 
 In the first-order part, we simply insert this. In the second-order part, we need its square:
 
-$$\Delta x_k^2 \approx \underbrace{g^2\,\Delta w_k^2}_{\text{size } \Delta t} + \underbrace{2fg\,\Delta t\,\Delta w_k}_{\text{size } \Delta t^{3/2}} + \underbrace{f^2\,\Delta t^2}_{\text{size } \Delta t^2}$$
+$$\Delta x_k^2 \approx \note{teal}{g^2\,\Delta w_k^2}{size $\Delta t$} + \note{gray}{2fg\,\Delta t\,\Delta w_k}{size $\Delta t^{3/2}$} + \note{gray}{f^2\,\Delta t^2}{size $\Delta t^2$}$$
 
 Anything smaller than $$\Delta t$$ vanishes when we add up the steps, so only the first term survives. One step then changes $$\varphi$$ by
 
-$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi' f\,\Delta t + \varphi' g\,\Delta w_k}_{\text{first order}} + \underbrace{\tfrac{1}{2}\,\varphi''\,g^2\,\Delta w_k^2}_{\text{second order}}$$
+$$\varphi(x_{k+1}) - \varphi(x_k) \approx \note{amber}{\varphi' f\,\Delta t + \varphi' g\,\Delta w_k}{first order} + \note{teal}{\tfrac{1}{2}\,\varphi''\,g^2\,\Delta w_k^2}{second order}$$
 
 A single squared kick is still random. Only when we add up all steps do the squared kicks turn into elapsed time, exactly as before, and the second-order part becomes $$\frac{1}{2}\int\varphi''\,g^2\,dt$$. If $$\varphi$$ also depends directly on time, it gains the ordinary term $$\frac{\partial\varphi}{\partial t}\,\Delta t$$ in each step. We write the result for a short time $$dt$$:
 
 > **Itô's lemma in one dimension.** For $$dx = f\,dt + g\,dw$$ and a smooth function $$\varphi(x, t)$$,
 >
-> $$d\varphi = \Bigl(\frac{\partial\varphi}{\partial t} + f\,\varphi' + \underbrace{\frac{g^2}{2}\,\varphi''}_{\text{new}}\Bigr)dt + g\,\varphi'\,dw$$
+> $$d\varphi = \Bigl(\frac{\partial\varphi}{\partial t} + f\,\varphi' + \note{teal}{\frac{g^2}{2}\,\varphi''}{new term}\Bigr)dt + g\,\varphi'\,dw$$
 {: .block-lemma }
 
 Without the new term, this is the ordinary chain rule. Like an SDE, the formula is short for an equation between integrals, and its last term is an Itô integral. If you forget it, expand $$\varphi$$ to second order and replace $$dw^2$$ by $$dt$$.
@@ -456,7 +456,7 @@ The Laplacian answers a simple question: is the average over nearby points highe
 
 > **Itô's lemma.** For $$d\mathbf{x} = \mathbf{f}(\mathbf{x},t)\,dt + g(t)\,d\mathbf{w}$$ in $$\mathbb{R}^D$$ and a smooth function $$\varphi(\mathbf{x}, t)$$,
 >
-> $$d\varphi = \Bigl(\frac{\partial\varphi}{\partial t} + \mathbf{f}\cdot\nabla\varphi + \frac{g^2}{2}\,\nabla^2\varphi\Bigr)dt + g\,\nabla\varphi\cdot d\mathbf{w}$$
+> $$d\varphi = \Bigl(\frac{\partial\varphi}{\partial t} + \mathbf{f}\cdot\nabla\varphi + \note{teal}{\frac{g^2}{2}\,\nabla^2\varphi}{new term}\Bigr)dt + g\,\nabla\varphi\cdot d\mathbf{w}$$
 {: .block-lemma }
 
 The integral of a dot product, $$\int g\,\nabla\varphi\cdot d\mathbf{w}$$, is the sum of one Itô integral per coordinate, so it has mean zero as before.
@@ -477,7 +477,7 @@ $$d\mathbf{x} = -\tfrac{1}{2}\beta(t)\,\mathbf{x}\,dt + \sqrt{\beta(t)}\,d\mathb
 
 The drift shrinks the sample and the noise spreads it out. Why do the two balance exactly? The size of a sample is measured by its squared norm, so take $$\varphi = \lVert\mathbf{x}\rVert^2$$, with $$\nabla\varphi = 2\mathbf{x}$$ and $$\nabla^2\varphi = 2D$$. The lemma gives
 
-$$d\,\lVert\mathbf{x}\rVert^2 = \beta\,\bigl(\underbrace{-\lVert\mathbf{x}\rVert^2}_{\text{drift shrinks}} + \underbrace{D}_{\text{noise grows}}\bigr)\,dt + 2\sqrt{\beta}\;\mathbf{x}\cdot d\mathbf{w}$$
+$$d\,\lVert\mathbf{x}\rVert^2 = \beta\,\bigl(\note{amber}{-\lVert\mathbf{x}\rVert^2}{drift shrinks} + \note{teal}{D}{noise grows}\bigr)\,dt + 2\sqrt{\beta}\;\mathbf{x}\cdot d\mathbf{w}$$
 
 Let $$m(t) = \mathbb{E}\lVert\mathbf{x}\rVert^2/D$$ be the mean square per coordinate. The last term averages to zero, which leaves
 
@@ -511,7 +511,7 @@ What did the two examples have in common? We applied Itô's lemma, and the noise
 
 > **Generator.** The generator $$\mathcal{L}_t$$ of the SDE $$d\mathbf{x} = \mathbf{f}(\mathbf{x},t)\,dt + g(t)\,d\mathbf{w}$$ turns a smooth function $$\varphi(\mathbf{x})$$ into the function
 >
-> $$(\mathcal{L}_t\varphi)(\mathbf{x}) = \mathbf{f}(\mathbf{x},t)\cdot\nabla\varphi(\mathbf{x}) + \frac{g^2(t)}{2}\,\nabla^2\varphi(\mathbf{x})$$
+> $$(\mathcal{L}_t\varphi)(\mathbf{x}) = \note{amber}{\mathbf{f}(\mathbf{x},t)\cdot\nabla\varphi(\mathbf{x})}{drift} + \note{teal}{\frac{g^2(t)}{2}\,\nabla^2\varphi(\mathbf{x})}{kicks}$$
 {: .block-definition }
 
 The value $$(\mathcal{L}_t\varphi)(\mathbf{x})$$ is the average rate at which $$\varphi$$ changes for a particle that is at $$\mathbf{x}$$ right now. The first term is the drift moving along the slope of $$\varphi$$. The second is the correction from the kicks, which feel only the curvature. With this name, Itô's lemma is
@@ -544,7 +544,7 @@ $$\begin{aligned} \int (\mathbf{f}\cdot\nabla\varphi)\,p\,d\mathbf{x} &= -\int \
 
 Here, $$\nabla\cdot$$ is the divergence, the sum of the derivatives of each component along its own coordinate. Adding the two lines gives
 
-$$\mathcal{L}_t^*p = -\nabla\cdot(\mathbf{f}\,p) + \frac{g^2}{2}\,\nabla^2 p$$
+$$\mathcal{L}_t^*p = \shade{amber}{-\nabla\cdot(\mathbf{f}\,p)} + \shade{teal}{\frac{g^2}{2}\,\nabla^2 p}$$
 
 Let us check this on an example. Take the SDE $$dx = -x\,dt + \sqrt{2}\,dw$$, a density with two peaks, and a bump $$\varphi$$ centered at $$x = 0.9$$:
 
@@ -562,7 +562,7 @@ This holds for every $$\varphi$$, and here it matters that we did not choose one
 
 > **Fokker-Planck equation.** The density $$p_t$$ of the SDE $$d\mathbf{x} = \mathbf{f}(\mathbf{x},t)\,dt + g(t)\,d\mathbf{w}$$ satisfies
 >
-> $$\frac{\partial p_t}{\partial t} = \mathcal{L}_t^*p_t = -\nabla\cdot(\mathbf{f}\,p_t) + \frac{g^2}{2}\,\nabla^2 p_t$$
+> $$\frac{\partial p_t}{\partial t} = \mathcal{L}_t^*p_t = \note{amber}{-\nabla\cdot(\mathbf{f}\,p_t)}{transport by drift} + \note{teal}{\frac{g^2}{2}\,\nabla^2 p_t}{spreading by noise}$$
 {: .block-lemma }
 
 The curvature term of Itô's lemma has become the spreading of the density. We assumed that the SDE has a density that is smooth enough to differentiate, and that $$\mathbf{f}$$ and $$g$$ are bounded wherever $$\varphi$$ is not zero, so that the noise term has mean zero. If the density is not smooth, we can stop before the integration by parts. The equation with $$\mathcal{L}_t\varphi$$ never differentiates $$p_t$$, and it is called the **weak form** of the Fokker-Planck equation.
@@ -583,7 +583,7 @@ One choice from the introduction has carried the whole post: a kick over a step 
 
 Two such processes are easy to create by accident. To simulate $$dx = dw$$ in code, we repeat `x += sqrt(dt) * randn()`. Suppose we forget the square root, or forget `dt` altogether. With a standard Gaussian $$z$$, the wrong and the right kicks are
 
-$$\underbrace{\Delta u = \Delta t\,z}_{\text{variance } \Delta t^2} \qquad \underbrace{\Delta u = \sqrt{\Delta t}\,z}_{\text{variance } \Delta t} \qquad \underbrace{\Delta u = z}_{\text{variance } 1}$$
+$$\note{gray}{\Delta u = \Delta t\,z}{variance $\Delta t^2$} \qquad \note{teal}{\Delta u = \sqrt{\Delta t}\,z}{variance $\Delta t$} \qquad \note{gray}{\Delta u = z}{variance $1$}$$
 
 How far does each process get by time $$1$$? We take $$n$$ steps of length $$\Delta t = 1/n$$. The kicks are independent, so their variances add up, and the variance of $$u(1)$$ is
 
@@ -603,7 +603,7 @@ So the variance $$\Delta t$$ is not a convention. It follows from asking that th
 
 This argument leaves one way out, because it needs the kicks to be independent. The natural next question is whether other scalings become possible if the kicks may depend on each other. Take two neighboring kicks $$\Delta u_1$$ and $$\Delta u_2$$, and require that every kick over a step $$\Delta t$$ has mean zero and variance $$\Delta t^\alpha$$. Together, the two form one kick over $$2\,\Delta t$$, so
 
-$$\underbrace{(2\,\Delta t)^\alpha}_{\mathbb{E}[(\Delta u_1 + \Delta u_2)^2]} = \underbrace{2\,\Delta t^\alpha}_{\mathbb{E}[\Delta u_1^2] + \mathbb{E}[\Delta u_2^2]} + 2\,\mathbb{E}[\Delta u_1\,\Delta u_2]$$
+$$\note{gray}{(2\,\Delta t)^\alpha}{$\mathbb{E}[(\Delta u_1 + \Delta u_2)^2]$} = \note{gray}{2\,\Delta t^\alpha}{$\mathbb{E}[\Delta u_1^2] + \mathbb{E}[\Delta u_2^2]$} + 2\,\mathbb{E}[\Delta u_1\,\Delta u_2]$$
 
 Solving for the last term gives
 

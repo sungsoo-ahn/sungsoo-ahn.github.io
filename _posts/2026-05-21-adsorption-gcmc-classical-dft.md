@@ -68,7 +68,7 @@ $$x=(n,\mathbf{r}_1,\dots,\mathbf{r}_n)$$
 
 where $$n$$ is the number of molecules and $$\mathbf{r}_i$$ is the position of the $$i$$-th molecule. Which configurations are likely? This depends on their energy. The molecules interact with each other and with the material, so the energy has two parts:
 
-$$U(x)=\underbrace{\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)}_{\text{gas–gas}}+\underbrace{\sum_{i}v(\mathbf{r}_i)}_{\text{framework}}$$
+$$U(x)=\note{amber}{\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)}{gas–gas}+\note{gray}{\sum_{i}v(\mathbf{r}_i)}{framework}$$
 
 Here, $$u$$ is the interaction between two gas molecules, and $$v(\mathbf{r})$$ is the energy of a single molecule at position $$\mathbf{r}$$ due to the whole framework, which we assume to be rigid. In the tube, $$u$$ is infinite if two beads overlap and zero otherwise, and $$v$$ is the attraction of the two end walls. From now on, we measure every energy in units of $$k_BT$$, so that a Boltzmann factor is simply $$e^{-U}$$.
 
@@ -180,7 +180,7 @@ To solve for the density, we need a property that singles it out among all possi
 
 Consider any distribution $$\nu$$ over configurations, which we call a trial distribution. We look for the one that solves
 
-$$\min_{\nu}\left\{\mathbb{E}_{\nu}[E]-S[\nu]\right\},\qquad S[\nu]=-\mathbb{E}_{\nu}\left[\log\left(n!\,\nu(x)\right)\right]$$
+$$\min_{\nu}\left\{\note{gray}{\mathbb{E}_{\nu}[E]}{energy}-\note{gray}{S[\nu]}{entropy}\right\},\qquad S[\nu]=-\mathbb{E}_{\nu}\left[\log\left(n!\,\nu(x)\right)\right]$$
 
 The first term prefers configurations with a low energy. The second term is the entropy, which prefers to spread the probability over many configurations. The $$n!$$ appears for the same reason as before: the molecules are identical.
 
@@ -213,7 +213,7 @@ On the left, we first draw the number of beads from a Poisson distribution and t
 
 The first stage is as difficult as the original problem, since it still searches over distributions. Do we really need this search for every part of the energy? Let us write out the energy of a configuration:
 
-$$E(x)=\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)+\sum_i v(\mathbf{r}_i)-\mu n$$
+$$E(x)=\note{amber}{\sum_{i<j}u(\mathbf{r}_i,\mathbf{r}_j)}{gas–gas}+\note{gray}{\sum_i v(\mathbf{r}_i)}{framework}-\note{gray}{\mu n}{reservoir}$$
 
 The last two terms are simple. A small box $$d\mathbf{r}$$ at $$\mathbf{r}$$ contains $$\rho(\mathbf{r})\,d\mathbf{r}$$ molecules on average, and each of them contributes $$v(\mathbf{r})$$. Adding up the boxes, we obtain
 
@@ -235,7 +235,7 @@ No other distribution with this density does better. The average of $$\log(n!\,\
 
 With the interaction, the minimum is different. We call the difference $$F_{\mathrm{gg}}[\rho]$$, where gg stands for gas–gas. Putting everything together, we arrive at
 
-$$\Omega[\rho]=F_{\mathrm{id}}[\rho]+F_{\mathrm{gg}}[\rho]+\int v\rho\,d\mathbf{r}-\mu N$$
+$$\Omega[\rho]=\note{gray}{F_{\mathrm{id}}[\rho]}{entropy}+\note{amber}{F_{\mathrm{gg}}[\rho]}{gas–gas}+\note{gray}{\int v\rho\,d\mathbf{r}}{framework}-\note{gray}{\mu N}{reservoir}$$
 
 The following figure compares this with the energy of a configuration, term by term.
 
@@ -263,7 +263,7 @@ $$\log\rho(\mathbf{r})+\frac{\delta\widetilde{F}_{\mathrm{gg}}}{\delta\rho(\math
 
 Solving for the density in the first term gives
 
-$$\rho_{\mathrm{new}}(\mathbf{r})=e^{\mu-v(\mathbf{r})}\,\exp\left[-\frac{\delta\widetilde{F}_{\mathrm{gg}}}{\delta\rho(\mathbf{r})}\right]$$
+$$\rho_{\mathrm{new}}(\mathbf{r})=\note{gray}{e^{\mu-v(\mathbf{r})}}{without interaction}\,\note{amber}{\exp\left[-\frac{\delta\widetilde{F}_{\mathrm{gg}}}{\delta\rho(\mathbf{r})}\right]}{gas–gas}$$
 
 The first factor is the density in the low-pressure limit. It is fixed by the framework and the reservoir. The second factor corrects it for the other molecules. We can interpret the derivative as the free energy cost, in units of $$k_BT$$, of adding a molecule at $$\mathbf{r}$$ due to its interaction with the other molecules. This cost is high in a crowded region and can be negative when attractive interactions dominate.
 
@@ -319,7 +319,7 @@ The last two maps at 65 bar show nearly the same pattern, and the correlation be
 
 In the end, a prediction has to be compared with a measurement, and here one more detail matters. Both simulations count every molecule in the cell. This is the **absolute uptake**. An experiment usually cannot count the molecules inside the pores. A common procedure is to let a known amount of gas into a container with the sample and measure the final pressure. From this pressure, we can compute how much gas the open space would hold if the walls did not attract it. The rest of the gas must be there because of the attraction. The experiment therefore measures how much *more* gas the sample holds than the same open space would hold without any attraction. This is the **excess uptake** (<span id="cite-myers2002"></span>[Myers and Monson, 2002](#ref-myers2002)):
 
-$$N_{\text{excess}} = N - \rho_{\text{gas}}\,V_{\text{open}}$$
+$$\shade{rose}{N_{\text{excess}}} = \note{purple}{N}{absolute uptake} - \note{gray}{\rho_{\text{gas}}\,V_{\text{open}}}{gas in the open space}$$
 
 Here $$\rho_{\text{gas}}$$ is the density of the gas outside, and $$V_{\text{open}}$$ is the open volume of the cell. For MOF-5 it is 81% of the cell in our model.
 

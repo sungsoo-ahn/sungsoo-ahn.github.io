@@ -112,8 +112,8 @@ How do we find the wavefunction of a given molecule? Let us write it down for $$
 Applying $$\hat{H}$$ to $$\Psi$$ returns the same function scaled by $$E$$. For nuclei with masses $$m_A$$ and charges $$Z_A$$, the Hamiltonian is a sum of five terms:
 
 $$\begin{aligned}
-\hat{H} = \; & \underbrace{-\sum_i \frac{1}{2}\nabla_i^2}_{\text{electron kinetic}} \; \underbrace{- \sum_A \frac{1}{2m_A}\nabla_A^2}_{\text{nuclear kinetic}} \\[6pt]
-& + \underbrace{\sum_{i<j} \frac{1}{\lvert\mathbf{r}_i - \mathbf{r}_j\rvert}}_{\text{electrons repel}} \; \underbrace{- \sum_{i,A} \frac{Z_A}{\lvert\mathbf{r}_i - \mathbf{R}_A\rvert}}_{\text{nuclei attract electrons}} + \underbrace{\sum_{A<B} \frac{Z_A Z_B}{\lvert\mathbf{R}_A - \mathbf{R}_B\rvert}}_{\text{nuclei repel}}
+\hat{H} = \; & \note{amber}{-\sum_i \frac{1}{2}\nabla_i^2}{electron kinetic} \; \note{amber}{- \sum_A \frac{1}{2m_A}\nabla_A^2}{nuclear kinetic} \\[2.8em]
+& + \note{rose}{\sum_{i<j} \frac{1}{\lvert\mathbf{r}_i - \mathbf{r}_j\rvert}}{electrons repel} \; \note{indigo}{- \sum_{i,A} \frac{Z_A}{\lvert\mathbf{r}_i - \mathbf{R}_A\rvert}}{nuclei attract electrons} + \note{gray}{\sum_{A<B} \frac{Z_A Z_B}{\lvert\mathbf{R}_A - \mathbf{R}_B\rvert}}{nuclei repel}
 \end{aligned}$$
 
 We use atomic units throughout.[^atomicunits] The first line contains the operators of the kinetic energy, where $$\nabla_i^2$$ is the Laplacian, i.e., the sum of the second derivatives with respect to the three coordinates of electron $$i$$. The second line contains the potential energy, which depends only on the distances between the particles.
@@ -130,17 +130,17 @@ The first is the kinetic energy, i.e., the energy that the electron has because 
 
 These numbers are in atomic units. Distances are measured in bohr, where 1 bohr is about 0.53 Å, and energies in hartree, where 1 hartree is about 627.5 kcal/mol, or almost six times the bond energy of H<sub>2</sub>. For example, at a distance of 1 bohr from the proton, the attraction is $$-1$$ hartree. Applied to a wavefunction $$\psi$$, the two terms are
 
-$$\hat{H}\,\psi = \underbrace{-\frac{1}{2}\nabla^2\psi}_{\text{kinetic}} \; \underbrace{- \frac{1}{r}\,\psi}_{\text{attraction}}$$
+$$\hat{H}\,\psi = \note{amber}{-\frac{1}{2}\nabla^2\psi}{kinetic} \; \note{indigo}{- \frac{1}{r}\,\psi}{attraction}$$
 
 A function goes in, and another function comes out. If we store $$\psi$$ as a vector of its values on a grid, $$\hat{H}$$ becomes a symmetric matrix. The attraction is its diagonal part, since it multiplies each value by the number $$-1/r$$ at that point. The kinetic term compares each value with the average of its neighbors, which is what a Laplacian does. The Schrödinger equation asks for the eigenvectors of this matrix.
 
 Suppose that we do not know the solution and try the guess $$\psi = e^{-r^2}$$. For a function of the distance only, the Laplacian is $$\nabla^2\psi = \psi'' + \frac{2}{r}\psi'$$, which gives
 
-$$\hat{H}\,\psi = \Bigl(\underbrace{3 - 2r^2}_{\text{kinetic}} \; \underbrace{- \frac{1}{r}}_{\text{attraction}}\Bigr)\,\psi$$
+$$\hat{H}\,\psi = \Bigl(\note{amber}{3 - 2r^2}{kinetic} \; \note{indigo}{- \frac{1}{r}}{attraction}\Bigr)\,\psi$$
 
 At $$r = \frac{1}{2}$$ the bracket is $$2.5 - 2 = 0.5$$, and at $$r = 1$$ it is $$1 - 1 = 0$$. The equation $$\hat{H}\psi = E\psi$$ requires the same number $$E$$ at every point, so our guess is not a solution. Now try $$\psi = e^{-r}$$:
 
-$$\hat{H}\,\psi = \Bigl(\underbrace{\frac{1}{r} - \frac{1}{2}}_{\text{kinetic}} \; \underbrace{- \frac{1}{r}}_{\text{attraction}}\Bigr)\,\psi = -\frac{1}{2}\,\psi$$
+$$\hat{H}\,\psi = \Bigl(\note{amber}{\frac{1}{r} - \frac{1}{2}}{kinetic} \; \note{indigo}{- \frac{1}{r}}{attraction}\Bigr)\,\psi = -\frac{1}{2}\,\psi$$
 
 The two terms with $$1/r$$ cancel, and the same number $$E = -\frac{1}{2}$$ remains everywhere. The figure moves from the guess to the solution:
 
@@ -178,7 +178,7 @@ With fixed nuclei, their kinetic energy drops out, and their repulsion is a cons
 >
 > $$\hat{H}_{\text{elec}}\,\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N) = E_{\text{elec}}\,\Psi(\mathbf{r}_1, \ldots, \mathbf{r}_N)$$
 >
-> $$\hat{H}_{\text{elec}} = \underbrace{-\sum_{i} \frac{1}{2}\nabla_i^2}_{\hat{T}\text{: kinetic}} + \underbrace{\sum_{i<j} \frac{1}{\lvert\mathbf{r}_i - \mathbf{r}_j\rvert}}_{\hat{V}_{ee}\text{: repulsion}} + \underbrace{\sum_{i} v_{\text{ext}}(\mathbf{r}_i)}_{\text{nuclei}}$$
+> $$\hat{H}_{\text{elec}} = \note{amber}{-\sum_{i} \frac{1}{2}\nabla_i^2}{$\hat{T}$: kinetic} + \note{rose}{\sum_{i<j} \frac{1}{\lvert\mathbf{r}_i - \mathbf{r}_j\rvert}}{$\hat{V}_{ee}$: repulsion} + \note{indigo}{\sum_{i} v_{\text{ext}}(\mathbf{r}_i)}{nuclei}$$
 >
 > The nuclei appear only through the external potential $$v_{\text{ext}}(\mathbf{r}) = -\sum_A Z_A/\lvert\mathbf{r} - \mathbf{R}_A\rvert$$.
 {: .block-definition }
@@ -201,7 +201,7 @@ What should such a wavefunction look like? Think first of a small ball in the bo
 
 For an electron, a definite momentum $$k$$ means a traveling wave $$e^{ikx} = \cos(kx) + i\sin(kx)$$, and moving to the left with the same speed means $$e^{-ikx}$$. On its own, neither of them can describe an electron in a box. The square $$\lvert e^{ikx}\rvert^2 = 1$$ is the same everywhere, so the electron would be as likely at the walls as anywhere else. However, an electron that bounces back and forth needs both waves, and we know from the two protons that waves can cancel. We combine them such that they cancel at the left wall:
 
-$$\underbrace{e^{ikx}}_{\text{moving right}} \; \underbrace{- \, e^{-ikx}}_{\text{moving left}} = 2i\,\sin(kx)$$
+$$\note{gray}{e^{ikx}}{moving right} \; \note{gray}{- \, e^{-ikx}}{moving left} = 2i\,\sin(kx)$$
 
 The sine is thus a wave together with its own reflection from the walls:
 
@@ -233,7 +233,7 @@ The ground-state energy is not zero. An electron in a box can never be fully at 
 
 In the molecule, there are no walls. What keeps the electron in place is the pull of the two protons, which are 0.74 Å apart. We leave the second electron out for the moment, so there is still a single electron, and we put the pull of both protons in $$v_{\text{ext}}$$:
 
-$$-\frac{1}{2}\nabla^2\psi(\mathbf{r}) + v_{\text{ext}}(\mathbf{r})\,\psi(\mathbf{r}) = E\,\psi(\mathbf{r})$$
+$$\note{amber}{-\frac{1}{2}\nabla^2\psi(\mathbf{r})}{kinetic} + \note{indigo}{v_{\text{ext}}(\mathbf{r})\,\psi(\mathbf{r})}{pull of both protons} = E\,\psi(\mathbf{r})$$
 
 Where is this electron? The figure shows its two lowest states, next to those of the box:
 
@@ -302,7 +302,7 @@ $$\langle \hat{T} \rangle = -\frac{1}{2}\int \psi^*\,\nabla^2 \psi \; d\mathbf{r
 
 This is never negative, and in ML terms it is a smoothness penalty. A wavefunction that is squeezed into a small region must rise and fall steeply, so confinement costs energy. This is the $$1/L^2$$ we saw in the box. For our guess, $$\lvert\nabla\psi\rvert = \lvert\psi\rvert/s$$, so the kinetic energy is $$1/(2s^2)$$. Together,
 
-$$E(s) = \frac{1}{2s^2} - \frac{1}{s}$$
+$$E(s) = \note{amber}{\frac{1}{2s^2}}{kinetic} \; \note{indigo}{- \frac{1}{s}}{attraction}$$
 
 {% include animation.liquid path="assets/img/blog/qc_atom.webp" still="assets/img/blog/qc_atom-still.webp" alt="Left: a cloud of rose dots around a nucleus shrinks to a tight ball and then relaxes to a medium size. Right: the kinetic energy rises steeply as the cloud shrinks, the attraction falls, and their sum has a minimum at size one." caption="Lowering the energy of a guess for one hydrogen atom. Left: its single electron, measured 900 times. Each rose dot is one result, drawn from \(|\psi|^2\). The circle has radius \(s\). Right: the energy at this size. A large cloud wastes attraction, and a small cloud costs too much kinetic energy. The total is lowest at \(s = 1\) bohr, where \(E = -\frac{1}{2}\) hartree." %}
 
@@ -369,7 +369,7 @@ The spin part carries the minus sign, and the positions are still independent, a
 
 > **Hartree-Fock equations.** With $$N/2$$ orbitals that hold two electrons each, and the density $$\rho(\mathbf{r}) = 2\sum_{j=1}^{N/2} \lvert\phi_j(\mathbf{r})\rvert^2$$,
 >
-> $$\Bigl[-\frac{1}{2}\nabla^2 + v_{\text{ext}}(\mathbf{r}) + v_{\text{H}}(\mathbf{r}) - \hat{K}\Bigr]\phi_i(\mathbf{r}) = \varepsilon_i\,\phi_i(\mathbf{r})$$
+> $$\Bigl[-\frac{1}{2}\nabla^2 + \shade{indigo}{v_{\text{ext}}(\mathbf{r})} + \shade{amber}{v_{\text{H}}(\mathbf{r})} - \shade{teal}{\hat{K}}\Bigr]\phi_i(\mathbf{r}) = \varepsilon_i\,\phi_i(\mathbf{r})$$
 >
 > $$v_{\text{H}}(\mathbf{r}) = \int \frac{\rho(\mathbf{r}')}{\lvert\mathbf{r} - \mathbf{r}'\rvert}\,d\mathbf{r}'$$
 >
@@ -415,7 +415,7 @@ Finally, the right panel shows the ground state of the stretched molecule. Altho
 
 This limitation becomes more apparent when we increase the distance between the two atoms further. At a sufficiently large distance, the shared orbital is approximately an equal combination of the two atomic orbitals, $$\phi = (L + R)/\sqrt{2}$$. Substituting this expression into the product, we obtain
 
-$$\begin{aligned} \phi(\mathbf{r}_1)\,\phi(\mathbf{r}_2) = \; & \frac{1}{2}\bigl[\underbrace{L(\mathbf{r}_1)R(\mathbf{r}_2) + R(\mathbf{r}_1)L(\mathbf{r}_2)}_{\text{one electron on each atom}}\bigr] \\ + \; & \frac{1}{2}\bigl[\underbrace{L(\mathbf{r}_1)L(\mathbf{r}_2) + R(\mathbf{r}_1)R(\mathbf{r}_2)}_{\text{both on the same atom}}\bigr] \end{aligned}$$
+$$\begin{aligned} \phi(\mathbf{r}_1)\,\phi(\mathbf{r}_2) = \; & \frac{1}{2}\bigl[\note{gray}{L(\mathbf{r}_1)R(\mathbf{r}_2) + R(\mathbf{r}_1)L(\mathbf{r}_2)}{one electron on each atom}\bigr] \\[2.8em] + \; & \frac{1}{2}\bigl[\note{gray}{L(\mathbf{r}_1)L(\mathbf{r}_2) + R(\mathbf{r}_1)R(\mathbf{r}_2)}{both on the same atom}\bigr] \end{aligned}$$
 
 Even in the limit of infinite separation, this approximation assigns a probability of 1/2 to the configurations in which both electrons occupy the same atom, i.e., H<sup>+</sup> and H<sup>−</sup>. This is costly. The energy of H<sup>+</sup> and H<sup>−</sup> together is about $$-0.53$$ hartree, compared to $$-1$$ hartree for two neutral atoms. In contrast, the exact ground state in this limit only contains the first term, which assigns one electron to each atom.
 
@@ -453,7 +453,7 @@ In general, we cannot recover a joint distribution from its marginals, so we wou
 > 1. The ground-state density determines $$v_{\text{ext}}$$ up to a constant, and therefore, in principle, every property of the system.
 > 2. There is a functional $$F[\rho]$$, the same for every system of electrons, such that the ground-state energy is
 >
-> $$E_0 = \min_\rho \Bigl\{F[\rho] + \int \rho(\mathbf{r})\,v_{\text{ext}}(\mathbf{r})\,d\mathbf{r}\Bigr\}$$
+> $$E_0 = \min_\rho \Bigl\{\note{gray}{F[\rho]}{kinetic and repulsion} + \note{indigo}{\int \rho(\mathbf{r})\,v_{\text{ext}}(\mathbf{r})\,d\mathbf{r}}{pull of the nuclei}\Bigr\}$$
 {: .block-lemma }
 
 The first term is a **functional**, i.e., a map that takes a whole function as its input and returns a single number. Its input is a density $$\rho$$, and its output is the number $$\langle\hat{T}\rangle + \langle\hat{V}_{ee}\rangle$$, i.e., the kinetic energy and the repulsion of electrons with this density.[^lowest] The second term is the pull of the nuclei. It is also a single number for each density, and we can compute it directly from the formula above.
@@ -478,7 +478,7 @@ $$\rho(\mathbf{r}) = 2\sum_{i=1}^{N/2} \lvert\phi_i(\mathbf{r})\rvert^2, \qquad 
 
 > **Kohn-Sham decomposition.**
 >
-> $$F[\rho] = T_s[\rho] + J[\rho] + E_{\text{xc}}[\rho]$$
+> $$F[\rho] = \note{gray}{T_s[\rho]}{kinetic} \;+\; \note{amber}{J[\rho]}{repulsion} \;+\; \note{teal}{E_{\text{xc}}[\rho]}{everything else}$$
 >
 > $$J[\rho] = \frac{1}{2}\iint \frac{\rho(\mathbf{r})\,\rho(\mathbf{r}')}{\lvert\mathbf{r} - \mathbf{r}'\rvert}\,d\mathbf{r}\,d\mathbf{r}'$$
 >
@@ -493,7 +493,7 @@ How do we find the orbitals? As in Hartree-Fock, we minimize the energy with res
 
 > **Kohn-Sham equations.**
 >
-> $$\Bigl[-\frac{1}{2}\nabla^2 + v_{\text{ext}}(\mathbf{r}) + v_{\text{H}}(\mathbf{r}) + v_{\text{xc}}(\mathbf{r})\Bigr]\phi_i(\mathbf{r}) = \varepsilon_i\,\phi_i(\mathbf{r})$$
+> $$\Bigl[\note{gray}{-\frac{1}{2}\nabla^2}{kinetic} + \note{indigo}{v_{\text{ext}}(\mathbf{r})}{nuclei} + \note{amber}{v_{\text{H}}(\mathbf{r})}{repulsion} + \note{teal}{v_{\text{xc}}(\mathbf{r})}{exchange-correlation}\Bigr]\phi_i(\mathbf{r}) = \varepsilon_i\,\phi_i(\mathbf{r})$$
 >
 > $$v_{\text{xc}}(\mathbf{r}) = \frac{\delta E_{\text{xc}}}{\delta \rho(\mathbf{r})}$$
 >

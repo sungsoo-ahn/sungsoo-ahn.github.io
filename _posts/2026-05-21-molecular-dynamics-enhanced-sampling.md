@@ -44,13 +44,13 @@ $$\Delta F = F_B - F_A = -k_BT\,\ln\frac{P(B)}{P(A)}$$
 
 This is the **free energy difference**. Here $$P(A)$$ is the probability of finding the bead anywhere to the left of the ridge, $$x<0$$, and $$P(B)$$ is the probability of finding it to the right, $$x>0$$. If $$\Delta F$$ is positive, A is more stable. Our landscape is
 
-$$\beta U(x,y) = 8(x^2-1)^2 + x + \left(y-\frac{x}{2}\right)^2$$
+$$\beta U(x,y) = \note{gray}{8(x^2-1)^2}{two valleys} + \note{gray}{x}{A deeper than B} + \note{gray}{\left(y-\frac{x}{2}\right)^2}{$y$ close to $x/2$}$$
 
 The first term creates the two valleys near $$x=-1$$ and $$x=1$$ with a ridge between them, the second term makes A slightly deeper than B, and the third term keeps $$y$$ close to $$x/2$$. Since there are only two coordinates, we can sum $$e^{-\beta U}$$ over each side numerically. The exact value is $$\Delta F = 1.94\,k_BT$$, which means that the bead should spend about 7 times longer in A than in B.
 
 How do we get samples from this distribution? **Molecular dynamics** moves the atoms with the forces $$\mathbf{F} = -\nabla U(\mathbf{x})$$, plus friction and random kicks that stand for the surroundings at temperature $$T$$:
 
-$$d\mathbf{x} = \mathbf{v}\,dt, \qquad m\,d\mathbf{v} = -\nabla U(\mathbf{x})\,dt - \zeta m\mathbf{v}\,dt + \sqrt{2\zeta m k_BT}\;d\mathbf{w}$$
+$$d\mathbf{x} = \mathbf{v}\,dt, \qquad m\,d\mathbf{v} = \note{purple}{-\nabla U(\mathbf{x})\,dt}{force} \; \note{gray}{- \zeta m\mathbf{v}\,dt}{friction} + \note{gray}{\sqrt{2\zeta m k_BT}\;d\mathbf{w}}{kicks}$$
 
 Here $$\mathbf{v}$$ is the velocity, $$m$$ is the mass, $$\zeta$$ is the friction rate, and $$d\mathbf{w}$$ is a Gaussian random kick with variance $$dt$$. This is called **Langevin dynamics**. The friction removes energy and the kicks put it back, and the factor $$\sqrt{2\zeta m k_BT}$$ is chosen such that the two balance at temperature $$T$$. As a result, the stationary distribution of the configurations is the Boltzmann distribution, and a long enough trajectory samples from it. Hence, we can view MD as a sampling algorithm for an energy-based model with energy function $$U$$.
 
@@ -131,7 +131,7 @@ Each simulation, called a **window**, has a fixed bias. None of them has to cros
 
 How can we compare A and B when no simulation visits both? Window $$k$$ samples the density $$p_k(\mathbf{x}) = e^{-\beta(U(\mathbf{x})+V_k(\mathbf{x}))}/Z_k$$. Let $$Z$$ be the normalization constant of the Boltzmann distribution. If we undo the spring, we get
 
-$$p(\mathbf{x}) = \frac{Z_k}{Z}\,e^{\beta V_k(\mathbf{x})}\,p_k(\mathbf{x})$$
+$$p(\mathbf{x}) = \note{gray}{\frac{Z_k}{Z}}{unknown scale}\,\note{amber}{e^{\beta V_k(\mathbf{x})}}{undo the spring}\,\note{gray}{p_k(\mathbf{x})}{window $k$}$$
 
 So each window measures the Boltzmann density near $$\mathbf{c}_k$$, up to the unknown scale $$Z_k/Z$$. Neighboring windows overlap, however, and in the overlap they must agree on $$p(\mathbf{x})$$. This fixes the scale of one window relative to the next, and moving from neighbor to neighbor connects A to B.
 
@@ -149,7 +149,7 @@ The windows are independent, so we can run them in parallel. The cost is plannin
 
 **Metadynamics** (<span id="cite-laio2002"></span>[Laio and Parrinello, 2002](#ref-laio2002)) removes this planning. It builds the bias while a single simulation runs. At regular intervals, it drops a small hill of energy at the current position of the bead:
 
-$$V_t(\mathbf{x}) = \sum_{t_i<t} w_i\,\exp\!\left(-\frac{\left\|\mathbf{x}-\mathbf{x}_i\right\|^2}{2\sigma^2}\right)$$
+$$V_t(\mathbf{x}) = \sum_{t_i<t} \note{gray}{w_i}{height}\,\note{amber}{\exp\!\left(-\frac{\left\|\mathbf{x}-\mathbf{x}_i\right\|^2}{2\sigma^2}\right)}{hill at $\mathbf{x}_i$}$$
 
 Here $$\mathbf{x}_i$$ is the position at the deposition time $$t_i$$, $$w_i$$ is the height of the hill, and $$\sigma$$ is its width. Places that were visited become less attractive. Picture pouring sand wherever the bead stands: the valley fills up until the bead can walk out.
 
@@ -169,7 +169,7 @@ Here $$w_0$$ is the height of the first hill, and the **bias factor** $$\gamma >
 
 This changes where the bias settles. The sand arriving at $$\mathbf{x}$$ per unit time is proportional to how often we visit $$\mathbf{x}$$ times the height of the hill we drop there:
 
-$$e^{-\beta\left(U(\mathbf{x})+V(\mathbf{x})\right)}\times e^{-\frac{\beta V(\mathbf{x})}{\gamma-1}} = e^{-\beta\left(U(\mathbf{x})+\frac{\gamma}{\gamma-1}V(\mathbf{x})\right)}$$
+$$\note{gray}{e^{-\beta\left(U(\mathbf{x})+V(\mathbf{x})\right)}}{how often we visit}\times \note{amber}{e^{-\frac{\beta V(\mathbf{x})}{\gamma-1}}}{height of the hill} = e^{-\beta\left(U(\mathbf{x})+\frac{\gamma}{\gamma-1}V(\mathbf{x})\right)}$$
 
 The shape of the bias stops changing when all positions receive the same amount, which means that the exponent is constant. Solving for $$V$$, we get
 
@@ -223,7 +223,7 @@ $$V_k(\mathbf{x}) = \frac{\kappa}{2}\left(\xi(\mathbf{x})-s_k\right)^2$$
 
 Such a spring holds the value of $$s$$ near $$s_k$$, while everything else in $$\mathbf{x}$$ is free to move. For a molecule, this means that we can hold an angle without squeezing any bond. Let $$p_k(s)$$ be the histogram that we observe in window $$k$$. As before, we undo the spring, and taking the logarithm gives a piece of the profile:
 
-$$F(s) = -k_BT\ln p_k(s) - V_k(s) + c_k, \qquad c_k = -k_BT\ln Z_k$$
+$$F(s) = \note{gray}{-k_BT\ln p_k(s)}{histogram} \; \note{amber}{- V_k(s)}{undo the spring} + \note{gray}{c_k}{unknown height}, \qquad c_k = -k_BT\ln Z_k$$
 
 The unknown scale of each window has turned into an unknown height $$c_k$$, so each piece can float up or down. The overlaps fix all the heights but one, and the last one does not matter.
 
@@ -327,7 +327,7 @@ The paths we generate with a learned force are not the ones the molecule would t
 
 So far, every method runs a simulation, whose samples are correlated in time. If we only want the probabilities of A and B, is the simulation necessary? A Boltzmann generator (<span id="cite-noe2019"></span>[Noé et al., 2019](#ref-noe2019)) removes it completely. It draws independent configurations from a generative model $$p_\theta$$ and corrects them with the weights
 
-$$w(\mathbf{x}) = \frac{e^{-\beta U(\mathbf{x})}}{p_\theta(\mathbf{x})}$$
+$$w(\mathbf{x}) = \frac{\noteup{purple}{e^{-\beta U(\mathbf{x})}}{Boltzmann distribution}}{\note{gray}{p_\theta(\mathbf{x})}{model}}$$
 
 This is again self-normalized importance sampling, where the proposal distribution is parameterized by a neural network. As before, if the model fails to generate samples from B, we cannot estimate its probability reliably.
 

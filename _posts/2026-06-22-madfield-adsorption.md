@@ -50,7 +50,7 @@ In our methane storage example, the ARC-MOF database (<span id="cite-burner2023"
 The adsorbed molecules keep moving, so the uptake is an average. We describe it with a density. Write $$\rho_P(\mathbf r)$$ for the average number of molecules per cubic ångström at position $$\mathbf r$$ and pressure $$P$$, keeping the temperature fixed. Integrating over the unit cell gives the mean count,
 
 $$
-N(P)=\int_{\mathcal V}\rho_P(\mathbf r)\,d\mathbf r.
+\note{gray}{N(P)}{mean count} = \int_{\mathcal V}\note{teal}{\rho_P(\mathbf r)}{density}\,d\mathbf r.
 $$
 
 There are two main ways to compute this density by simulation. They differ in accuracy and cost, which will matter when we choose the training data.
@@ -92,7 +92,7 @@ The density keeps this information. The regions where it concentrates are the bi
 
 $$
 \Delta N=\int_{\mathcal V}
-[\rho_{65}(\mathbf r)-\rho_{5.8}(\mathbf r)]\,d\mathbf r.
+\bigl[\note{teal}{\rho_{65}(\mathbf r)}{at 65 bar} - \note{teal}{\rho_{5.8}(\mathbf r)}{at 5.8 bar}\bigr]\,d\mathbf r.
 $$
 
 A region that stays full at both pressures contributes little, even if it is the brightest spot in both density plots. To compare cells of different sizes, we divide the delivered count by the cell volume. It is common to express the count as the volume the gas would fill outside the material at standard temperature and pressure (STP), i.e., 0 °C and about 1 bar. The unit is then cm³ of gas per cm³ of material. This number can be much larger than one because the gas is far denser inside the pores.
@@ -107,7 +107,7 @@ Conversely, a small error in the uptake does not necessarily imply that the pred
 
 To measure how well two density fields agree, we use the *Tanimoto similarity*. For two fields with values $$a_i$$ and $$b_i$$ on a grid, it is defined as
 
-$$T = \frac{\sum_i a_i b_i}{\sum_i a_i^2 + \sum_i b_i^2 - \sum_i a_i b_i},$$
+$$T = \frac{\noteup{teal}{\sum_i a_i b_i}{overlap}}{\sum_i a_i^2 + \sum_i b_i^2 - \sum_i a_i b_i},$$
 
 which is one if the two fields are identical and zero if they do not overlap. Some of the baselines only predict a normalized density, so we normalize every field to integrate to one before computing the similarity. The score therefore tells us whether the gas is in the right places, and it does not notice if we double the number of molecules. This complements the uptake error, which only measures the number.
 

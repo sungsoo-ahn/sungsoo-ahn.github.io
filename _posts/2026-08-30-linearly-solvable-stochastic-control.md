@@ -55,7 +55,7 @@ How can we choose a push now if its effect depends on all the later pushes? Bell
 > $$
 > V_k(x)
 > =\inf_u\left\{
-> c_k(x,u)+\int V_{k+1}(x')Q_k(dx'\mid x,u)
+> \note{amber}{c_k(x,u)}{cost now}+\note{gray}{\int V_{k+1}(x')Q_k(dx'\mid x,u)}{expected cost later}
 > \right\}.
 > $$
 {: .block-definition }
@@ -93,9 +93,9 @@ The minimization is difficult because an action can affect the transition probab
 > **KL-regularized transition control.** At time $$k$$ and state $$x$$, let $$K_k(\cdot\mid x)$$ be a passive transition law. The controller chooses a law $$Q_k(\cdot\mid x)\ll K_k(\cdot\mid x)$$ and solves
 >
 > $$
-> V_k(x)=q_k(x)+\inf_Q\left\{
-> \int V_{k+1}(x')Q(dx')
-> +\lambda D_{\mathrm{KL}}(Q\|K_k(\cdot\mid x))
+> V_k(x)=\note{amber}{q_k(x)}{state cost}+\inf_Q\left\{
+> \note{gray}{\int V_{k+1}(x')Q(dx')}{expected cost later}
+> +\note{indigo}{\lambda D_{\mathrm{KL}}(Q\|K_k(\cdot\mid x))}{steering cost}
 > \right\}.
 > $$
 >
@@ -111,8 +111,8 @@ The minimization is difficult because an action can affect the transition probab
 >
 > $$
 > \varphi_k(x)
-> =e^{-q_k(x)/\lambda}
-> \int K_k(dx'\mid x)\varphi_{k+1}(x').
+> =\note{amber}{e^{-q_k(x)/\lambda}}{state cost}\,
+> \note{purple}{\int K_k(dx'\mid x)\varphi_{k+1}(x')}{expected desirability}.
 > $$
 >
 > The terminal condition is $$\varphi_N=e^{-g/\lambda}$$.
@@ -247,7 +247,7 @@ The above comparison suggests that the continuous problem becomes linear as well
 > **Continuous-time control problem and HJB equation.** Consider the controlled diffusion
 >
 > $$
-> dX_s=[f_s(X_s)+B_s(X_s)u_s]ds+\sigma_s(X_s)dW_s,
+> dX_s=[f_s(X_s)+\note{indigo}{B_s(X_s)u_s}{control}]ds+\note{teal}{\sigma_s(X_s)dW_s}{noise},
 > \qquad a_s=\sigma_s\sigma_s^\top,
 > $$
 >
@@ -255,8 +255,8 @@ The above comparison suggests that the continuous problem becomes linear as well
 >
 > $$
 > V_t(x)=\inf_u\mathbb E_{t,x}^u\!\left[
-> g(X_T)+\int_t^T
-> \left(q_s(X_s)+\frac12u_s^\top M_s(X_s)u_s\right)ds
+> \note{amber}{g(X_T)}{terminal cost}+\int_t^T
+> \left(\note{amber}{q_s(X_s)}{state cost}+\note{indigo}{\frac12u_s^\top M_s(X_s)u_s}{control cost}\right)ds
 > \right].
 > $$
 >
@@ -411,9 +411,9 @@ Note that the control problem in the previous section does not contain $$\lambda
 >
 > $$
 > \partial_t\varphi_t
-> +f_t\cdot\nabla\varphi_t
-> +\frac12\operatorname{tr}(a_t\nabla^2\varphi_t)
-> -\frac{q_t}{\lambda}\varphi_t=0,
+> +\note{gray}{f_t\cdot\nabla\varphi_t}{drift}
+> +\note{teal}{\frac12\operatorname{tr}(a_t\nabla^2\varphi_t)}{noise}
+> -\note{amber}{\frac{q_t}{\lambda}\varphi_t}{state cost}=0,
 > \qquad
 > \varphi_T=e^{-g/\lambda}.
 > $$
@@ -478,8 +478,8 @@ $$
 +f_t\cdot\nabla\varphi_t
 +\frac12\operatorname{tr}(a_t\nabla^2\varphi_t)
 -\frac{q_t}{\lambda}\varphi_t
-=\frac{1}{2\varphi_t}
-\nabla\varphi_t^\top(a_t-\lambda G_t)\nabla\varphi_t.
+=\note{rose}{\frac{1}{2\varphi_t}
+\nabla\varphi_t^\top(a_t-\lambda G_t)\nabla\varphi_t}{must cancel}.
 \end{aligned}
 $$
 
@@ -696,7 +696,7 @@ In the above example, $$\lambda$$ determined both the noise and the price of the
 > This law uniquely minimizes
 >
 > $$
-> \mathbb E_P[C]+\lambda D_{\mathrm{KL}}(P\|R)
+> \note{amber}{\mathbb E_P[C]}{expected cost}+\note{indigo}{\lambda D_{\mathrm{KL}}(P\|R)}{distance from the passive law}
 > $$
 >
 > over $$P\ll R$$, i.e., over the distributions that only use paths available to $$R$$. The value is $$-\lambda\log Z_\lambda$$.
@@ -763,8 +763,8 @@ We now have two descriptions of the solution. Locally, we push along the gradien
 >
 > $$
 > dX_s=
-> [f_s(X_s)+a_s(X_s)\nabla\log\varphi_s(X_s)]ds
-> +\sigma_s(X_s)dW_s.
+> [\note{gray}{f_s(X_s)}{passive drift}+\note{purple}{a_s(X_s)\nabla\log\varphi_s(X_s)}{toward higher desirability}]ds
+> +\note{teal}{\sigma_s(X_s)dW_s}{noise}.
 > $$
 >
 > Under the matching condition, this is the optimally controlled diffusion.

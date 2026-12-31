@@ -45,7 +45,7 @@ In this post, I will explain how this distribution is determined by the macrosco
 
 A **microstate** is everything about the atoms at one instant: the positions $$\mathbf{r}$$ and velocities $$\mathbf{v}$$ of all $$N$$ atoms. We write $$\mathbf{x} = (\mathbf{r},\mathbf{v})$$. Its energy is kinetic plus potential:
 
-$$H(\mathbf{x}) = \sum_{i=1}^{N}\frac{1}{2}m_i\lVert\mathbf{v}_i\rVert^2 + U(\mathbf{r})$$
+$$H(\mathbf{x}) = \note{gray}{\sum_{i=1}^{N}\frac{1}{2}m_i\lVert\mathbf{v}_i\rVert^2}{kinetic} + \note{gray}{U(\mathbf{r})}{potential}$$
 
 The potential energy $$U$$ accounts for the interactions between the atoms, including the bonded and electrostatic interactions. Given the potential energy function, we can compute the force on each atom by taking its negative gradient and simulate the system using Newton's equations of motion.
 
@@ -178,7 +178,7 @@ Here, we neglected the interaction energy between the system and its surrounding
 
 The surroundings are huge, so $$H(\mathbf{x})$$ is a tiny change for them and a first-order expansion of the logarithm is enough:
 
-$$\ln\Omega_{\text{env}}(E_{\text{tot}}-H) \approx \ln\Omega_{\text{env}}(E_{\text{tot}}) - \beta H$$
+$$\ln\Omega_{\text{env}}(E_{\text{tot}}-\shade{amber}{H}) \approx \ln\Omega_{\text{env}}(E_{\text{tot}}) - \note{teal}{\beta H}{drop}$$
 
 {% include animation.liquid path="assets/img/blog/ens_surroundings.webp" still="assets/img/blog/ens_surroundings-still.webp" alt="Left: a small box inside a large region of atoms. The atoms in the box turn from purple to amber as the box takes up energy. Middle: ln Omega of the surroundings against their energy is a straight line with slope beta. An amber segment of length H to the left leads to a teal drop of length beta H. Right: the probability of the microstate falls as an exponential of H." caption="What happens when the system takes the energy \(H\) from its surroundings. Middle: the surroundings have \(H\) less energy, so \(\ln\Omega_{\text{env}}\) decreases by \(\beta H\). The curve looks straight because \(H\) is tiny compared with \(E_{\text{tot}}\). Right: taking the exponential of this straight line gives the probability of the microstate. The amber segment is the same \(H\) in both plots." loading="lazy" %}
 
@@ -195,7 +195,7 @@ The normalization constant $$Z$$ is called the **partition function**.
 
 Does this mean that our system most likely has almost no energy, like the atoms in the toy example? Note that $$p(\mathbf{x})$$ is the probability of a single microstate. An atom in the toy example has exactly one state for each energy, whereas a system of many atoms has $$\Omega(E)$$ microstates with energy $$E$$. To obtain the probability of the energy, we need to add them up.
 
-$$p(E) \propto \Omega(E)\,e^{-\beta E}$$
+$$p(E) \propto \note{gray}{\Omega(E)}{number of microstates}\,\note{gray}{e^{-\beta E}}{weight of each one}$$
 
 For the ideal gas, this is approximately $$E^{3N/2}e^{-\beta E}$$. The first factor grows rapidly and the second one decays, so the product has a sharp peak near $$E = \frac{3}{2}Nk_BT$$. Individually, the microstates with low energy are the most likely, but there are too few of them to matter.
 
@@ -247,7 +247,7 @@ Each sample has an energy, given by its height on the curve. If we average it ov
 
 When the microstates have different energies, the same decomposition holds with averages. The entropy of a distribution is $$S = -k_B\langle\ln p\rangle$$, which reduces to $$k_B\ln\Omega$$ when all $$\Omega$$ microstates are equally likely. Inserting $$\ln p = -\beta H-\ln Z$$ gives
 
-$$F = -k_BT\ln Z = \langle H\rangle - TS$$
+$$F = -k_BT\ln Z = \note{amber}{\langle H\rangle}{average energy} - T\,\note{gray}{S}{entropy}$$
 
 This also explains why the two quantities differ in difficulty. Given samples from the Boltzmann distribution, it is straightforward to estimate the average energy. On the other hand, estimating $$F$$ itself is difficult, since evaluating the unnormalized density of a sample still leaves the normalization constant unknown. Fortunately, in many applications we only need the difference in free energy between two sets, as in the example of the protein.
 
@@ -257,7 +257,7 @@ In the laboratory, a drop in $$F$$ is the most work we can extract from a system
 
 The average energy $$\langle H\rangle = \int p\,H\,d\mathbf{x}$$ has two factors, so it can change in two ways:
 
-$$d\langle H\rangle = \underbrace{\int p\,dH\,d\mathbf{x}}_{\text{work we do}} + \underbrace{\int H\,dp\,d\mathbf{x}}_{\text{heat we add}}$$
+$$d\langle H\rangle = \note{gray}{\int p\,dH\,d\mathbf{x}}{work we do} + \note{gray}{\int H\,dp\,d\mathbf{x}}{heat we add}$$
 
 **Work** changes the energy of the microstates while the atoms stay where they are. **Heat** moves probability between microstates of fixed energy. The following figure shows both for the particle in the bowl.
 
@@ -340,7 +340,7 @@ To sample from the NPT ensemble, the volume has to fluctuate as well. In the ani
 
 How should the volume change over time? Let $$P_{\text{int}}$$ denote the pressure that the atoms exert at the current instant, which we compute from their velocities and forces as in the section on pressure. If $$P_{\text{int}}$$ is larger than the pressure $$P$$ of the surroundings, the atoms win and the box should expand. Otherwise, it should shrink. <span id="cite-andersen1980"></span>[Andersen (1980)](#ref-andersen1980) proposed to treat the volume like the position of a piston that obeys Newton's equation:
 
-$$W\frac{d^2V}{dt^2} = P_{\text{int}} - P$$
+$$W\frac{d^2V}{dt^2} = \note{amber}{P_{\text{int}}}{atoms} - \note{teal}{P}{surroundings}$$
 
 Here, $$W$$ plays the role of the mass of the piston. It is a parameter of the simulation that determines how fast the volume responds.
 
@@ -425,7 +425,7 @@ Suppose that our generative model reproduces the average energy of the reference
 
 Also note that the formula contains the variance of the total energy, whereas a model of the positions only gives us the potential energy $$U$$. Since the velocities are independent of the positions, we can add their known contribution.
 
-$$C_V = \frac{3}{2}Nk_B + \frac{\mathrm{Var}(U)}{k_BT^2}$$
+$$C_V = \note{gray}{\frac{3}{2}Nk_B}{velocities} + \note{gray}{\frac{\mathrm{Var}(U)}{k_BT^2}}{positions}$$
 
 For example, an ideal gas has $$U = 0$$, so its heat capacity comes entirely from the first term.
 
