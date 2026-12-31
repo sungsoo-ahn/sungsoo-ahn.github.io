@@ -59,13 +59,13 @@ def film_work(kind, frames=31, sub=20, beads=36):
 
 
 def work_movie(folder):
-    """Films A and B above a running meter of wasted work (dF = 0 for this bowl)."""
+    """Films A and B above a running meter of excess work (dF = 0 for this bowl)."""
     films = (("forward", "Film A: beads lag behind", F), ("reverse", "Film B: beads run ahead", R))
     data = {kind: film_work(kind)[0] for kind, _, _ in films}
     count, lim = 31, 9.5
     sub = (len(data["forward"]) - 1) // (count - 1)
     t = np.linspace(0, 1, len(data["forward"]))
-    print("mean wasted work read off the films:", {k: round(v[-1].mean(), 2) for k, v in data.items()},
+    print("mean excess work read off the films:", {k: round(v[-1].mean(), 2) for k, v in data.items()},
           "exact:", round(model.dissipation(model.FAST), 2))
     frames = []
     for f in range(count):
@@ -96,10 +96,10 @@ def work_movie(folder):
             if i:
                 ax.set_yticklabels([])
             else:
-                ax.set_ylabel(r"wasted work $W-\Delta F$")
+                ax.set_ylabel(r"excess work $W-\Delta F$")
         frames.append(canvas(fig))
         plt.close(fig)
-    animate("pm_wasted_work", frames, [900] + [100] * (count - 2) + [2800], count - 1)
+    animate("pm_excess_work", frames, [900] + [100] * (count - 2) + [2800], count - 1)
 
 
 def distribution_movie(folder):
@@ -173,6 +173,48 @@ def movies(folder):
 
 # ---------------------------------------------------------------- static figures
 
+def refinement():
+    """The same bead paths read on finer and finer time grids: density of one path, and forward/reverse ratio.
+
+    Kernels are Gaussian: forward drift -(x - c) at the start of a step, reversed bead sliding downhill from its end.
+    """
+    rng = np.random.default_rng(12)
+    fine, sigma2, n = 2 ** 15, 2.0, 5
+    paths, _ = model.simulate(n, model.FAST, fine, rng)
+    paths, c = paths[:, :, 0], model.center(np.linspace(0, 1, fine + 1), model.FAST)[:, None]
+    dt = 1 / fine
+    work = -(model.L * (paths - c)[:-1] * dt).sum(0)                  # int dU/dt dt
+    grids = 2 ** np.arange(1, 11)
+    dens, ratio = [], []
+    for N in grids:
+        x, m = paths[:: fine // N], c[:: fine // N]
+        h, dx = 1 / N, np.diff(x, axis=0)
+        fwd = -((dx + (x - m)[:-1] * h) ** 2).sum(0) / (2 * sigma2 * h)
+        bwd = -((-dx + (x - m)[1:] * h) ** 2).sum(0) / (2 * sigma2 * h)
+        start, end = -0.5 * (x[0] - m[0]) ** 2, -0.5 * (x[-1] - m[-1]) ** 2
+        dens.append(start - 0.5 * math.log(2 * math.pi) + fwd - N / 2 * math.log(2 * math.pi * sigma2 * h))
+        ratio.append(start - end + fwd - bwd)
+    dens, ratio = np.array(dens), np.array(ratio)
+    print("work", work.round(3), "ratio at N=1024", ratio[-1].round(3), "log density at N=1024", dens[-1].round(0))
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.8), layout="constrained")
+    colors = [F, C, bfs.PURPLE, bfs.ROSE, R]
+    for i, color in enumerate(colors):
+        axes[0].plot(grids, dens[:, i], "o-", ms=3.5, lw=1.3, color=color)
+        axes[1].plot(grids, ratio[:, i], "o-", ms=3.5, lw=1.3, color=color)
+        axes[1].plot([1450, 2600], [work[i]] * 2, color=color, lw=3, solid_capstyle="butt")
+    axes[0].set_title(r"(a) $\ln \mathcal{P}_F$")
+    axes[1].set_title(r"(b) $\ln \mathcal{P}_F/\mathcal{P}_R$")
+    axes[1].text(2700, work.max() + 0.22, "$W$", ha="right", va="bottom", color=bfs.TEXT)
+    for ax in axes:
+        ax.set_xscale("log", base=2)
+        ax.set(xlabel="number of steps", xticks=[2, 16, 128, 1024], xlim=(1.6, 3000))
+        ax.set_xticklabels(["$2$", "$16$", "$128$", "$1024$"])
+        ax.minorticks_off()
+        bfs.clean_axes(ax)
+    axes[1].set_ylim(min(work.min(), ratio.min()) - 0.8, max(work.max(), ratio.max()) + 0.8)
+    save(fig, "pm_refinement")
+
+
 def path_ensembles():
     rng = np.random.default_rng(1)
     fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), sharey=True, layout="constrained")
@@ -199,37 +241,98 @@ def path_ensembles():
     save(fig, "pm_path_ensembles")
 
 
-def bridge():
-    """Why intermediates help: the first and last bowl directly, and the same pair in six steps."""
+A, LAMS = 3.0, np.append(np.linspace(0, 6, 100), np.inf)      # the event x > 3, and K = 100 penalties
+
+
+def short(x):
+    return np.maximum(A - x, 0)
+
+
+def ais(n, rng, step=0.5):
+    """AIS from N(0, 1) to N(0, 1) restricted to x > A through N(0, 1) exp(-lam * short(x)).
+
+    Returns paths (K + 1, n) and log weights (K + 1, n). At lam = inf, runs below A stay put with weight 0.
+    """
+    x, logw = rng.standard_normal(n), np.zeros(n)
+    xs, ws = [x], [logw]
+    for old, lam in zip(LAMS[:-1], LAMS[1:]):
+        hard = np.isinf(lam)
+        logw = np.where(x > A, logw, -np.inf) if hard else logw - (lam - old) * short(x)
+        y = x + step * rng.standard_normal(n)
+        with np.errstate(invalid="ignore"):
+            gain = 0.5 * (x ** 2 - y ** 2) + (0 if hard else lam * (short(x) - short(y)))
+        ok = np.log(rng.random(n)) < gain
+        x = np.where(ok & (y > A) & (x > A) if hard else ok, y, x)
+        xs.append(x)
+        ws.append(logw)
+    return np.array(xs), np.array(ws)
+
+
+def tail(x):
+    """Density of N(0, 1) given x > A."""
+    p = 0.5 * math.erfc(A / math.sqrt(2))
+    return np.where(x > A, np.exp(-0.5 * x ** 2) / math.sqrt(2 * math.pi) / p, 0)
+
+
+def ais_bridge():
+    """Why intermediates help: the Gaussian and the event x > 3, directly and through growing penalties."""
     rng = np.random.default_rng(4)
     fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.6), layout="constrained")
-    x = np.linspace(-3.4, 6.4, 600)
-    pdf = lambda c: np.exp(-0.5 * (x - c) ** 2) / np.sqrt(2 * np.pi)
-    ess = lambda d: np.exp(-d ** 2)                    # E[w]^2 / E[w^2] for unit Gaussians a distance d apart
-    beads = rng.standard_normal(60)
-    past = 0.5 * (1 - math.erf(model.L / 2 / np.sqrt(2)))
-    print(f"P(x > L/2 | p_0) = {past:.3f} (drawn: {(beads > model.L / 2).mean():.3f}); "
-          f"effective fraction direct {ess(model.L):.1e}, per step {ess(model.L / 6):.2f}")
-    top = 0.4
-    for ax, centers, title in ((axes[0], [0, model.L], "(a) in one jump"),
-                               (axes[1], np.linspace(0, model.L, 7), "(b) in six steps")):
-        for i, c in enumerate(centers):
-            ends = i in (0, len(centers) - 1)
-            color = F if i == 0 else bfs.PURPLE if ends else bfs.MUTED
-            if ends:
-                ax.fill_between(x, pdf(c), color=color, alpha=0.20, lw=0)
-            ax.plot(x, pdf(c), color=color, lw=2.0 if ends else 1.0, alpha=1 if ends else 0.6, zorder=3 if ends else 2)
-        ax.text(0 - 1.15, top * 0.80, r"$p_0$", color=F, ha="right", fontsize=12)
-        ax.text(model.L + 1.15, top * 0.80, r"$p_K$", color=bfs.PURPLE_STRONG, ha="left", fontsize=12)
-        ax.set(xlim=(-3.4, 6.4), ylim=(-0.045, top * 1.12), xticks=[0, model.L], title=title, xlabel="position")
-        ax.set_xticklabels(["$0$", "$L$"])
+    x = np.linspace(-3.4, 5.4, 1761)
+    curve = lambda lam: np.exp(-0.5 * x ** 2 - lam * short(x))
+    for ax, lams, title in ((axes[0], [], "(a) in one jump"),
+                            (axes[1], [1, 2, 6], "(b) through a growing penalty")):
+        for lam in lams:
+            y = curve(lam)
+            ax.plot(x, y / y.max(), color=bfs.MUTED, lw=1.0, alpha=0.75)
+        for y, color in ((curve(0), F), (np.where(x > A, curve(0), 0), bfs.PURPLE)):
+            ax.fill_between(x, y / y.max(), color=color, alpha=0.20, lw=0)
+            ax.plot(x, y / y.max(), color=color, lw=2.0, zorder=3)
+        ax.text(-1.2, 0.80, r"$p_0$", color=F, ha="right", fontsize=12)
+        ax.text(3.45, 0.80, r"$p_K$", color=bfs.PURPLE_STRONG, ha="left", fontsize=12)
+        ax.set(xlim=(-3.4, 5.4), ylim=(-0.12, 1.22), xticks=[0, A], title=title, xlabel="$x$")
+        ax.set_xticklabels(["$0$", "$3$"])
         bare(ax)
-        ax.spines["bottom"].set_position(("data", -0.045))
-    y = -0.021 + 0.012 * rng.uniform(-1, 1, len(beads))
-    far = beads > model.L / 2
-    axes[0].scatter(beads[~far], y[~far], s=13, color=F, alpha=0.55, lw=0, zorder=4)
-    axes[0].scatter(beads[far], y[far], s=22, color=bfs.ROSE, lw=0, zorder=5)
-    save(fig, "pm_bridge")
+        ax.spines["bottom"].set_position(("data", -0.12))
+    for px, label in ((0.86, r"$\lambda=1$"), (2, "$2$"), (2.98, "$6$")):
+        axes[1].text(px, 1.04, label, ha="center", color=bfs.MUTED, fontsize=10)
+    draws = rng.standard_normal(60)
+    print(f"largest of 60 draws: {draws.max():.2f}")
+    axes[0].scatter(draws, -0.057 + 0.03 * rng.uniform(-1, 1, 60), s=13, color=F, alpha=0.55, lw=0, zorder=4)
+    save(fig, "pm_ais_bridge")
+
+
+def ais_paths():
+    p = 0.5 * math.erfc(A / math.sqrt(2))
+    xs, ws = ais(200000, np.random.default_rng(0))
+    w = np.exp(ws[-1])
+    print(f"P(x>3)={p:.6f} (1 in {1 / p:.0f}); AIS {w.mean():.6f}, relative std per run {w.std() / w.mean():.2f} "
+          f"(counting {math.sqrt(1 / p - 1):.1f}); end above 3: {(xs[-1] > A).mean():.3f}; "
+          f"mean end {xs[-1].mean():.3f}, weighted {np.average(xs[-1], weights=w):.3f}, exact {math.exp(-A * A / 2) / math.sqrt(2 * math.pi) / p:.3f}")
+    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 3.0), sharey=True, layout="constrained",
+                             gridspec_kw=dict(width_ratios=[2.6, 1, 1]))
+    ax, k = axes[0], np.arange(len(LAMS))
+    few, wf = ais(24, np.random.default_rng(5))
+    share = np.exp(wf[-1])
+    share /= share.max()
+    for i in np.argsort(share):
+        ax.plot(k, few[:, i], color=bfs.PURPLE if share[i] else bfs.NEUTRAL, lw=0.7 + 1.9 * share[i],
+                alpha=0.35 + 0.55 * share[i] if share[i] else 0.45, solid_joinstyle="round")
+        ax.plot(k[-1] + 2.5, few[-1, i], "o", ms=2 + 6 * math.sqrt(share[i]), mew=0, clip_on=False, zorder=5,
+                color=bfs.PURPLE if share[i] else bfs.NEUTRAL)
+    ax.set(xlim=(0, 104), ylim=(-3, 5), xticks=[0, 100], yticks=[0, A], xlabel="step $k$", ylabel="$x$",
+           title="24 runs, thicker = larger weight")
+    y = np.linspace(-3, 5, 1601)
+    bins = np.linspace(-3, 5, 65)
+    for ax, weights, color, title in ((axes[1], None, bfs.MUTED, "unweighted"), (axes[2], w, bfs.PURPLE, "weighted")):
+        ax.hist(xs[-1], bins=bins, weights=weights, density=True, orientation="horizontal", color=color, alpha=0.32, lw=0)
+        ax.plot(tail(y), y, color=bfs.PURPLE_STRONG, lw=1.5)
+        ax.set(xlim=(0, 3.5), xticks=[], title=title)
+        ax.set_xlabel("last step")
+    for ax in axes:
+        bfs.clean_axes(ax)
+        ax.axhline(A, color=bfs.TEXT, lw=1.0, ls=(0, (4, 3)), zorder=1)
+    save(fig, "pm_ais_paths")
 
 
 def shift_relax():
@@ -355,7 +458,7 @@ def diffusion():
     u = np.linspace(0, 1, count)
     when = T * (1 - u) ** 3
     index = [int(np.argmin(np.abs(ts - w))) for w in when]
-    titles = ("noising film, played backward", r"exact score", r"blurred score")
+    titles = ("noising process, in reverse", r"exact score", r"blurred score")
     colors = (F, bfs.PURPLE, bfs.ROSE)
     notes = (r"$\mathcal{P}_F$", r"$\mathrm{KL}\approx 0$", rf"$\mathrm{{KL}}\approx {kl:.1f}$")
     frames = []
@@ -375,10 +478,10 @@ def diffusion():
             ax.text(0.5, -0.02, note, transform=ax.transAxes, ha="center", va="top", fontsize=12, color=color)
         frames.append(canvas(fig))
         plt.close(fig)
-    animate("pm_diffusion_films", frames, [600] + [70] * (count - 2) + [2200], count - 1)
+    animate("pm_diffusion_reverse", frames, [600] + [70] * (count - 2) + [2200], count - 1)
 
 
-FIGURES = dict(paths=path_ensembles, bridge=bridge, shift=shift_relax, work=work, diffusion=diffusion)
+FIGURES = dict(refinement=refinement, ais_bridge=ais_bridge, ais_paths=ais_paths, paths=path_ensembles, shift=shift_relax, work=work, diffusion=diffusion)
 
 if __name__ == "__main__":
     args = sys.argv[1:]

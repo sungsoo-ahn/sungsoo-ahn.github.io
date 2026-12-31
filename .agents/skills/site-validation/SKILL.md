@@ -15,6 +15,7 @@ environment limitation explicitly.
 | --- | --- |
 | Instructions or skills | `python3 scripts/validate_agent_hygiene.py` |
 | Blog content, metadata, assets, lecture manifests | `python3 scripts/validate_blog.py` |
+| New post, or a revision that changes sections or figures | `python3 scripts/check_blog_draft.py <post>`, see [blog-outline](../blog-outline/SKILL.md) |
 | Publication data | `uv run python scripts/update_publications.py --check` |
 | CV sources or generation | `uv run python scripts/update_cv.py --check --no-compile` and relevant tests |
 | Python logic | `uv run python -m unittest discover -s tests -p 'test_<module>.py'` |

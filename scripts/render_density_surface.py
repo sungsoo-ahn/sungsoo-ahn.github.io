@@ -20,7 +20,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 OUT = Path(args[0])
 FRAMES, FIRST = 41, 5                    # earlier frames are too tall for the camera
 TIMES = 1.5 * np.linspace(0, 1, FRAMES) ** 1.7
-RADIUS, HEIGHT, SCALE = 4.0, 6.4, 0.5      # SCALE: |dp/dt| with full color
+RADIUS, HEIGHT, SCALE = 4.6, 6.4, 0.5      # SCALE: |dp/dt| with full color
 
 
 def linear(h):
@@ -28,7 +28,7 @@ def linear(h):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 
-ROSE, MID, BLUE = linear("#D23F63"), linear("#CDBBFA"), linear("#3F55DC")
+ROSE, MID, BLUE = linear("#D23F63"), linear("#E3DAFB"), linear("#3F55DC")
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete()
@@ -43,6 +43,8 @@ faces = np.stack([i * na + j, (i + 1) * na + j, (i + 1) * na + k, i * na + k], -
 me = bpy.data.meshes.new("density")
 me.from_pydata(np.c_[X, Y, 0 * X].tolist(), [], faces.tolist())
 me.shade_smooth()
+lines = me.attributes.new("line", "FLOAT", "POINT")
+edge = np.clip((RADIUS - np.hypot(X, Y)) / 2.2, 0, 1) ** 2
 colors = me.color_attributes.new("rate", "FLOAT_COLOR", "POINT")
 ob = bpy.data.objects.new("density", me)
 bpy.context.collection.objects.link(ob)
@@ -51,16 +53,19 @@ mat = bpy.data.materials.new("surface")
 mat.use_nodes = True
 nodes, links = mat.node_tree.nodes, mat.node_tree.links
 b = nodes["Principled BSDF"]
-b.inputs["Roughness"].default_value = 0.32
+b.inputs["Roughness"].default_value = 0.55
 attr = nodes.new("ShaderNodeVertexColor")
 attr.layer_name = "rate"
 # Thin contour lines at equal heights.
 geo, sep = nodes.new("ShaderNodeNewGeometry"), nodes.new("ShaderNodeSeparateXYZ")
 wave, near, mix = nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMix")
-wave.operation, wave.inputs[1].default_value = "PINGPONG", 0.11
-near.operation, near.inputs[1].default_value = "LESS_THAN", 0.012
+wave.operation, wave.inputs[1].default_value = "PINGPONG", 0.055
+near.operation = "LESS_THAN"
+width = nodes.new("ShaderNodeAttribute")          # wider in height where steep: even width on the page
+width.attribute_name = "line"
+links.new(width.outputs["Fac"], near.inputs[1])
 floor, both = nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMath")
-floor.operation, floor.inputs[1].default_value = "GREATER_THAN", 0.1
+floor.operation, floor.inputs[1].default_value = "GREATER_THAN", 0.05
 both.operation = "MULTIPLY"
 mix.data_type = "RGBA"
 links.new(geo.outputs["Position"], sep.inputs[0])
@@ -71,12 +76,11 @@ links.new(near.outputs[0], both.inputs[0])
 links.new(floor.outputs[0], both.inputs[1])
 links.new(both.outputs[0], mix.inputs["Factor"])
 links.new(attr.outputs["Color"], mix.inputs[6])
+links.new(attr.outputs["Alpha"], b.inputs["Alpha"])   # the sheet fades out instead of ending in a rim
 mix.inputs[7].default_value = (*linear("#5B3A8C"), 1)
 links.new(mix.outputs[2], b.inputs["Base Color"])
 me.materials.append(mat)
 
-bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 0, -0.02))
-bpy.context.object.is_shadow_catcher = True
 light = bpy.data.lights.new("key", "AREA")
 light.energy, light.size = 1100, 4
 lo = bpy.data.objects.new("key", light)
@@ -120,13 +124,14 @@ sc.view_settings.view_transform = "Standard"
 
 for f in ([int(args[1])] if len(args) > 1 else range(FIRST, FRAMES)):
     t = TIMES[f]
-    p = model.density_and_gradient_2d(X, Y, t)[0]
+    p, px, py = model.density_and_gradient_2d(X, Y, t)
+    lines.data.foreach_set("value", np.minimum(0.011 * HEIGHT * np.hypot(px, py), 0.02))
     c = np.clip(model.rate_2d(X, Y, t) / SCALE, -1, 1)
     c = np.sign(c) * np.sqrt(np.abs(c))
     w = np.abs(c)[:, None]
     rgb = (1 - w) * MID + w * np.where(c[:, None] < 0, ROSE, BLUE)
     me.vertices.foreach_set("co", np.c_[X, Y, HEIGHT * p].ravel())
-    colors.data.foreach_set("color", np.c_[rgb, np.ones(len(p))].ravel())
+    colors.data.foreach_set("color", np.c_[rgb, edge].ravel())
     me.update()
     sc.render.filepath = str(OUT / f"surface_{f:03d}.png")
     bpy.ops.render.render(write_still=True)

@@ -89,11 +89,44 @@ if __name__ == "__main__":
               f"density search {total.min():.5f} at q={q[total.argmin()]:.3f}")
 
 
-def climb(top=10.6):
-    """Energies tried in the box movie, in units of E1, and the frames where the wave fits (plus the last frame)."""
+def climb():
+    """Energies tried in the box movie, in units of E1, and the frames where the wave fits; it ends at the third one."""
     energies, holds = [], []
-    for a, b, n in ((0.25, 1, 11), (1, 4, 17), (4, 9, 21), (9, top, 7)):
+    for a, b, n in ((0.25, 1, 11), (1, 4, 17), (4, 9, 21)):
         u = np.linspace(0, 1, n)
         energies += list(a + (b - a) * u * u * (3 - 2 * u))[1 if energies else 0:]
         holds.append(len(energies) - 1)
     return energies, holds
+
+
+def shot_counts():
+    """How many measurements of H2 each movie frame shows: the first ones singly, then more and more, then all of them twice."""
+    ramp = np.unique(np.round(np.geomspace(6, 400, 26)).astype(int))
+    return np.r_[1, 2, 3, 4, ramp, 400, 400]
+
+
+APART = 1.401                                      # distance of the protons in H2, in bohr
+OVERLAP = np.exp(-APART) * (1 + APART + APART ** 2 / 3)
+
+
+def shares(n=27):
+    """Weight c of the right atom in the wave left + c * right, from equal to opposite signs."""
+    return np.cos(np.linspace(0, np.pi, n))
+
+
+def combined(x, y, c):
+    """Normalized wave of one electron shared by two protons, and the density if the two probabilities were added instead."""
+    left, right = (np.exp(-np.hypot(x - s * APART / 2, y)) / np.sqrt(np.pi) for s in (-1, 1))
+    return (left + c * right) / np.sqrt(1 + c * c + 2 * c * OVERLAP), (left ** 2 + c * c * right ** 2) / (1 + c * c)
+
+
+def guesses(n=26):
+    """Mixing weights of the hydrogen movie, from the guess exp(-r^2) to the solution exp(-r)."""
+    t = np.linspace(0, 1, n)
+    return t * t * (3 - 2 * t)
+
+
+def applied(r, u):
+    """The wave exp(-(1-u) r^2 - u r) of one electron around a proton, and its kinetic and attraction parts, each divided by the wave."""
+    slope = 2 * (1 - u) * r + u
+    return np.exp(-(1 - u) * r ** 2 - u * r), (1 - u) + slope / r - slope ** 2 / 2, -1 / r

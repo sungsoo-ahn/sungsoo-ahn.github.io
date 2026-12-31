@@ -2,9 +2,11 @@
 
     blender -b --factory-startup -P scripts/render_adsorption.py -- DATA_DIR mof [FRAME ...]
     blender -b --factory-startup -P scripts/render_adsorption.py -- DATA_DIR tube [FRAME ...]
+    blender -b --factory-startup -P scripts/render_adsorption.py -- DATA_DIR routes [FRAME ...]
 
 `mof` reads movie.npz (methane in one MOF-5 cell while the pressure rises), `tube` reads
-tube.npz (Monte Carlo moves of hard beads in a tube).
+tube.npz (Monte Carlo moves of hard beads in a tube), and `routes` reads routes.npz (the same cell
+at 65 bar: the Monte Carlo snapshots, then the empty framework with its depth map).
 """
 
 import sys
@@ -82,14 +84,17 @@ def aim(ob, target):
     ob.rotation_euler = (Vector(target) - ob.location).to_track_quat("-Z", "Y").to_euler()
 
 
-if KIND == "mof":
-    d = np.load(OUT / "movie.npz")
+if KIND in ("mof", "routes"):
+    d = np.load(OUT / ("movie.npz" if KIND == "mof" else "routes.npz"))
     a, atoms, kinds, pos = float(d["a"]), d["atoms"], [str(k) for k in d["kinds"]], d["pos"]
     frames = len(pos)
     parent = bpy.data.objects.new("cell", None)
     bpy.context.collection.objects.link(parent)
     mats = {"Zn": material("Zn", "#7A53EC"), "O": material("O", "#D9577A"), "C": material("C", "#8C83A3"),
             "H": material("H", "#F1EEF8")}
+    if KIND == "routes":        # a quiet framework: here color says which method a density comes from
+        mats = {"Zn": material("Zn", "#6F6880"), "O": material("O", "#ABA4BA"), "C": material("C", "#9890A9"),
+                "H": material("H", "#EDEAF2")}
     size = {"Zn": 0.85, "O": 0.5, "C": 0.45, "H": 0.28}
     proto = {k: ball(size[k], mats[k]) for k in mats}
     for k, r in zip(kinds, atoms - a / 2):
@@ -119,8 +124,9 @@ if KIND == "mof":
     sc.render.resolution_x = sc.render.resolution_y = 640
 
     def update(f):
-        parent.rotation_euler = (0, 0, np.radians(14 + 26 * f / (frames - 1)))
-        for g, r in zip(gas, pos[f]):
+        turn = 14 + 26 * f / (frames - 1) if KIND == "mof" else 14
+        parent.rotation_euler = (0, 0, np.radians(turn))
+        for g, r in zip(gas, pos[f] if f < frames else np.full((len(gas), 3), np.nan)):
             g.hide_render = bool(np.isnan(r[0]))
             if not g.hide_render:
                 g.location = r - a / 2
@@ -177,7 +183,15 @@ sc.render.film_transparent = True
 sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
-for f in ([int(v) for v in args[2:]] or range(frames)):
+for f in ([int(v) for v in args[2:]] or range(frames + (KIND == "routes"))):
     update(f)
     sc.render.filepath = str(OUT / f"{KIND}_{f:03d}.png")
+    bpy.ops.render.render(write_still=True)
+if KIND == "routes" and f == frames:        # distance from the camera, so that the density can go behind atoms
+    sc.view_layers[0].use_pass_z = True
+    sc.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+    sc.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+    sc.render.image_settings.color_depth = "32"
+    sc.cycles.samples = 1
+    sc.render.filepath = str(OUT / "routes_depth.exr")
     bpy.ops.render.render(write_still=True)

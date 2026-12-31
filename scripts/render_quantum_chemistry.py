@@ -4,8 +4,10 @@
 
 KIND is levels (waves in a box while the energy rises), state_box_0, state_box_1, state_h2_0, state_h2_1 (the two lowest
 states of one electron, with places where it is found), bond (density of H2 as shells), atom (hydrogen cloud squeezed), pair_hf, pair_same, pair_exact
-(density of electron 2 given electron 1), box (two electrons in a box), scf (density while the SCF loop runs), or sphere (all states of the
-two-site molecule). bond, pair, and scf read files written by quantum_chemistry_model.py; the rest is analytic.
+(density of electron 2 given electron 1), box (two electrons in a box), scf (density while the SCF loop runs), shots (repeated measurements of both electrons), clamped (protons held, then moving),
+apply_in, apply_out (a wave and what the Hamiltonian returns), sum_in, sum_out (a wave shared by two protons and its square),
+bounce (two opposite waves in a box and their sum), mixing (basis functions turn into orbitals), or sphere (all states of the two-site molecule).
+bond, pair, scf, clamped, mixing, and shots (which also needs bond) read files written by quantum_chemistry_model.py; the rest is analytic.
 """
 
 import json
@@ -23,6 +25,7 @@ import two_site_model as two
 
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, KIND = Path(args[0]), args[1]
+SHOWN, OTHER = 0, 2                                # the two measurements compared at the end of the shots movie
 
 
 def linear(h):
@@ -255,42 +258,186 @@ if KIND == "bond":
             ob.location = (s * d["R"][f] / 2, 0, 0)
             mark(f"{'left' if s < 0 else 'right'}_{f}", (s * d["R"][f] / 2, 0, 0))
 
-elif KIND == "levels":
-    # One electron between two walls. Every wave is drawn at its energy; the ones that fit stay.
-    energies, holds = two.climb()
-    frames = len(energies)
-    HALF, DEPTH, STEP, SWELL = 3.0, 0.75, 0.62, 0.62
-    colors = (PURPLE, TEAL, linear("#D98A1C"))
-    satin = painted(rough=0.55)
-    x, put = ribbon(HALF, DEPTH, satin)
-    kept = []
-    for c in colors:
-        kept.append(ribbon(HALF, DEPTH, satin)[1])
-        kept[-1](0 * x + 500, np.ones((len(x), 3)), c)
-    for s in (-1, 1):
-        slab(s * (HALF + 0.08), DEPTH + 0.12, -0.25, 10.9 * STEP)
-    view((0, 0, 5.2 * STEP), (0.13, -1, 0.36), 8.6, (800, 740), 1500, 8, (-6, -9, 12))
-
-    def wave(e):
-        return np.sin(np.pi * np.sqrt(e) * (x + HALF) / (2 * HALF))
-
-    def shade(w, color):
-        k = (0.30 + 0.70 * np.abs(w) ** 0.8)[:, None]
-        return (1 - k) * (0.45 * color + 0.55) + k * color
+elif KIND == "clamped":
+    # H2 at fixed distances and along one swing of the protons; the last frames repeat the fixed distances without the cloud.
+    d = np.load(OUT / "clamped.npz")
+    n, held = len(d["R"]), int(d["held"])
+    frames = n + held
+    skins = [film("s0", linear("#A98BF7"), 0.05, 0.55), film("s1", linear("#7F55EE"), 0.12, 0.75),
+             film("s2", linear("#5A32D0"), 0.22, 0.9)]
+    nuclei = [ball(0.17, material("nucleus", PROTON, rough=0.2)) for _ in range(2)]
+    shells = []
+    view((0, 0, 0), (0, -1, 0.35), 9.6, (760, 520), 1500, 9)
 
     def update(f):
-        e = energies[f]
-        for k, c in enumerate(colors):
-            if f >= holds[k]:
-                level = (k + 1) ** 2
-                kept[k](STEP * level + SWELL * wave(level), shade(wave(level), c), 0.55 * c)
-        show = f < holds[3] and f not in holds
-        put(STEP * e + SWELL * wave(e) if show else 0 * x + 500, shade(wave(e), ROSE), 0.55 * ROSE)
-        mark(f"end_{f}", (HALF, -DEPTH, STEP * e + SWELL * wave(e)[-1]))
-        for k in range(4):
-            mark(f"level{k}_{f}", (-HALF, -DEPTH, STEP * k * k))
-        mark(f"foot_{f}", (-HALF, -DEPTH, -0.25 ))
-        mark(f"far_{f}", (HALF, -DEPTH, -0.25))
+        for ob in shells:
+            bpy.data.objects.remove(ob)
+        shells.clear()
+        k = f if f < n else f - n
+        if f < n:
+            shells.extend(mesh(f"shell{j}", d[f"v{j}_{k}"], d[f"t{j}_{k}"], skin) for j, skin in enumerate(skins))
+        for s, ob in zip((-1, 1), nuclei):
+            ob.location = (s * d["R"][k] / 2, 0, 0)
+            mark(f"{'left' if s < 0 else 'right'}_{f}", (s * d["R"][k] / 2, 0, 0))
+
+elif KIND == "shots":
+    # Every measurement of H2 gives two places. The newest pair is large and joined by a rod; older ones stay as small beads.
+    d, shells = np.load(OUT / "shots.npz"), np.load(OUT / "bond.npz")
+    x, counts, last = d["x"], two.shot_counts(), len(shells["R"]) - 1
+    frames, sway = len(counts), 0.45
+    for k, skin in enumerate((film("s0", linear("#A98BF7"), 0.03, 0.40), film("s1", linear("#7F55EE"), 0.05, 0.45),
+                              film("s2", linear("#5A32D0"), 0.08, 0.55))):
+        mesh(f"shell{k}", shells[f"v{k}_{last}"], shells[f"t{k}_{last}"], skin)
+    for s in (-1, 1):
+        ball(0.16, material("nucleus", PROTON, rough=0.2)).location = (s * shells["R"][last] / 2, 0, 0)
+    small, big = beads(2 * len(x), 0.062, ROSE), beads(3, 0.155, ROSE)
+    rods = [tube(0.045, material("rod", ROSE, rough=0.4)), tube(0.045, material("rod2", linear("#665A75"), rough=0.4))]
+
+    def update(f):
+        n, turn = counts[f], 0.10 + sway * np.sin(2 * np.pi * max(f - 3, 0) / (frames - 4))
+        view((0, 0, 0), (np.sin(turn), -np.cos(turn), 0.35), 9.4, (760, 640), 1500, 9)
+        now = SHOWN if f >= frames - 2 else n - 1
+        for i, ob in enumerate(small):
+            ob.location = x[i // 2, i % 2] if i // 2 < n and i // 2 != now else (0, 500, 0)
+        for ob, p in zip(big, (x[now, 0], x[now, 1], x[OTHER, 0] if f == frames - 1 else (0, 500, 0))):
+            ob.location = p
+        small[0].data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.16 if f >= frames - 2 else 1
+        bend(rods[0], x[now])
+        bend(rods[1], np.array([x[now, 0], x[OTHER, 0]]) if f == frames - 1 else [])
+        for name, p in dict(left=(-0.7005, 0, 0), right=(0.7005, 0, 0), one=x[now, 0], two=x[now, 1], other=x[OTHER, 0]).items():
+            mark(f"{name}_{f}", p)
+
+elif KIND.startswith("apply"):
+    # A wave of one electron around a proton (in), and what the Hamiltonian makes of it (out), at the same scale.
+    # Only the half behind the proton is drawn, so that the front edge shows the profile.
+    mix, SIDE, TALL, FLOOR, m, k = two.guesses(), 2.9, 1.9, -0.8, 190, 160
+    frames = len(mix)
+    rr, aa = np.linspace(0, 1, m) ** 1.5 * SIDE, np.linspace(0, np.pi, k)
+    X, Y = (rr[:, None] * np.cos(aa)).ravel(), (rr[:, None] * np.sin(aa)).ravel()
+    i, j = (g.ravel() for g in np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing="ij"))
+    ob = mesh("half", np.c_[X, Y, 0 * X], np.stack([i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1], -1),
+              painted(0.19, signed=True))
+    tone = ob.data.color_attributes.new("tone", "FLOAT_COLOR", "POINT")
+    edge, zero = tube(0.032, material("edge", INK)), tube(0.014, material("zero", linear("#8F83A3")))
+    bend(zero, [(-SIDE, -0.02, 0), (SIDE, -0.02, 0)])
+    ball(0.12, material("nucleus", PROTON, rough=0.2)).location = (0, -0.12, 0)
+    view((0, 0, 0.8 if KIND == "apply_in" else 0.1), (0, -1.0, 0.42), 6.3, (760, 420), 1200, 6)
+
+    def update(f):
+        r = np.maximum(np.hypot(X, Y), 0.004)
+        psi, kinetic, attraction = two.applied(r, mix[f])
+        z = psi if KIND == "apply_in" else np.maximum(psi * (kinetic + attraction), FLOOR)
+        w = np.clip(np.abs(z), 0, 1)[:, None] ** 0.7
+        ob.data.vertices.foreach_set("co", np.c_[X, Y, TALL * z].ravel())
+        tone.data.foreach_set("color", np.c_[(1 - w) * PALE + w * PURPLE, np.ones(len(z))].ravel())
+        ob.data.update()
+        line = TALL * z.reshape(m, k)[:, 0]
+        bend(edge, np.c_[np.r_[-rr[::-1], rr], np.full(2 * m, -0.01), np.r_[line[::-1], line]])
+        for name, x in (("proton", 0), ("half", 0.5), ("one", 1), ("rim", SIDE)):
+            mark(f"{name}_{f}", (x, 0, TALL * z[k * np.argmin(np.abs(rr - x))]))
+            mark(f"{name}0_{f}", (x, 0, 0))
+
+elif KIND.startswith("sum"):
+    # One electron shared by two protons: the wave (sum_in) and its square (sum_out), cut open along the line through both protons.
+    c, SIDE, TALL, m, k = two.shares(), 3.1, 3.1 if KIND == "sum_in" else 5.4, 300, 220
+    frames = len(c)
+    rr, aa = np.linspace(0, SIDE, m), np.linspace(0, np.pi, k)
+    X, Y = (rr[:, None] * np.cos(aa)).ravel(), (rr[:, None] * np.sin(aa)).ravel()
+    i, j = (g.ravel() for g in np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing="ij"))
+    ob = mesh("half", np.c_[X, Y, 0 * X], np.stack([i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1], -1),
+              painted(0.19, signed=KIND == "sum_in"))
+    tone = ob.data.color_attributes.new("tone", "FLOAT_COLOR", "POINT")
+    edge, zero = tube(0.032, material("edge", INK)), tube(0.014, material("zero", linear("#8F83A3")))
+    bend(zero, [(-SIDE, -0.02, 0), (SIDE, -0.02, 0)])
+    for s in (-1, 1):
+        ball(0.11, material("nucleus", PROTON, rough=0.2)).location = (s * two.APART / 2, -0.12, 0)
+    view((0, 0, 0.0 if KIND == "sum_in" else 0.8), (0, -1.0, 0.42), 6.7, (760, 440), 1200, 6)
+    line = np.unique(np.r_[np.linspace(-SIDE, SIDE, 500), -two.APART / 2, two.APART / 2])
+
+    def update(f):
+        read = (lambda x, y: two.combined(x, y, c[f])[0]) if KIND == "sum_in" else (lambda x, y: two.combined(x, y, c[f])[0] ** 2)
+        z = TALL * read(X, Y)
+        w = np.clip(np.abs(z) / 1.6, 0, 1)[:, None] ** 0.7
+        ob.data.vertices.foreach_set("co", np.c_[X, Y, z].ravel())
+        tone.data.foreach_set("color", np.c_[(1 - w) * PALE + w * PURPLE, np.ones(len(z))].ravel())
+        ob.data.update()
+        bend(edge, np.c_[line, 0 * line - 0.01, TALL * read(line, 0 * line)])
+        for name, x in (("left", -two.APART / 2), ("middle", 0), ("right", two.APART / 2)):
+            mark(f"{name}_{f}", (x, 0, TALL * read(np.array(x), np.array(0.0))))
+            mark(f"{name}0_{f}", (x, 0, 0))
+
+elif KIND == "mixing":
+    # The four basis functions of H2 turn into its orbitals. Frame f shows function f // n at step f % n.
+    d = np.load(OUT / "mixing.npz")
+    T, side, m, k, X, Y, line = d["T"], float(d["side"]), int(d["m"]), int(d["k"]), d["half"][:, 0], d["half"][:, 1], d["line"]
+    n, TALL = len(T), 2.5
+    frames = 4 * n
+    i, j = (g.ravel() for g in np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing="ij"))
+    ob = mesh("half", np.c_[X, Y, 0 * X], np.stack([i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1], -1), painted(0.25, signed=True))
+    tone = ob.data.color_attributes.new("tone", "FLOAT_COLOR", "POINT")
+    edge, zero = tube(0.045, material("edge", INK)), tube(0.018, material("zero", linear("#8F83A3")))
+    bend(zero, [(-side, -0.02, 0), (side, -0.02, 0)])
+    for s in (-1, 1):
+        ball(0.14, material("nucleus", PROTON, rough=0.2)).location = (s * 0.7, -0.15, 0)
+    view((0, 0, 0.35), (0, -1.0, 0.42), 9.0, (560, 400), 1200, 6)
+
+    def update(f):
+        which, step = divmod(f, n)
+        z, own = TALL * d["on_half"] @ T[step][:, which], TEAL if which < 2 else AMBER
+        done = max(0, step - 10) / (n - 11)                 # steps 0 to 10 remove the overlaps, the rest is the rotation
+        color = (1 - done) * own + done * PURPLE
+        w = (0.12 + 0.88 * np.clip(np.abs(z) / 1.3, 0, 1) ** 0.6)[:, None]
+        ob.data.vertices.foreach_set("co", np.c_[X, Y, z].ravel())
+        tone.data.foreach_set("color", np.c_[(1 - w) * (0.22 * color + 0.70) + w * color, np.ones(len(z))].ravel())
+        ob.data.update()
+        bend(edge, np.c_[line, 0 * line - 0.01, TALL * d["on_line"] @ T[step][:, which]])
+        for name, x in (("left", -0.7), ("right", 0.7)):
+            mark(f"{name}_{f}", (x, 0, 0))
+
+elif KIND == "bounce":
+    # Two waves with opposite momentum in a box (top, middle) and their sum (bottom), which is zero at both walls at all times.
+    frames, HALF, DEPTH = 36, 3.0, 0.7
+    satin, slate = painted(rough=0.55), linear("#7C6E93")
+    x, right = ribbon(HALF, DEPTH, satin)
+    left, both = ribbon(HALF, DEPTH, satin)[1], ribbon(HALF, DEPTH, satin)[1]
+    for s in (-1, 1):
+        slab(s * (HALF + 0.08), DEPTH + 0.12, -1.0, 5.6)
+    view((0, 0, 2.3), (0.0, -1, 0.36), 7.6, (760, 800), 1500, 8, (-6, -9, 12))
+    LIFT = dict(right=4.6, left=2.75, both=0.35)
+
+    def shade(w, color):
+        a = (0.30 + 0.70 * np.abs(w) ** 0.8)[:, None]
+        return (1 - a) * (0.45 * color + 0.55) + a * color
+
+    def update(f):
+        a, t = 2 * np.pi * (x + HALF) / (2 * HALF), 2 * np.pi * f / frames
+        one, other = np.sin(a - t), np.sin(a + t)
+        right(LIFT["right"] + 0.42 * one, shade(one, slate), 0.55 * slate)
+        left(LIFT["left"] + 0.42 * other, shade(other, slate), 0.55 * slate)
+        both(LIFT["both"] + 0.42 * (one + other), shade((one + other) / 2, TEAL), 0.55 * TEAL)
+        for name, z in LIFT.items():
+            mark(f"{name}_{f}", (HALF, -DEPTH, z))
+            mark(f"{name}0_{f}", (-HALF, -DEPTH, z))
+
+elif KIND == "levels":
+    # One electron between two walls: the wave that starts at zero on the left, around its zero line, while the energy rises.
+    energies, holds = two.climb()
+    frames, HALF, DEPTH, SWELL = len(energies), 3.0, 0.7, 1.35
+    colors = (PURPLE, TEAL, linear("#D98A1C"))
+    x, put = ribbon(HALF, DEPTH, painted(rough=0.55))
+    for s in (-1, 1):
+        slab(s * (HALF + 0.08), DEPTH + 0.12, -1.75, 2.15)
+    bend(tube(0.016, material("zero", linear("#8F83A3"))), [(-HALF, -DEPTH - 0.03, 0), (HALF, -DEPTH - 0.03, 0)])
+    view((0, 0, 0.1), (0, -1, 0.3), 7.0, (800, 520), 1500, 8, (-6, -9, 12))
+
+    def update(f):
+        w = np.sin(np.pi * np.sqrt(energies[f]) * (x + HALF) / (2 * HALF))
+        color = colors[holds.index(f)] if f in holds else ROSE
+        a = (0.30 + 0.70 * np.abs(w) ** 0.8)[:, None]
+        put(SWELL * w, (1 - a) * (0.45 * color + 0.55) + a * color, 0.55 * color)
+        for name, px, z in (("end", HALF, SWELL * w[-1]), ("zero", HALF, 0), ("start", -HALF, 0), ("foot", -HALF, -1.75), ("far", HALF, -1.75),
+                            ("top", HALF, SWELL)):
+            mark(f"{name}_{f}", (px, -DEPTH, z))
 
 elif KIND.startswith("state"):
     # One state of one electron. The camera sways while the electron is found at more and more places.
@@ -486,7 +633,7 @@ if KIND in ("scf",) or KIND.startswith("pair"):
 
 sc.camera = camo
 sc.render.engine = "CYCLES"
-sc.cycles.samples = 64 if KIND == "bond" else 28
+sc.cycles.samples = 64 if KIND in ("bond", "shots", "clamped") else 28
 sc.cycles.use_denoising = True
 sc.cycles.transparent_max_bounces = 24
 sc.render.use_persistent_data = True
@@ -501,8 +648,8 @@ try:
     sc.cycles.device = "GPU"
 except TypeError:
     pass
-sc.render.film_transparent = KIND != "bond"
-if KIND == "bond":
+sc.render.film_transparent = KIND not in ("bond", "shots", "clamped")
+if KIND in ("bond", "shots", "clamped"):
     # Render glass on white, so that the denoiser also cleans the soft shells.
     nodes, links = world.node_tree.nodes, world.node_tree.links
     ray, power = nodes.new("ShaderNodeLightPath"), nodes.new("ShaderNodeMapRange")

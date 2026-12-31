@@ -1,6 +1,8 @@
 # Blog content
 
-Use [blog-writing](../.agents/skills/blog-writing/SKILL.md) for prose and
+Start a new post or a change of structure with
+[blog-outline](../.agents/skills/blog-outline/SKILL.md). Use
+[blog-writing](../.agents/skills/blog-writing/SKILL.md) for prose and
 [lecture-adaptation](../.agents/skills/lecture-adaptation/SKILL.md) when a deck
 is authoritative. Figure work uses
 [blog-figures](../.agents/skills/blog-figures/SKILL.md).

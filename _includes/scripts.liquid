@@ -222,6 +222,7 @@
     crossorigin="anonymous"
   ></script>
   {% unless page.pseudocode %}
+    <script src="{{ '/assets/js/equation-notes.js' | relative_url | bust_file_cache }}"></script>
     <script src="{{ '/assets/js/mathjax-setup.js' | relative_url | bust_file_cache }}"></script>
     <script
       defer

@@ -194,6 +194,28 @@
   html: https://openreview.net/forum?id=anOjWFxmTA
   abstract: >-
     Universal machine learning interatomic potentials (uMLIPs) are now widely adopted to enable simulations across diverse materials, which makes their evaluation increasingly important. Most benchmarks measure agreement with density functional theory (DFT), while some compare properties predicted by pretrained models with experiment. When measurements are available, however, a potential can be fine-tuned to match them before further use. We introduce ExFiT-Bench to evaluate uMLIPs in this setting. The benchmark focuses on ensemble-derived properties, for which experimental measurements provide no labels for individual configurations. Under a shared protocol, we fine-tune six uMLIPs on five tasks spanning elastic constants, a phase transition and a liquid structure factor in titanium, diamond and MgO. We evaluate the target observable and transfer to held-out temperatures, another polymorph, other observables and compositions. Fine-tuning reduces the on-target error for every model on every task, but the pretrained ranking does not consistently carry over. The correction often transfers to new conditions of the target observable, but transfer across observables and compositions is less reliable and can reduce accuracy. We release the benchmark data, code and a leaderboard for evaluating new uMLIPs and fine-tuning methods.
+- id: kim2026talkfold
+  type: preprint
+  title: 'TalkFold: Steering Pretrained Co-folding Models with Frontier Language Models'
+  authors:
+  - Taewon Kim
+  - Hyosoon Jang
+  - Sungsoo Ahn
+  venue: arXiv
+  year: 2026
+  abbr: '-'
+  arxiv: '2612.45825'
+  code: https://github.com/holymollyhao/talkfold
+  code2: https://holymollyhao.github.io/blog/2026/talkfold/
+  code2_label: Blog
+  cv_sort_order: 202612290259
+  # Abstract summary: https://arxiv.org/abs/2612.45825v1
+  abstract: >-
+    TalkFold lets users describe a desired protein conformation in words. A language model
+    interprets the request in light of an initial structure prediction and translates it into
+    distance constraints. The co-folding model then predicts a new structure without retraining.
+    The authors evaluate how well the predictions follow instructions for individual proteins
+    and complexes, including requests to switch between conformations.
 - id: bae2026kfold
   type: preprint
   title: Predicting conformational changes induced by biomolecular interactions

@@ -20,6 +20,23 @@ when a delimiter interacts with Markdown or Liquid.
 - Use blank lines around lists, tables, display math, and block HTML.
   Check wide equations and tables for horizontal overflow.
 
+## Annotated equations
+
+Shade a term of a display equation and point an arrow with a label at it:
+
+- `\note{color}{term}{label}` puts the label below, `\noteup{color}{term}{label}`
+  above (for a numerator), and `\shade{color}{term}` only shades.
+- Colors: `gray`, `purple`, `indigo`, `teal`, `amber`, `rose`, `green`. Follow the
+  meaning that a color has in the figures of the post; use `gray` otherwise.
+- Labels are text; write math in them as `$...$`. Keep them to a few words
+  that the post has already introduced, and annotate only central equations.
+- Rows are not moved apart automatically. In `aligned`, end an annotated row
+  that is not the last one with `\\[2.8em]`.
+
+Use these instead of `\underbrace`.
+[equation-notes.js](../../../../assets/js/equation-notes.js) draws them after
+MathJax finishes. Look at each one at desktop and phone width.
+
 ## Figure include
 
 ```liquid

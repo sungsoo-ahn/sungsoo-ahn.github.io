@@ -156,80 +156,39 @@ def squares():
     save(fig, "ito_squares")
 
 
-def tiling():
-    """The square w(T)^2 cut at the positions w_k: two copies of the start sum plus the squared kicks."""
-    amber, teal = "#F6DDB0", "#8FCBC5"
-    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.55), layout="constrained")
-
-    def tiles(ax, w, edge):
-        for a, b in zip(w[:-1], w[1:]):
-            ax.add_patch(Rectangle((a, 0), b - a, a, fc=amber, ec="white", lw=edge))     # height w_k, width dw_k
-            ax.add_patch(Rectangle((0, a), a, b - a, fc=amber, ec="white", lw=edge))     # its mirror image
-            ax.add_patch(Rectangle((a, a), b - a, b - a, fc=teal, ec="white", lw=edge))
-        area = 2 * np.sum(w[:-1] * np.diff(w)) + np.sum(np.diff(w) ** 2)
-        assert np.isclose(area, w[-1] ** 2)
-        ax.add_patch(Rectangle((0, 0), w[-1], w[-1], fc="none", ec=bfs.PURPLE, lw=1.8))
-
-    # (a) one kick
-    ax, a, b = axes[0], 0.70, 1.0
-    ax.add_patch(Rectangle((0, 0), a, a, fc=bfs.PURPLE_LIGHT, ec="none"))
-    for xy, p, q in (((a, 0), b - a, a), ((0, a), a, b - a)):
-        ax.add_patch(Rectangle(xy, p, q, fc=amber, ec="white", lw=1.2))
-    ax.add_patch(Rectangle((a, a), b - a, b - a, fc=teal, ec="white", lw=1.2))
-    ax.add_patch(Rectangle((0, 0), b, b, fc="none", ec=bfs.PURPLE, lw=1.8))
-    ax.text(a / 2, a / 2, "$w_k^2$", ha="center", va="center", fontsize=15, color=bfs.PURPLE_STRONG)
-    ax.text(a / 2, (a + b) / 2, r"$w_k\,\Delta w_k$", ha="center", va="center", fontsize=12, color="#7A4E0D")
-    ax.text((a + b) / 2, a / 2, r"$w_k\,\Delta w_k$", ha="center", va="center", fontsize=12, color="#7A4E0D", rotation=90)
-    ax.text((a + b) / 2, (a + b) / 2, r"$\Delta w_k^2$", ha="center", va="center", fontsize=11.5, color="#0C524D")
-    ax.text(a, -0.045, "$w_k$", ha="center", va="top", fontsize=12)
-    ax.text(b, -0.045, "$w_{k+1}$", ha="center", va="top", fontsize=12)
-
-    # (b) all kicks, (c) finer steps
-    tiles(axes[1], np.array([0, 0.17, 0.41, 0.59, 0.82, 1.0]), 1.2)
-    tiles(axes[2], np.linspace(0, 1, 41), 0.25)
-    for ax, inside in ((axes[1], r"$\sum w_k\,\Delta w_k$"), (axes[2], r"$\int w\,dw$")):
-        for x, y in ((0.70, 0.20), (0.28, 0.80)):
-            ax.text(x, y, inside, ha="center", va="center", fontsize=13, color="#7A4E0D",
-                    bbox=dict(boxstyle="round,pad=0.12", fc=amber, ec="none"))
-        ax.text(1.0, -0.045, "$w(T)$", ha="center", va="top", fontsize=12)
-    for ax, title in zip(axes, ("(a) One kick", "(b) All kicks", "(c) Smooth path")):
-        ax.text(0, -0.045, "$0$", ha="center", va="top", fontsize=12)
-        ax.set(xlim=(-0.05, 1.09), ylim=(-0.17, 1.03), aspect="equal")
-        ax.axis("off")
-        ax.set_title(title, loc="center")
-    save(fig, "ito_tiling")
-
-
 def split():
-    """w(t)^2 along one path is the sum of two running totals: 2 w dw and the squared kicks."""
-    n = 4000
+    """phi(w) - phi(0) for phi = 2x^2 + x + 1 along one path: slope parts plus twice the squared kicks."""
+    n, a, b = 4000, 2, 1
     t = np.linspace(0, 1, n + 1)
-    # A path whose square both rises and falls, and whose integral goes clearly below zero.
-    for seed in range(5000):
+    # A path on which phi both rises and falls, and whose slope parts go clearly below zero.
+    for seed in range(20000):
         w = brownian(n, seed)
-        first = np.r_[0, np.cumsum(2 * w[:-1] * np.diff(w))]
-        if 1.2 < (w**2).max() < 1.6 and 0.5 < w[-1] ** 2 < 0.9 and first.min() > -0.75 and first.max() > 0.6 and first[-1] < -0.2:
+        first = np.r_[0, np.cumsum((2 * a * w[:-1] + b) * np.diff(w))]
+        whole = a * w**2 + b * w
+        if 2.2 < whole.max() < 3.2 and 0.9 < whole[-1] < 1.8 and -1.6 < first.min() < -0.5 and first.max() > 1.2 and first[-1] < -0.2:
             break
     else:
         raise RuntimeError("no path found")
-    second = np.r_[0, np.cumsum(np.diff(w) ** 2)]
-    assert np.allclose(w**2, first + second)
-    print(f"split: seed {seed}, w^2 {w[-1]**2:.3f} = {first[-1]:.3f} + {second[-1]:.3f}")
-    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.75), sharey=True)
-    fig.subplots_adjust(left=0.055, right=0.985, bottom=0.19, top=0.80, wspace=0.27)
-    cases = ((w**2, r"$w(t)^2$", bfs.PURPLE), (first, r"sum of $2w_k\,\Delta w_k$", "#D08A1E"),
-             (second, r"sum of $\Delta w_k^2$", bfs.TEAL))
-    for ax, (y, title, color) in zip(axes, cases):
+    second = np.r_[0, np.cumsum(a * np.diff(w) ** 2)]
+    assert np.allclose(whole, first + second)
+    print(f"split: seed {seed}, {whole[-1]:.3f} = {first[-1]:.3f} + {second[-1]:.3f}, first min {first.min():.2f}")
+    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.95), sharey=True)
+    fig.subplots_adjust(left=0.055, right=0.985, bottom=0.18, top=0.72, wspace=0.27)
+    cases = ((whole, r"$\varphi(w(t))-\varphi(0)$", "total change", bfs.PURPLE),
+             (first, r"$\sum_k (4w_k+1)\,\Delta w_k$", "slope parts", "#D08A1E"),
+             (second, r"$\sum_k 2\,\Delta w_k^2$", "squared kicks", bfs.TEAL))
+    for ax, (y, title, name, color) in zip(axes, cases):
         ax.axhline(0, color=bfs.SPINE, lw=0.9, zorder=0)
         ax.fill_between(t, y, color=color, alpha=0.16, lw=0)
         ax.plot(t, y, color=color, lw=1.6)
         bfs.style_axis(ax, r"time $t$")
         ax.margins(0)
-        ax.set(xlim=(0, 1), ylim=(-0.85, 1.7), xticks=[0, 0.5, 1], yticks=[0, 1])
-        ax.set_title(title, loc="center", fontsize=13)
+        ax.set(xlim=(0, 1), ylim=(-1.75, 3.3), xticks=[0, 0.5, 1], yticks=[-1, 0, 1, 2, 3])
+        ax.text(0.5, 1.12, title, transform=ax.transAxes, ha="center", va="center", fontsize=13)
+        ax.text(0.5, 1.31, name, transform=ax.transAxes, ha="center", va="center", fontsize=12, color=color)
     for left, right, sign in ((axes[0], axes[1], "$=$"), (axes[1], axes[2], "$+$")):
         x = (left.get_position().x1 + right.get_position().x0) / 2
-        fig.text(x, 0.865, sign, ha="center", va="center", fontsize=19)
+        fig.text(x, 0.72 + 0.12 * 0.54, sign, ha="center", va="center", fontsize=19)
     save(fig, "ito_split")
 
 
@@ -356,29 +315,37 @@ def gap():
 
 
 def riemann():
-    """Ordinary integral: rectangles with start heights and end heights differ by thin slabs."""
-    f = lambda t: 0.62 + 0.42 * np.sin(2.6 * t + 0.1) + 0.28 * t
-    fine = np.linspace(0, 1.6, 400)
-    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.6), layout="constrained", sharey=True)
-    for ax, n, title in ((axes[0], 6, "(a) Wide steps"), (axes[1], 32, "(b) Narrow steps")):
-        t = np.linspace(0, 1.6, n + 1)
-        start, end, width = f(t[:-1]), f(t[1:]), t[1] - t[0]
-        low, high = np.minimum(start, end), np.maximum(start, end)
-        ax.bar(t[:-1], low, width=width, align="edge", color="#F6DDB0", ec="white", lw=0.7)
-        ax.bar(t[:-1], high - low, bottom=low, width=width, align="edge", color="#8FCBC5", ec="white", lw=0.5)
-        ax.plot(fine, f(fine), color=bfs.PURPLE, lw=2.4)
-        if n == 6:
-            spot = (t[1] + 0.72 * width, low[1] + 0.35 * (high - low)[1])
-        print(f"riemann n={n}: start {np.sum(start) * width:.4f}, end {np.sum(end) * width:.4f}")
+    """Ordinary integral: start and end rectangles differ by slabs, whose stacked total h(1)-h(0) times dt vanishes."""
+    teal = "#7CC4BD"
+    h = lambda t: 0.5 + t**2 * (3 - 2 * t)                      # rises from 0.5 to 1.5
+    fine = np.linspace(0, 1, 400)
+    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.95), layout="constrained", width_ratios=(1, 1, 1.1))
+    for ax, n, title in ((axes[0], 4, "(a) 4 steps"), (axes[1], 16, "(b) 16 steps")):
+        t = np.linspace(0, 1, n + 1)
+        ax.bar(t[:-1], h(t[:-1]), width=1 / n, align="edge", color="#F6DDB0", ec="white", lw=0.8)
+        ax.bar(t[:-1], np.diff(h(t)), bottom=h(t[:-1]), width=1 / n, align="edge", color=teal, ec="white", lw=0.6)
+        ax.plot(fine, h(fine), color=bfs.PURPLE, lw=2.4)
         bare(ax)
         ax.margins(0)
-        ax.set(xlim=(0, 1.6), ylim=(0, 1.55), xlabel=r"time $t$", xticks=[])
+        ax.set(xlim=(0, 1), ylim=(0, 1.78), xlabel=r"time $t$")
+        ax.set_xticks([0, 1], ["$0$", "$1$"])
         ax.set_title(title, loc="left")
-    axes[0].text(0.06, 1.38, "velocity $f$", color=bfs.PURPLE_STRONG, ha="left", va="center")
-    axes[0].annotate("start and end\nheights differ", xy=spot, xytext=(0.72, 0.42), color="#0C524D", ha="left", va="center",
-                     fontsize=11, linespacing=1.3,
-                     arrowprops=dict(arrowstyle="-", color=bfs.TEAL, lw=0.9, shrinkA=2, shrinkB=1), zorder=8)
-    axes[1].text(0.80, 0.42, "start and end agree", color="#0C524D", ha="center", va="center", fontsize=11)
+    axes[0].text(0.05, 1.12, "$h(t)$", color=bfs.PURPLE_STRONG, ha="left", va="center", fontsize=13)
+    axes[0].text(0.75, 0.42, "in both\nsums", color="#7A4E0D", ha="center", va="center", fontsize=11.5, linespacing=1.2)
+    axes[1].text(0.05, 1.12, "end $-$ start", color="#0C524D", ha="left", va="center", fontsize=11.5)
+    ax = axes[2]
+    for i, n in enumerate((4, 8, 16, 32)):
+        slabs = np.diff(h(np.linspace(0, 1, n + 1))) / n
+        assert np.isclose(slabs.sum(), 1 / n)
+        for low, size in zip(np.cumsum(slabs) - slabs, slabs):
+            ax.add_patch(Rectangle((i - 0.36, low), 0.72, size, fc=teal, ec="white", lw=min(1.0, 30 * size) if n <= 16 else 0, zorder=2))
+        ax.text(i, 1 / n + 0.006, rf"$1/{n}$", ha="center", va="bottom", fontsize=12.5, color=bfs.TEAL)
+    bare(ax)
+    ax.margins(0)
+    ax.set(xlim=(-0.55, 3.55), ylim=(0, 0.297), xlabel="number of steps $n$")
+    ax.set_xticks(range(4), [f"${n}$" for n in (4, 8, 16, 32)])
+    ax.tick_params(length=0)
+    ax.set_title("(c) end sum $-$ start sum", loc="left")
     save(fig, "ito_riemann")
 
 
@@ -433,7 +400,7 @@ def survive():
             size = term(n)
             for k in range(n):
                 ax.add_patch(Rectangle((i - 0.36, k * size), 0.72, size, fc=teal, ec="white",
-                                       lw=min(1.2, 22 * size), zorder=2))
+                                       lw=min(1.2, 22 * size) if size > 0.01 else 0, zorder=2))
             total = n * size
             ax.text(i, total + 0.025, "$1$" if total == 1 else rf"$1/{n}$", ha="center", va="bottom", fontsize=12.5, color=bfs.TEAL)
         bare(ax)
@@ -515,7 +482,154 @@ def detail():
     save(fig, "ito_detail")
 
 
-FIGURES = {f.__name__: f for f in (sde, riemann, flips, survive, two_sums, squares, tiling, split, step, midpoint, gap, detail)}
+def scaling():
+    """Independent kicks with variance dt^2, dt, and 1: refining the steps kills, keeps, or blows up the noise."""
+    counts, fine, paths, top = [4, 8, 16, 32, 64, 128, 256], 256, 6, 6.2
+    # Six Brownian paths that spread evenly; the other two panels rescale the same kicks.
+    for seed in range(20000):
+        dw = np.random.default_rng(seed).standard_normal((fine, paths)) / np.sqrt(fine)
+        w = np.r_[np.zeros((1, paths)), np.cumsum(dw, axis=0)]
+        ends = np.sort(w[-1])
+        if (np.abs(w[-1].mean()) < 0.15 and 0.85 < w[-1].std() < 1.15 and np.diff(ends).min() > 0.2
+                and np.abs(w).max() < 1.9):
+            break
+    else:
+        raise RuntimeError("no balanced sample found")
+    print("scaling: seed", seed, "ends", ends.round(2))
+    frames = []
+    for n in counts:
+        t = np.linspace(0, 1, n + 1)
+        p = w[::fine // n]
+        smooth = np.linspace(0, 1, 200)
+        fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 3.15), dpi=230, sharey=True, facecolor="white")
+        fig.subplots_adjust(left=0.055, right=0.985, bottom=0.16, top=0.71, wspace=0.12)
+        cases = ((n**-0.5, r"(a) $\Delta u=\Delta t\,z$", r"\Delta t^2", f"1/{n}"),
+                 (1.0, r"(b) $\Delta u=\sqrt{\Delta t}\,z$", r"\Delta t", "1"),
+                 (n**0.5, r"(c) $\Delta u=z$", "1", str(n)))
+        for ax, (factor, title, one, total) in zip(axes, cases):
+            band = factor * np.sqrt(smooth)
+            ax.fill_between(smooth, -band, band, color=bfs.PURPLE, alpha=0.13, lw=0)
+            ax.plot(t, factor * p, color=bfs.TEAL, lw=1.3 if n <= 64 else 1.0, alpha=0.85, solid_joinstyle="round")
+            ax.plot(0, 0, "o", color=bfs.TEXT, ms=5, zorder=6, clip_on=False)
+            bfs.style_axis(ax, r"time $t$")
+            ax.margins(0)
+            ax.set(xlim=(0, 1), ylim=(-top, top), xticks=[0, 1], yticks=[-4, 0, 4])
+            ax.set_title(title, loc="left", fontsize=13, pad=22)
+            ax.text(0, 1.055, rf"variance ${n}\cdot {one}={total}$", transform=ax.transAxes, fontsize=11,
+                    va="center", color=bfs.PURPLE_STRONG)
+        fig.text(0.52, 0.945, rf"$n={n}$ steps of length $\Delta t=1/{n}$", ha="center", va="center", fontsize=13)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("ito_scaling", frames, [1800] + [1100] * (len(frames) - 2) + [3000], len(frames) - 1)
+
+
+def fractional(n, alpha, seed):
+    """Fractional Brownian motion on [0,1] with Var[u(t+s)-u(t)] = s^alpha (exact, circulant embedding)."""
+    k = np.arange(n + 1, dtype=float)
+    cov = 0.5 * ((k + 1) ** alpha - 2 * k**alpha + np.abs(k - 1) ** alpha)
+    eig = np.fft.fft(np.r_[cov, cov[-2:0:-1]]).real
+    assert eig.min() > -1e-9
+    z = np.random.default_rng(seed).standard_normal((2, 2 * n))
+    noise = np.fft.fft(np.sqrt(np.maximum(eig, 0) / (2 * n)) * (z[0] + 1j * z[1])).real[:n]
+    return np.r_[0, np.cumsum(noise)] * n ** (-alpha / 2)
+
+
+def memory():
+    """Kicks with variance dt^alpha need correlations; their squares vanish, stay, or pile up."""
+    fine, counts = 2**12, (4, 16, 64)
+    fig, axes = plt.subplots(2, 3, figsize=(WIDTH, 4.5), layout="constrained", sharey="row", height_ratios=(1, 1.05))
+    cases = ((1.5, r"(a) $\alpha=3/2$", "kicks tend to repeat"), (1.0, r"(b) $\alpha=1$", "kicks are independent"),
+             (0.5, r"(c) $\alpha=1/2$", "kicks tend to reverse"))
+    # Check the generator against the formulas of the text: Var u(1) = 1 and corr = 2^(alpha-1) - 1.
+    for alpha, _, _ in cases:
+        sample = np.array([fractional(64, alpha, s) for s in range(4000)])
+        kicks = np.diff(sample[:, ::16])
+        print(f"memory alpha={alpha}: Var u(1) {sample[:, -1].var():.3f}, neighbor correlation "
+              f"{np.mean(kicks[:, 1:] * kicks[:, :-1]) / np.mean(kicks**2):.3f} (exact {2**(alpha - 1) - 1:.3f}), "
+              f"mean start sum n=64 {np.mean(np.sum(sample[:, :-1] * np.diff(sample), 1)):.3f} "
+              f"(exact {0.5 - 0.5 * 64**(1 - alpha):.3f})")
+    for j, (alpha, title, note) in enumerate(cases):
+        # A path whose squared kicks are close to their average at all three step counts.
+        for seed in range(20000):
+            u = fractional(fine, alpha, seed)
+            blocks = [np.diff(u[::fine // n]) ** 2 for n in counts]
+            ratio = np.array([b.sum() / n ** (1 - alpha) for b, n in zip(blocks, counts)])
+            if np.abs(ratio - 1).max() < 0.045 and np.abs(u).max() < 1.3 and np.ptp(u) > 0.9:
+                break
+        else:
+            raise RuntimeError("no path found")
+        print(f"memory alpha={alpha}: seed {seed}, totals {[round(b.sum(), 3) for b in blocks]}")
+        ax = axes[0, j]
+        ax.axhline(0, color=bfs.SPINE, lw=0.9, zorder=0)
+        ax.plot(np.linspace(0, 1, fine + 1), u, color=bfs.TEAL, lw=1.0 if alpha <= 1 else 1.7)
+        bfs.style_axis(ax, r"time $t$", "$u$" if j == 0 else "")
+        ax.margins(0)
+        ax.set(xlim=(0, 1), ylim=(-1.5, 1.9), xticks=[0, 1], yticks=[-1, 0, 1])
+        ax.set_title(title, loc="left")
+        ax.text(0.03, 0.97, note, transform=ax.transAxes, va="top", fontsize=11.5, color=bfs.TEXT)
+        ax = axes[1, j]
+        for i, b in enumerate(blocks):
+            base, total = np.r_[0, np.cumsum(b)[:-1]], b.sum()
+            ax.bar(np.full(len(b), i), b, bottom=base, width=0.62, lw=0,
+                   color=[("#8FCBC5", "#5FB3AB")[k % 2] for k in range(len(b))])
+            ax.bar(i, total, width=0.62, fc="none", ec=bfs.TEAL, lw=1.2)
+            ax.text(i, total + 0.2, f"${total:.2f}$" if total < 1 else f"${total:.1f}$", ha="center", va="bottom",
+                    fontsize=11.5, color="#0C524D")
+        bare(ax)
+        ax.margins(0)
+        ax.set(xlim=(-0.55, 2.55), ylim=(0, 9.6), xlabel="number of steps $n$")
+        ax.set_xticks(range(3), [str(n) for n in counts])
+        ax.tick_params(axis="x", length=0)
+        ax.text(0.03, 0.97, r"$\sum_k\Delta u_k^2$", transform=ax.transAxes, va="top", fontsize=13, color="#0C524D")
+    save(fig, "ito_memory")
+
+
+def adjoint():
+    """Moving the derivatives from phi to p changes the curves but not the integral (dx = -x dt + sqrt(2) dw)."""
+    x = np.linspace(-6, 6, 24001)
+    m, v = 1.7 * np.exp(-0.15), 1 + (0.3**2 - 1) * np.exp(-0.3)           # the two-peak example at t = 0.15
+    peak = lambda c: np.exp(-(x - c) ** 2 / (2 * v)) / np.sqrt(2 * np.pi * v) / 2
+    p = 0.35 * 2 * peak(-m) + 0.65 * 2 * peak(m)
+    phi = np.exp(-(x - 0.9) ** 2 / (2 * 0.55**2))
+    d = lambda y: np.gradient(y, x)
+    moved_phi, moved_p = -x * d(phi) + d(d(phi)), d(x * p) + d(d(p))
+    products = moved_phi * p, phi * moved_p
+    areas = [np.trapezoid(y, x) for y in products]
+    print("adjoint: areas", areas, "mass", np.trapezoid(p, x), "mass change", np.trapezoid(moved_p, x))
+    assert abs(areas[0] - areas[1]) < 1e-5
+    fig, axes = plt.subplots(2, 2, figsize=(WIDTH, 4.5), layout="constrained", sharex=True)
+    ink = "#8C8199"
+    tops = (((moved_phi, bfs.PURPLE, r"$\mathcal{L}\varphi$"), (p, ink, "$p$")), ((phi, bfs.PURPLE, r"$\varphi$"), (moved_p, ink, r"$\mathcal{L}^{*}p$")))
+    titles = ("(a) Change the function", "(b) Change the density")
+    names = (r"(\mathcal{L}\varphi)\,p", r"\varphi\,(\mathcal{L}^{*}p)")
+    for j in range(2):
+        ax = axes[0, j]
+        ax.axhline(0, color=bfs.SPINE, lw=0.9)
+        for y, color, label in tops[j]:
+            ax.plot(x, y, color=color, lw=2.2)
+            ax.plot([], [], color=color, lw=2.2, label=label)
+        ax.legend(frameon=False, loc="upper left", fontsize=13, handlelength=1.3)
+        bare(ax)
+        ax.set_title(titles[j], loc="left")
+        ax.tick_params(length=0)
+        ax = axes[1, j]
+        y = products[j]
+        ax.fill_between(x, y, where=y > 0, color=bfs.BLUE, alpha=0.4, lw=0)
+        ax.fill_between(x, y, where=y < 0, color=bfs.RED, alpha=0.4, lw=0)
+        ax.axhline(0, color=bfs.SPINE, lw=0.9)
+        ax.plot(x, y, color=bfs.TEXT, lw=1.4)
+        bare(ax)
+        ax.set(xlabel="position $x$", xlim=(-3.2, 3.6), xticks=[-2, 0, 2])
+        ax.set_title(rf"$\int {names[j]}\,dx={areas[j]:.2f}$", loc="left", fontsize=13)
+    low = min(y.min() for y in products)
+    high = max(y.max() for y in products)
+    for ax in axes[1]:
+        ax.set_ylim(low * 1.12, high * 1.2)
+    save(fig, "ito_adjoint")
+
+
+FIGURES = {f.__name__: f for f in (sde, riemann, flips, survive, two_sums, squares, split, step, midpoint, gap, detail,
+                                      scaling, memory, adjoint)}
 
 if __name__ == "__main__":
     if "--renders" in sys.argv:

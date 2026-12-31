@@ -942,7 +942,7 @@ def layer(_):
             ax.text(x, y - 1.75, sub, ha="center", va="center", fontsize=10, color=bfs.MUTED, zorder=4)
 
     ax.add_patch(FancyBboxPatch((1.2, 6.2), 69.6, 31.2, boxstyle="round,pad=0,rounding_size=1.6", fc="#FBF9FE", ec=bfs.SPINE, lw=1.2, ls=(0, (4, 3))))
-    ax.text(36, 39.6, r"one layer, repeated $T$ times", ha="center", va="center", fontsize=12, color=bfs.PURPLE_STRONG)
+    ax.text(36, 39.6, "one layer, repeated several times", ha="center", va="center", fontsize=12, color=bfs.PURPLE_STRONG)
     for x0, x1, text in ((2.6, 40.6, r"$\mathbf{m}_{ij}=\phi(\mathbf{h}_j,\mathbf{r}_{ij})$"), (42.4, 53.6, r"$\mathbf{m}_i=\sum_j\mathbf{m}_{ij}$"),
                          (55.4, 69.6, r"$\mathbf{h}'_i=\psi(\mathbf{h}_i,\mathbf{m}_i)$")):
         ax.plot([x0, x0, x1, x1], [30.4, 31.4, 31.4, 30.4], color=INK, lw=1.2, zorder=4)            # the boxes behind each equation
@@ -957,6 +957,8 @@ def layer(_):
         arrow(ax, (18.9, y0), (24.7, y1), bfs.MUTED, lw=1.5)
     arrow(ax, (39.7, 17.9), (42.9, 17.9), bfs.MUTED, lw=1.5)
     arrow(ax, (53.1, 17.9), (56.1, 17.9), bfs.MUTED, lw=1.5)
+    ax.text(62.6, 28.0, r"atom $\mathbf{h}_i$", ha="center", va="center", fontsize=11.5, color=bfs.TEXT, zorder=4)
+    arrow(ax, (62.6, 26.4), (62.6, 22.7), bfs.MUTED, lw=1.5)
     ax.text(10.6, 2.6, "start: atom types, degree 0", ha="center", va="center", fontsize=11, color=bfs.TEXT)
     ax.text(56.5, 2.6, "read out: energy (degree 0), forces (degree 1)", ha="center", va="center", fontsize=11, color=bfs.TEXT)
     arrow(ax, (10.6, 3.9), (10.6, 6.0), bfs.MUTED, lw=1.5)

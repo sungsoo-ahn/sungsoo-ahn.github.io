@@ -2,7 +2,7 @@
 
     python scripts/quantum_chemistry_model.py DATA_DIR        # needs PySCF, see there
     blender -b --factory-startup -P scripts/render_quantum_chemistry.py -- DATA_DIR KIND
-        # KIND: levels, state_box_0, state_box_1, state_h2_0, state_h2_1, bond, atom, box, pair_hf, pair_same, pair_exact, scf, sphere; set CPU=1 if the GPU is busy
+        # KIND: mixing, sum_in, sum_out, bounce, clamped, shots, apply_in, apply_out, levels, state_box_0, state_box_1, state_h2_0, state_h2_1, bond, atom, box, pair_hf, pair_same, pair_exact, scf, sphere; set CPU=1 if the GPU is busy
     python scripts/generate_quantum_chemistry_figures.py DATA_DIR [name ...]
 
 Colors: protons are dark and electrons rose; purple is the lowest state, the exact result, or a density, amber Hartree-Fock,
@@ -105,50 +105,286 @@ def bond(folder):
     animate("qc_bond", frames, [900] + [85] * (squeeze - 1) + [600] + [85] * (len(R) - squeeze - 2) + [2400], len(R) - 1, quality=88)
 
 
+def shots(folder):
+    """Repeated measurements of both electrons of H2, and how far apart they are."""
+    from scipy.ndimage import gaussian_filter1d       # only removes the jitter between neighboring bins
+    d = np.load(folder / "shots.npz")
+    counts, x = sites.shot_counts(), d["x"] * BOHR
+    gap = np.linalg.norm(x[:, 0] - x[:, 1], axis=1)
+    cross = np.linalg.norm(x[0, 0] - x[2, 0])          # the same two measurements as in the render
+    bins = np.arange(0, 3.41, 0.2)
+    frames, times = [], []
+    last = len(counts) - 1
+    for f, n in enumerate(counts):
+        long_run, mixed = f >= last - 1, f == last
+        now = 0 if long_run else n - 1
+        fig = figure(7.2, 3.6)
+        crop = (0.03, 0.97, 0.06, 0.94)
+        ax = picture(fig, [0.0, 0.02, 0.50, 0.86], folder / f"shots_{f:03d}.png", crop)
+        at = spots(folder, "shots", ax, f, crop)
+        if f < 4:
+            for side, ha, dx in (("left", "right", -20), ("right", "left", 20)):
+                ax.text(at[side][0] + dx, at[side][1], "H", ha=ha, va="center", fontsize=12, color=DARK, path_effects=HALO)
+        if f < 4 or long_run:
+            lower = max(at["one"], at["two"], key=lambda p: p[1])
+            ax.text(lower[0] + 20, lower[1] + 14, rf"{gap[now]:.2f} \AA", ha="left", va="top", fontsize=12, color=ROSE, path_effects=HALO)
+        if mixed:
+            ax.text(at["other"][0] - 18, at["other"][1] + 12, rf"{cross:.2f} \AA", ha="right", va="top", fontsize=12, color=bfs.MUTED,
+                    path_effects=HALO)
+        fig.text(0.02, 0.925, "1 measurement, 2 beads" if n == 1 else f"{n} measurements, {2 * n} beads", fontsize=12, color=bfs.TEXT)
+        ax = fig.add_axes([0.575, 0.17, 0.405, 0.60])
+        ax.hist(gap[:n], bins, weights=np.full(n, 100 / n), color=ROSE, alpha=0.28, lw=0)
+        if f < 4 or long_run:
+            ax.plot(gap[now], 0, "o", color=ROSE, ms=8, zorder=6, clip_on=False)
+        if long_run:
+            ax.plot(d["r"], 20 * gaussian_filter1d(d["same"], 1.2), color=ROSE, lw=2.4)
+            fig.text(0.60, 0.925, "same measurement: mean 1.15 \\AA", fontsize=11.5, color=ROSE)
+        if mixed:
+            ax.plot(d["r"], 20 * gaussian_filter1d(d["other"], 1.2), color=bfs.MUTED, lw=2.2, ls=(0, (4, 2)))
+            ax.plot(cross, 0, "o", color=bfs.MUTED, ms=8, zorder=6, clip_on=False)
+            fig.text(0.60, 0.865, "two measurements: mean 1.08 \\AA", fontsize=11.5, color=bfs.MUTED)
+        ax.set(xlim=(0, 3.2), ylim=(0, 100 if n == 1 else 52 if n < 4 else 36 if n < 12 else 22), xticks=[0, 1, 2, 3], yticks=[])
+        frame(ax, r"distance between the two electrons (\AA)", "share of pairs")
+        frames.append(canvas(fig))
+        times.append(1500 if f == 0 else 1100 if f < 4 else 1800 if f == last - 1 else 5000 if mixed else 110)
+        plt.close(fig)
+    animate("qc_shots", frames, times, last, quality=88)
+
+
+def applied(folder):
+    """The Hamiltonian acting on a guess and on the ground state of one hydrogen atom."""
+    mix = sites.guesses()
+    r = np.linspace(0.02, 2.6, 500)
+    frames, times = [], []
+    for f, u in enumerate(mix):
+        done = f == len(mix) - 1
+        wave = r"guess $\psi=e^{-r^2}$" if f == 0 else r"solution $\psi=e^{-r}$" if done else r"wave $\psi$"
+        fig = figure(7.2, 4.4)
+        for x, text, color in ((0.12, r"$\hat{H}\psi$", bfs.PURPLE), (0.205, "$=$", bfs.TEXT), (0.35, r"$-\frac{1}{2}\nabla^2\psi$", bfs.AMBER),
+                               (0.505, "$+$", bfs.TEXT), (0.66, r"$\left(-\frac{1}{r}\right)\psi$", bfs.BLUE),
+                               (0.81, "$=$" if done else r"$\overset{?}{=}$", bfs.TEXT), (0.895, r"$E\,\psi$", bfs.PURPLE)):
+            fig.text(x, 0.94, text, fontsize=16, color=color, ha="center", va="center")
+        fig.text(0.35, 0.873, "kinetic: energy of motion", fontsize=11, color=bfs.AMBER, ha="center", va="center")
+        fig.text(0.66, 0.873, "attraction: pull of the proton", fontsize=11, color=bfs.BLUE, ha="center", va="center")
+        for name, bottom, label in (("apply_in", 0.455, wave), ("apply_out", 0.03, r"result $\hat{H}\psi$")):
+            ax = picture(fig, [0.0, bottom, 0.49, 0.44], folder / f"{name}_{f:03d}.png")
+            fig.text(0.015, bottom + 0.355, label, fontsize=12.5, color=bfs.PURPLE)
+            at = spots(folder, name, ax, f)
+            for key in ("half", "one"):
+                ax.plot(*at[key], "o", color=bfs.PURPLE, ms=6, mec="white", mew=1, zorder=6)
+        fig.text(0.258, 0.455, r"$\hat{H}$", fontsize=14, color=bfs.TEXT, ha="left", va="center")
+        fig.add_artist(plt.matplotlib.patches.FancyArrowPatch((0.245, 0.495), (0.245, 0.415), transform=fig.transFigure, color=bfs.TEXT,
+                                                             arrowstyle="-|>", mutation_scale=13, lw=1.5))
+        ax = fig.add_axes([0.575, 0.135, 0.405, 0.615])
+        _, kinetic, attraction = sites.applied(r, u)
+        ax.axhline(0, color=bfs.SPINE, lw=0.8, zorder=0)
+        for y, color, lw in ((kinetic, bfs.AMBER, 2), (attraction, bfs.BLUE, 2), (kinetic + attraction, bfs.PURPLE, 3)):
+            ax.plot(r, y, color=color, lw=lw)
+        for at_r in (0.5, 1.0):
+            _, a, b = sites.applied(at_r, u)
+            ax.plot([at_r, at_r], [-3.4, 3.4], color=bfs.SPINE, lw=0.8, ls=(0, (2, 2)), zorder=0)
+            for y, color in ((a, bfs.AMBER), (b, bfs.BLUE), (a + b, bfs.PURPLE)):
+                ax.plot(at_r, y, "o", color=color, ms=6 if color != bfs.PURPLE else 8, mec="white", mew=0.8, zorder=6)
+            if not done:
+                ax.text(at_r - 0.07, a + b + (0.1 if at_r < 1 else -0.1), f"${a + b:.1f}$".replace("-0.0", "0.0"), color=bfs.PURPLE,
+                        fontsize=11, ha="right", va="bottom" if at_r < 1 else "top")
+        ax.text(2.55, 3.25, "kinetic", color=bfs.AMBER, ha="right", va="top")
+        ax.text(2.55, 2.65, "attraction", color=bfs.BLUE, ha="right", va="top")
+        ax.text(2.55, 2.05, "sum", color=bfs.PURPLE, ha="right", va="top")
+        if done:
+            ax.text(2.55, -0.72, r"$E=-\frac{1}{2}$ everywhere", color=bfs.PURPLE, ha="right", va="top")
+        ax.set(xlim=(0, 2.6), ylim=(-3.4, 3.4), xticks=[0, 0.5, 1, 2], xticklabels=["0", r"$\frac{1}{2}$", "1", "2"], yticks=[-2, 0, 2])
+        frame(ax, "distance $r$ from the proton", "", r"energy: each term divided by $\psi$")
+        frames.append(canvas(fig))
+        times.append(2600 if f == 0 else 4500 if done else 110)
+        plt.close(fig)
+    animate("qc_apply", frames, times, len(mix) - 1, quality=90)
+
+
+def clamped(folder):
+    """The Born-Oppenheimer approximation: solve for the electrons at fixed protons, then move the protons on the resulting curve."""
+    from scipy.interpolate import CubicSpline
+    d, c = np.load(folder / "clamped.npz"), np.load(folder / "curves.npz")
+    E = CubicSpline(c["R"], relative(c, "fci"))
+    held, n, R = int(d["held"]), len(d["R"]), d["R"]
+    fine = np.linspace(0.86, 3.6, 300)
+    # Steps: (render, distances solved so far, time). The way back reuses the renders of the way in.
+    steps = []
+    for k in range(held):
+        steps += [(n + k, k, None, 700 if k < 2 else 350), (k, k + 1, None, 1100 if k < 2 else 550)]
+    steps[-1] = (*steps[-1][:3], 1500)
+    back = list(range(held, n)) + list(range(n - 2, held, -1))
+    for turn in range(2):
+        steps += [(f, held, i * (d["time"][1] - d["time"][0]), 90) for i, f in enumerate(back)]
+    steps[2 * held] = (*steps[2 * held][:3], 900)
+    frames = []
+    for f, solved, now, _ in steps:
+        fig = figure(7.2, 3.15)
+        moving = now is not None
+        r = R[f if f < n else f - n]
+        fig.text(0.02, 0.925, "Step 2: let the protons move on this curve" if moving else "Step 1: hold the protons, solve for the electrons",
+                 fontsize=13, color=bfs.TEXT, va="center")
+        crop = (0.04, 0.96, 0.02, 0.98)
+        ax = picture(fig, [0.0, 0.10, 0.50, 0.757], folder / f"clamped_{f:03d}.png", crop)
+        at = spots(folder, "clamped", ax, f, crop)
+        low = ax.images[0].get_array().shape[0] * 0.97
+        (a, _), (b, _) = at["left"], at["right"]
+        ax.annotate("", (a, low), (b, low), arrowprops=dict(arrowstyle="<->" if moving else "|-|,widthA=0.35,widthB=0.35", color=DARK, lw=1.4,
+                                                           shrinkA=0, shrinkB=0), annotation_clip=False)
+        ax.text(a - 14, low, "H", ha="right", va="center", fontsize=12.5, color=bfs.TEXT)
+        ax.text(b + 14, low, "H", ha="left", va="center", fontsize=12.5, color=bfs.TEXT)
+        ax.text((a + b) / 2, low + 16, rf"$R={r * BOHR:.2f}$ \AA", ha="center", va="top", fontsize=12, color=DARK)
+        ax = fig.add_axes([0.61, 0.186, 0.37, 0.571])
+        ax.axhline(0, color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
+        if solved == held:
+            ax.plot(fine * BOHR, E(fine), color=bfs.PURPLE, lw=2.4, alpha=1 if moving else 0.45)
+        ax.plot(R[:solved] * BOHR, E(R[:solved]), "o", color=bfs.PURPLE, ms=5.5 if moving else 7, alpha=0.45 if moving else 1, mec="white", mew=0.8,
+                zorder=4)
+        if moving:
+            ax.plot(r * BOHR, E(r), "o", color=DARK, ms=9, zorder=6)
+        else:
+            ax.plot([r * BOHR] * 2, [-122, E(r) if solved and R[solved - 1] == r else 12], color=DARK, lw=1.1, ls=(0, (2, 2)), zorder=1)
+        ax.set(xlim=(0.4, 1.9), ylim=(-122, 12), xticks=[0.5, 1, 1.5], yticks=[-109, 0])
+        frame(ax, r"distance $R$ between the protons (\AA)", "", "energy (kcal/mol)")
+        frames.append(canvas(fig))
+        plt.close(fig)
+    times = [s[3] for s in steps]
+    animate("qc_clamped", frames, times, 2 * held + 6, quality=94)
+
+
+def shared(folder):
+    """One electron shared by two protons: the waves add before they are squared."""
+    c, x = sites.shares(), np.linspace(-3.1, 3.1, 621)
+    views, cache = len(c), {}
+    order = list(range(views)) + list(range(views - 2, 0, -1))
+    frames, times = [], []
+    for f in order:
+        if f not in cache:
+            fig = figure(7.2, 4.4)
+            sign = "+" if c[f] >= 0 else "-"
+            for u, text, color in ((0.10, r"$\psi$", bfs.PURPLE), (0.165, r"$\propto$", bfs.TEXT), (0.30, r"$\phi_{\mathrm{left}}$", bfs.TEXT),
+                                   (0.43, f"${sign}$", bfs.TEXT), (0.52, f"${abs(c[f]):.2f}$", bfs.TEXT), (0.605, r"$\phi_{\mathrm{right}}$", bfs.TEXT)):
+                fig.text(u, 0.94, text, fontsize=16, color=color, ha="center", va="center")
+            fig.text(0.30, 0.876, "wave at the left proton", fontsize=11, color=bfs.MUTED, ha="center", va="center")
+            fig.text(0.60, 0.876, "wave at the right proton", fontsize=11, color=bfs.MUTED, ha="center", va="center")
+            if f in (0, views - 1):
+                fig.text(0.98, 0.94, "same sign" if f == 0 else "opposite signs", fontsize=13, color=bfs.PURPLE, ha="right", va="center")
+            for name, bottom, label in (("sum_in", 0.415, r"wave $\psi$"), ("sum_out", 0.015, r"density $|\psi|^2$")):
+                ax = picture(fig, [0.0, bottom, 0.50, 0.44], folder / f"{name}_{f:03d}.png")
+                fig.text(0.015, bottom + 0.36, label, fontsize=12.5, color=bfs.PURPLE)
+                at = spots(folder, name, ax, f)
+                ax.set_zorder(2 if name == "sum_in" else 1)        # the two pictures overlap in empty space
+                ax.plot(*at["middle"], "o", color=bfs.PURPLE, ms=7, mec="white", mew=1, zorder=6)
+            fig.text(0.045, 0.462, "square", fontsize=12, color=bfs.TEXT, ha="left", va="center")
+            fig.add_artist(plt.matplotlib.patches.FancyArrowPatch((0.03, 0.505), (0.03, 0.42), transform=fig.transFigure, color=bfs.TEXT, zorder=5,
+                                                                 arrowstyle="-|>", mutation_scale=13, lw=1.5))
+            wave, mix = sites.combined(x, 0 * x, c[f])
+            ax = fig.add_axes([0.575, 0.135, 0.405, 0.60])
+            ax.plot(x * BOHR, mix, color=bfs.MUTED, lw=2, ls=(0, (4, 2)))
+            ax.fill_between(x * BOHR, wave ** 2, color=bfs.PURPLE, alpha=0.12, lw=0)
+            ax.plot(x * BOHR, wave ** 2, color=bfs.PURPLE, lw=2.8)
+            mid = len(x) // 2
+            ax.plot([0, 0], [0, 0.38], color=bfs.SPINE, lw=0.9, ls=(0, (2, 2)), zorder=0)
+            ax.plot(0, mix[mid], "o", color=bfs.MUTED, ms=6.5, mec="white", mew=0.8, zorder=6)
+            ax.plot(0, wave[mid] ** 2, "o", color=bfs.PURPLE, ms=8, mec="white", mew=0.8, zorder=7, clip_on=False)
+            ax.text(0, 0.385, rf"middle: {wave[mid] ** 2 / mix[mid]:.2f} $\times$ gray", color=bfs.PURPLE, fontsize=11.5, ha="center", va="bottom",
+                    path_effects=HALO, zorder=8)
+            ax.text(-1.55, 0.51, "waves added, then squared", color=bfs.PURPLE, fontsize=11.5, va="top")
+            ax.text(-1.55, 0.47, "probabilities added", color=bfs.MUTED, fontsize=11.5, va="top")
+            ax.set(xlim=(-1.6, 1.6), ylim=(0, 0.52), xticks=[-0.37, 0.37], xticklabels=["H", "H"], yticks=[])
+            frame(ax, "position along the line through both protons", "", "probability density of the electron")
+            ax.xaxis.label.set_fontsize(11)
+            cache[f] = canvas(fig)
+            plt.close(fig)
+        frames.append(cache[f])
+        times.append(3200 if f in (0, views - 1) else 90)
+    animate("qc_shared", frames, times, views - 1, quality=92)
+
+
+def bounce(folder):
+    """A particle that bounces between two walls: two opposite traveling waves and their sum."""
+    n, x = 36, np.linspace(0, 1, 300)
+    frames = []
+    for f in range(n):
+        fig = figure(7.2, 4.3)
+        ax = picture(fig, [0.17, 0.03, 0.47, 0.90], folder / f"bounce_{f:03d}.png")
+        at = spots(folder, "bounce", ax, f)
+        fig.text(0.40, 0.945, "wave in the box", fontsize=12.5, color=bfs.TEXT, ha="center", va="center")
+        fig.text(0.83, 0.945, "chance to find the electron", fontsize=12.5, color=bfs.TEXT, ha="center", va="center")
+        rows = (("right", "moving right", r"$e^{ikx}$", bfs.MUTED, 1 + 0 * x), ("left", "moving left", r"$-e^{-ikx}$", bfs.MUTED, 1 + 0 * x),
+                ("both", "sum", r"$2i\,\sin(kx)$", bfs.TEAL, 4 * np.sin(2 * np.pi * x) ** 2))
+        for key, label, formula, color, chance in rows:
+            y = fig.transFigure.inverted().transform(ax.transData.transform(at[key]))[1]
+            fig.text(0.165, y + 0.055, label, fontsize=12, color=color, ha="right", va="center")
+            fig.text(0.165, y - 0.015, formula, fontsize=13, color=color, ha="right", va="center")
+            small = fig.add_axes([0.70, y - 0.065, 0.26, 0.17 if key == "both" else 0.12])
+            small.fill_between(x, chance, color=color, alpha=0.18, lw=0)
+            small.plot(x, chance, color=color, lw=2.4)
+            small.set(xlim=(0, 1), ylim=(0, 4.4 if key == "both" else 3.1), xticks=[], yticks=[])
+            for side in ("top",):
+                small.spines[side].set_visible(False)
+            for side in ("left", "right"):
+                small.spines[side].set_color("#C9BCE6")
+                small.spines[side].set_linewidth(3)
+            small.spines["bottom"].set_color(bfs.SPINE)
+            if key == "right":
+                fig.text(0.125, y - 0.085, "$+$", fontsize=17, color=bfs.TEXT, ha="center", va="center")
+            if key == "left":
+                fig.text(0.125, y - 0.105, "$=$", fontsize=17, color=bfs.TEXT, ha="center", va="center")
+        for key, sign in (("right", 1), ("left", -1)):       # direction of motion
+            u, v = (at[key + "0"][0] + at[key][0]) / 2, at[key][1] - 105
+            arrow(ax, (u - 45 * sign, v), (u + 45 * sign, v), bfs.MUTED, lw=1.8)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    animate("qc_bounce", frames, [80] * n, 3, quality=90)
+
+
 def levels(folder):
-    """One electron in a box: a wave that starts at the left wall fits the right wall only at certain energies."""
+    """One electron in a box: a wave that starts at zero on the left wall misses zero on the right wall, except at certain energies."""
     colors = [bfs.PURPLE, bfs.TEAL, bfs.AMBER]
     energies, holds = sites.climb()
-    fine = np.linspace(0, 10.6, 600)
-    end = np.sin(np.pi * np.sqrt(fine))
+    fine = np.linspace(0, 9, 600)
+    x = np.linspace(0, 1, 80)
     frames, times = [], []
     for f, e in enumerate(energies):
-        fig = figure(7.2, 3.9)
-        fits = f in holds[:3]
+        fig = figure(7.2, 3.6)
+        fits, miss = f in holds, np.sin(np.pi * np.sqrt(e))
         color = colors[holds.index(f)] if fits else ROSE
-        ax = picture(fig, [0.055, 0.045, 0.54, 0.88], folder / f"levels_{f:03d}.png")
+        ax = picture(fig, [0.015, 0.05, 0.475, 0.76], folder / f"levels_{f:03d}.png")
         at = spots(folder, "levels", ax, f)
-        for k in range(1, 4):
-            ax.text(at[f"level{k}"][0] - 26, at[f"level{k}"][1], f"${k * k if k > 1 else ''}E_1$", ha="right", va="center", fontsize=12.5,
-                    color=colors[k - 1] if f >= holds[k - 1] else bfs.MUTED, clip_on=False)
-        for key, label in (("foot", "$0$"), ("far", "$L$")):
-            ax.text(at[key][0], at[key][1] + 16, label, ha="center", va="top", fontsize=12.5, color=bfs.MUTED, clip_on=False)
-        if f < holds[3]:
-            ax.plot(*at["end"], "o", color=color, ms=8, mec="white", mew=1, clip_on=False, zorder=6)
-        fig.text(0.02, 0.925, r"wave $\psi(x)$, drawn at its energy", fontsize=12, color=bfs.TEXT)
-        # Give the right panel the energy scale of the right wall, so that both panels can be read across.
-        step = (at["level3"][1] - at["level0"][1]) / 9
-        zero = at["far"][1] + step * 0.25 / 0.62
-        low, high = (fig.transFigure.inverted().transform(ax.transData.transform((0, zero + step * v)))[1] for v in (0, 10.6))
-        ax = fig.add_axes([0.68, low, 0.29, high - low])
-        ax.axvline(0, color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
-        ax.plot(end, fine, color=ROSE, lw=1.6, alpha=0.15)
-        ax.plot(end[fine <= e], fine[fine <= e], color=ROSE, lw=2.2)
+        for key, label in (("foot", "left wall"), ("far", "right wall")):
+            ax.text(at[key][0], at[key][1] + 14, label, ha="center", va="top", fontsize=11, color=bfs.MUTED, clip_on=False)
+        ax.text(at["start"][0] - 28, at["start"][1], "0", ha="right", va="center", fontsize=12, color=bfs.MUTED, clip_on=False)
+        fig.text(0.02, 0.90, rf"try the energy $E={e:.2f}\,E_1$", fontsize=13, color=bfs.TEXT, va="center")
+        u = at["end"][0]
+        ax.plot([u, u], [at["zero"][1], at["end"][1]], color=color, lw=4, solid_capstyle="butt", zorder=6, clip_on=False)
+        ax.plot(*at["end"], "o", color=color, ms=9, mec="white", mew=1, clip_on=False, zorder=7)
+        ax.text(u + 32, at["end"][1], "$\\psi(L)$" if not fits else "$\\psi(L)=0$\nit fits", ha="left", va="center", fontsize=12.5, color=color,
+                clip_on=False, path_effects=HALO)
+        # Same vertical scale as the render, so that the bar has the same length in both panels.
+        ax.apply_aspect()
+        inv = fig.transFigure.inverted()
+        zero, top = (inv.transform(ax.transData.transform(at[k]))[1] for k in ("zero", "top"))
+        unit = top - zero
+        ax = fig.add_axes([0.665, zero - 1.2 * unit, 0.315, 2.4 * unit])
+        ax.axhline(0, color=bfs.MUTED, lw=1, ls=(0, (4, 3)))
+        ax.plot(fine, np.sin(np.pi * np.sqrt(fine)), color=ROSE, lw=1.6, alpha=0.15)
+        seen = fine <= e
+        ax.plot(fine[seen], np.sin(np.pi * np.sqrt(fine[seen])), color=ROSE, lw=2.2)
+        ax.plot([e, e], [0, miss], color=color, lw=4, solid_capstyle="butt", zorder=6)
+        ax.plot(e, miss, "o", color=color, ms=9, mec="white", mew=1, zorder=7, clip_on=False)
         for k in range(3):
             if f >= holds[k]:
-                ax.plot(0, (k + 1) ** 2, "o", color=colors[k], ms=8, mec="white", mew=1, zorder=6)
-        if f < holds[3]:
-            ax.plot(np.sin(np.pi * np.sqrt(e)), e, "o", color=color, ms=8, mec="white", mew=1, zorder=7)
-        ax.set(xlim=(-1.15, 1.15), ylim=(0, 10.6), yticks=[], xticks=[0], xticklabels=["0"])
-        frame(ax, "height at the right wall")
-        ax.spines["left"].set_visible(False)
-        if fits:
-            fig.text(0.825, 0.925, "it fits", color=color, fontsize=13, ha="center")
+                ax.plot((k + 1) ** 2, 0, "o", color=colors[k], ms=9, mec="white", mew=1, zorder=8, clip_on=False)
+        ax.set(xlim=(0, 9.6), ylim=(-1.2, 1.2), xticks=[1, 4, 9], xticklabels=["$E_1$", "$4E_1$", "$9E_1$"], yticks=[0])
+        frame(ax, "energy that we try", "")
+        fig.text(0.635, 0.90, r"$\psi(L)$: miss at the right wall", fontsize=13, color=bfs.TEXT, va="center")
         frames.append(canvas(fig))
-        times.append(1300 if fits else 700 if f == 0 else 90)
+        times.append(1800 if fits else 1600 if f == 0 else 100)
         plt.close(fig)
-    times[-1] = 2600
-    animate("qc_box", frames, times, len(frames) - 1, quality=90)
+    times[-1] = 3000
+    # The still shows a wave that misses, because the bar is the point of the figure.
+    animate("qc_box", frames, times, (holds[0] + holds[1]) // 2 - 3, quality=92)
 
 
 def wells(folder):
@@ -186,13 +422,13 @@ def wells(folder):
 
 def filling(folder):
     """How the two electrons of H2 occupy the two lowest states, for opposite and for equal spins."""
-    fig = plt.figure(figsize=(7.2, 3.3))
-    for left, title, places, energy in ((0.02, "(a) opposite spins", ((0, -1), (0, 1)), r"$-1.17$ hartree: a bond"),
-                                        (0.52, "(b) same spin", ((0, 1), (1, 1)), r"$-0.78$ hartree: no bond")):
-        fig.text(left, 0.93, title, fontsize=12.5, color=bfs.TEXT)
-        for k, bottom in enumerate((0.14, 0.51)):
-            picture(fig, [left - 0.01, bottom, 0.27, 0.38], folder / f"state_h2_{k}_040.png")
-        ax = fig.add_axes([left + 0.27, 0.14, 0.17, 0.75])
+    fig = plt.figure(figsize=(7.2, 3.65))
+    for left, title, places, energies in ((0.02, "(a) opposite spins", ((0, -1), (0, 1)), (r"$-1.85$", r"$-1.17$")),
+                                        (0.52, "(b) same spin", ((0, 1), (1, 1)), (r"$-1.18$", r"$-0.78$"))):
+        fig.text(left, 0.935, title, fontsize=12.5, color=bfs.TEXT)
+        for k, bottom in enumerate((0.23, 0.56)):
+            picture(fig, [left - 0.01, bottom, 0.27, 0.34], folder / f"state_h2_{k}_040.png")
+        ax = fig.add_axes([left + 0.27, 0.23, 0.17, 0.67])
         ax.set(xlim=(0, 1), ylim=(0, 1))
         ax.axis("off")
         for k, y in enumerate((0.20, 0.69)):
@@ -201,7 +437,10 @@ def filling(folder):
             for x, spin in zip((0.34, 0.66) if len(here) == 2 else (0.5,), sorted(here, reverse=True)):
                 ax.annotate("", (x, y + 0.13 * spin), (x, y - 0.13 * spin), zorder=5,
                             arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.6", color=ROSE, lw=2.6, shrinkA=0, shrinkB=0))
-        fig.text(left + 0.22, 0.04, energy, fontsize=12, ha="center", color=bfs.TEXT)
+        # Independent electrons (orbital energies -1.284 and -0.612 plus 0.714 between the nuclei), then the exact energies.
+        for y, name, energy, color in ((0.135, "without repulsion:", energies[0], bfs.MUTED), (0.045, "with repulsion, exact:", energies[1], bfs.TEXT)):
+            fig.text(left + 0.245, y, name, fontsize=11.5, ha="right", color=color)
+            fig.text(left + 0.26, y, energy + " hartree", fontsize=11.5, color=color)
     save(fig, "qc_filling")
 
 
@@ -217,8 +456,8 @@ def two(folder):
         for key, label in (("x1", "$x_1$"), ("x2", "$x_2$")):
             ax.text(*at[key], label, ha="center", va="center", fontsize=14, color=bfs.TEXT, clip_on=False)
         if f >= 17:
-            fig.text(0.98, 0.03, "rose hill:\nelectron 1 right,\nelectron 2 left", ha="right", va="bottom", fontsize=10.5, color=ROSE)
-            fig.text(0.02, 0.88, "blue valley:\nelectron 1 left,\nelectron 2 right", va="top", fontsize=10.5, color=bfs.BLUE)
+            fig.text(0.98, 0.03, "rose hill:\nelectron 1 is\nfarther right", ha="right", va="bottom", fontsize=10.5, color=ROSE)
+            fig.text(0.02, 0.88, "blue valley:\nelectron 2 is\nfarther right", va="top", fontsize=10.5, color=bfs.BLUE)
         fig.text(0.02, 0.92, "product" if f == 0 else "determinant" if f >= 17 else "subtract the swapped copy", fontsize=13,
                  color=bfs.TEXT)
         fig.text(0.75, 0.92, r"$\Psi>0$", color=ROSE, fontsize=12.5)
@@ -451,8 +690,96 @@ def matrices(folder):
     save(fig, "qc_matrices")
 
 
-FIGURES = dict(bond=bond, levels=levels, wells=wells, filling=filling, atom=atom, two=two, pair=pair, curves=curves,
-               sphere=sphere, scf=scf, potential=potential, matrices=matrices)
+MATRIX = LinearSegmentedColormap.from_list("m", ["#7A53EC", "#C9B8FA", "#FFFFFF", "#F6CE8A", "#D08A1E"])
+
+
+def short(v):
+    """A number with two digits and no leading zero; numbers that round to zero lose their sign."""
+    return "0" if abs(v) < 0.005 else f"{v:.2f}".replace("0.", ".").replace("-", r"$-$")
+
+
+def overlaps(folder):
+    """The overlap of every pair of basis functions of H2, and why the diagonal alone is not enough."""
+    d = np.load(folder / "mixing.npz")
+    x, S, side, high = d["x"], d["S"][0], 0.134, 5.3
+    colors, names = [bfs.TEAL, bfs.TEAL, bfs.AMBER, bfs.AMBER], ["narrow", "wide", "narrow", "wide"]
+    fig = plt.figure(figsize=(7.2, high))
+    tall, x0, y0, gap = side * 7.2 / high, 0.125, 0.012, 0.007
+    fade = np.clip((3.5 - np.hypot(*np.meshgrid(x, x))) / 1.6, 0, 1)
+    ink = lambda c: LinearSegmentedColormap.from_list("ink", ["#FFFFFF", c])
+
+    def cloud(left, bottom, image, color, w, h, line):
+        ax = fig.add_axes([left, bottom, w, h])
+        ax.imshow(image ** 0.55, cmap=ink(color), vmin=0, vmax=0.95, extent=(x[0], x[-1], x[0], x[-1]), origin="lower", interpolation="bicubic", aspect="auto")
+        ax.plot([-0.7, 0.7], [0, 0], "o", color=DARK, ms=2.6)
+        ax.set(xticks=[], yticks=[], xlim=(-3.6, 3.6), ylim=(-3.6, 3.6))
+        for s in ax.spines.values():
+            s.set(color=line, linewidth=1.2)
+        return ax
+
+    fig.text(0.005, 0.968, "(a) every pair of functions, multiplied", fontsize=12.5, color=bfs.TEXT, va="center")
+    small = 0.6
+    for k in range(4):
+        head = d["plane"][..., k] * fade
+        left, bottom = x0 + k * (side + gap), y0 + (3 - k) * (tall + gap * 1.6)
+        top = y0 + 4 * (tall + gap * 1.6)
+        ax = cloud(left + side * (1 - small) / 2, top + 0.008, head, colors[k], side * small, tall * small, "white")
+        ax.set_title(names[k], fontsize=9.5, pad=1.5, color=colors[k])
+        ax = cloud(x0 - side * small - 0.004, bottom + tall * (1 - small) / 2, head, colors[k], side * small, tall * small, "white")
+        ax.set_ylabel(names[k], fontsize=9.5, labelpad=1.5, color=colors[k])
+        for j in range(4):
+            ax = cloud(x0 + j * (side + gap), bottom, d["products"][k, j], bfs.PURPLE, side, tall, bfs.PURPLE if j == k else "#DAD2EA")
+            ax.text(3.3, -3.25, f"{S[k, j]:.2f}", ha="right", va="bottom", fontsize=11, color=bfs.TEXT, path_effects=HALO)
+    ax = fig.add_axes([0.80, 0.115, 0.19, 0.68])
+    fig.text(0.735, 0.968, "(b) finding the electron", fontsize=12.5, color=bfs.TEXT, va="center")
+    alone = float(np.trace(d["share"]))
+    ax.bar([0, 1], [alone, alone], 0.62, color=bfs.PURPLE)
+    ax.bar([1], [1 - alone], 0.62, bottom=[alone], color="#C9B8FA")
+    ax.axhline(1, color=bfs.MUTED, lw=1, ls=(0, (4, 3)), zorder=0)
+    for at, v in ((0, alone), (1, alone)):
+        ax.text(at, alone / 2, f"{v:.2f}", ha="center", va="center", color="white", fontsize=11)
+    ax.text(1, alone + (1 - alone) / 2, f"{1 - alone:.2f}", ha="center", va="center", color=bfs.TEXT, fontsize=11)
+    ax.set(xlim=(-0.5, 1.5), ylim=(0, 1.12), xticks=[0, 1], xticklabels=["diagonal\nonly", "all\npairs"], yticks=[0, 0.5, 1])
+    frame(ax, "", "total probability")
+    save(fig, "qc_overlap")
+
+
+def mixing(folder):
+    """The four basis functions of H2 turn into its orbitals while S becomes the identity and F becomes diagonal."""
+    d = np.load(folder / "mixing.npz")
+    n, frames = len(d["T"]), []
+    for step in range(n):
+        fig = figure(7.2, 4.3)
+        stage = 1 if step == 0 else 2 if step <= 10 else 3
+        title = {1: "1. Functions on the atoms: they overlap", 2: r"2. Remove the overlaps: $\mathbf{S}$ becomes the identity",
+                 3: r"3. Rotate the functions: $\mathbf{F}$ becomes diagonal"}[stage]
+        fig.text(0.012, 0.955, title, fontsize=13, color=bfs.TEXT, va="center")
+        for k in range(4):
+            left, own = 0.005 + 0.2485 * k, bfs.PURPLE if step == n - 1 else bfs.TEXT
+            picture(fig, [left, 0.63, 0.245, 0.28], folder / f"mixing_{k * n + step:03d}.png", (0.06, 0.94, 0.03, 0.97))
+            label = rf"{k + 1}: ${d['eps'][k]:.2f}$ hartree" if step == n - 1 else f"{k + 1}"
+            fig.text(left + 0.1225, 0.615, label, fontsize=11.5, color=own, ha="center", va="center")
+        for x0, name, M in ((0.135, "S", d["S"][step]), (0.605, "F", d["F"][step])):
+            w, h = 0.30, 0.50
+            ax = fig.add_axes([x0, 0.02, w, h])
+            ax.imshow(M, cmap=MATRIX, norm=TwoSlopeNorm(0, -1.2, 1.2), aspect="auto")
+            for (i, j), v in np.ndenumerate(M):
+                ax.text(j, i, short(v), ha="center", va="center", fontsize=11, color=bfs.TEXT if abs(v) >= 0.005 else "#B7AEC6")
+            ax.set(xticks=range(4), yticks=range(4), xticklabels=range(1, 5), yticklabels=range(1, 5))
+            ax.xaxis.tick_top()
+            ax.tick_params(length=0, pad=2, labelsize=10, colors=bfs.MUTED)
+            for s in ax.spines.values():
+                s.set_color(bfs.SPINE)
+            fig.text(x0 - 0.055, 0.02 + h / 2, rf"$\mathbf{{{name}}}$", fontsize=17, color=bfs.TEXT, ha="center", va="center")
+        frames.append(canvas(fig))
+        plt.close(fig)
+    times = [90] * n
+    times[0], times[10], times[-1] = 3000, 3000, 4500
+    animate("qc_mixing", frames, times, n - 1, quality=90)
+
+
+FIGURES = dict(bond=bond, shots=shots, applied=applied, clamped=clamped, shared=shared, bounce=bounce, levels=levels, wells=wells, filling=filling, atom=atom, two=two, pair=pair, curves=curves,
+               sphere=sphere, scf=scf, potential=potential, matrices=matrices, overlaps=overlaps, mixing=mixing)
 
 if __name__ == "__main__":
     for name in sys.argv[2:] or FIGURES:

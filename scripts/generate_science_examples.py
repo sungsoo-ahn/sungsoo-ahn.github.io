@@ -109,14 +109,15 @@ def surfaces():
     save("ec_sites", 300)
 
 
-def paths(shared):
+def paths(name, via_a, via_b):
+    """Draw the ticket example, with via_a and via_b tickets on the routes to x₂."""
     # Width is proportional to flow. A moving dash shows forward direction.
     for x, y, u, v, n, c in [
-        (68, 175, 303, 85, 5 if shared else 6, violet),
-        (68, 175, 303, 265, 2 if shared else 1, teal),
+        (68, 175, 303, 85, 4 + via_a, violet),
+        (68, 175, 303, 265, via_b + 1, teal),
         (303, 85, 561, 55, 4, violet),
-        (303, 85, 561, 175, 1 if shared else 2, violet),
-        (303, 265, 561, 175, 1 if shared else 0, teal),
+        (303, 85, 561, 175, via_a, violet),
+        (303, 265, 561, 175, via_b, teal),
         (303, 265, 561, 295, 1, teal),
     ]:
         if not n:
@@ -127,7 +128,7 @@ def paths(shared):
         )
         label((x + u) / 2, (y + v) / 2 - 13 - 4 * n, str(n), c)
     for x, y, title in [
-        (68, 175, "7"),
+        (68, 175, str(5 + via_a + via_b)),
         (303, 85, "A"),
         (303, 265, "B"),
         (561, 55, "x₁"),
@@ -138,14 +139,16 @@ def paths(shared):
             f'<circle cx="{x}" cy="{y}" r="29" fill="white" stroke="{ink}" stroke-width="3"/>'
         )
         label(x, y + 8, title)
-    for y, n in [(55, 4), (175, 2), (295, 1)]:
-        label(650, y + 8, str(n))
-    save("gfn_seven" if shared else "gfn_tree", 350)
+    for y, n, target in [(55, 4, 4), (175, via_a + via_b, 2), (295, 1, 1)]:
+        # Rose marks a count that differs from the target weight.
+        label(650, y + 8, str(n), ink if n == target else colors["r"])
+    save(name, 350)
 
 
 if __name__ == "__main__":
     lattices()
     pores()
     surfaces()
-    paths(False)
-    paths(True)
+    paths("gfn_tree", 2, 0)
+    paths("gfn_soft", 2, 2)  # Soft RL gives both routes the full weight.
+    paths("gfn_seven", 1, 1)

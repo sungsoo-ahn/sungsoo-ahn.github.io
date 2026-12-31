@@ -40,8 +40,10 @@
 <rect x="133" y="201" width="22" height="21" rx="4" fill="#7A53EC"/>
 <rect x="159" y="201" width="22" height="21" rx="4" fill="#E4DDEC"/>
 <rect x="185" y="201" width="22" height="21" rx="4" fill="#C8BBD8"/>
-<path d="M218 161L246.0 161.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
-<path d="M258 161l-18.0 10.0l0.0 -20.0Z" fill="#7A53EC"/>
+<path d="M237 161L220.0 161.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<path d="M208 161l18.0 -10.000000000000002l2.4492935982947065e-15 20.0Z" fill="#7A53EC"/>
+<path d="M237 161L254.0 161.0" stroke="#7A53EC" stroke-width="6" stroke-linecap="round"/>
+<path d="M266 161l-18.0 10.0l0.0 -20.0Z" fill="#7A53EC"/>
 <text x="360" y="44" fill="#231533" style="font-size:24px">Residue pairs</text>
 <rect x="278" y="77" width="21" height="21" rx="4" fill="#C8BBD8"/>
 <rect x="302" y="77" width="21" height="21" rx="4" fill="#C8BBD8"/>
@@ -49,7 +51,7 @@
 <rect x="350" y="77" width="21" height="21" rx="4" fill="#F2EDFF"/>
 <rect x="374" y="77" width="21" height="21" rx="4" fill="#F2EDFF"/>
 <rect x="398" y="77" width="21" height="21" rx="4" fill="#F2EDFF"/>
-<rect x="422" y="77" width="21" height="21" rx="4" fill="#16877F"/>
+<rect x="422" y="77" width="21" height="21" rx="4" fill="#F2EDFF"/>
 <rect x="278" y="101" width="21" height="21" rx="4" fill="#C8BBD8"/>
 <rect x="302" y="101" width="21" height="21" rx="4" fill="#C8BBD8"/>
 <rect x="326" y="101" width="21" height="21" rx="4" fill="#C8BBD8"/>
@@ -85,7 +87,7 @@
 <rect x="374" y="197" width="21" height="21" rx="4" fill="#C8BBD8"/>
 <rect x="398" y="197" width="21" height="21" rx="4" fill="#C8BBD8"/>
 <rect x="422" y="197" width="21" height="21" rx="4" fill="#C8BBD8"/>
-<rect x="278" y="221" width="21" height="21" rx="4" fill="#16877F"/>
+<rect x="278" y="221" width="21" height="21" rx="4" fill="#F2EDFF"/>
 <rect x="302" y="221" width="21" height="21" rx="4" fill="#F2EDFF"/>
 <rect x="326" y="221" width="21" height="21" rx="4" fill="#F2EDFF"/>
 <rect x="350" y="221" width="21" height="21" rx="4" fill="#F2EDFF"/>

@@ -4,6 +4,7 @@
     python scripts/adsorption_mof5.py DATA_DIR gcmc        # isotherm and density fields
     python scripts/adsorption_mof5.py DATA_DIR dft
     python scripts/adsorption_mof5.py DATA_DIR movie       # one chain with slowly rising pressure
+    python scripts/adsorption_mof5.py DATA_DIR routes      # 65 bar: snapshots and DFT steps (needs the others)
 
 Structure: Eddaoudi et al., Science 295, 469 (2002), space group Fm-3m, a = 25.832 A, rigid.
 Force field: Lennard-Jones, Dubbeldam et al., Angew. Chem. Int. Ed. 46, 4496 (2007), with
@@ -326,6 +327,50 @@ def dft(folder):
                         rho_ideal=np.array(ideal, np.float32), u=u.astype(np.float32))
 
 
+def snapshot(job):
+    """One more configuration at the same pressure: continue the chain of the movie with another seed."""
+    x, p, seed = job
+    kinds, atoms = framework()
+    e, s = mixed(kinds, METHANE)
+    return gcmc(peng_robinson(p)[0], 600_000, 599_000, 200, seed, atoms, e, s, A, x, 8)[3]
+
+
+def routes(folder, p=65, count=6):
+    """Both methods at one pressure: separate snapshots, and the density after some steps of the solver."""
+    d, g, m = np.load(folder / "dft.npz"), np.load(folder / "gcmc.npz"), np.load(folder / "movie.npz")
+    x = m["pos"][np.abs(m["p"] - p).argmin()]
+    x = x[~np.isnan(x[:, 0])]
+    with ProcessPoolExecutor(3) as pool:
+        shots = list(pool.map(snapshot, [(x, p, 100 + i) for i in range(count)]))
+    pos = np.full((count, 200, 3), np.nan)
+    for i, s in enumerate(shots):
+        pos[i, :len(s)] = s
+    u, fun, volume = d["u"].astype(float), Functional(), (A / GRID) ** 3
+    rb = peng_robinson(p)[1]
+    ideal = np.log(rb) + fun.bulk(rb) - u
+    rho = np.minimum(np.exp(ideal), 0.01)
+    c, mix, kept, n = fun.derivative(rho), 0.06, [rho], [rho.sum() * volume]
+    for _ in range(400):
+        step = ideal - c - np.log(rho)
+        if (np.abs(step) * rho).max() / rho.max() < 1e-3:
+            break
+        trial = rho * np.exp(mix * np.clip(step, -2, 2))
+        c_new = fun.derivative(trial)
+        if fun.packing > 0.97:
+            mix /= 2
+            continue
+        rho, c, mix = trial, c_new, min(mix * 1.03, 0.15)
+        kept.append(rho)
+        n.append(rho.sum() * volume)
+    k, last = list(g["p"]).index(p), len(kept) - 1
+    pick = sorted({0, *[i for i in (2, 5, 10, 15, 20, 30, 40, 60) if i < last], last})
+    print("molecules in the snapshots", [len(s) for s in shots], "average of the full run", g["n"][k])
+    print("steps", pick, "uptake", np.round([n[i] for i in pick], 1), "isotherm run", d["n"][k])
+    np.savez_compressed(folder / "routes.npz", pos=pos, steps=pick, uptake=[n[i] for i in pick],
+                        rho_steps=np.array([kept[i] for i in pick], np.float32), rho_gcmc=g["rho"][k], n_gcmc=g["n"][k],
+                        atoms=m["atoms"], kinds=m["kinds"], a=A)
+
+
 def test_functional():
     """The derivative must match a uniform fluid, and the hard-sphere part Carnahan-Starling."""
     fun = Functional()
@@ -340,5 +385,5 @@ def test_functional():
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     jobs = {"check": lambda: (check(), test_functional()), "gcmc": lambda: isotherm(out), "dft": lambda: dft(out),
-            "movie": lambda: movie(out)}
+            "movie": lambda: movie(out), "routes": lambda: routes(out)}
     jobs[sys.argv[2]]()

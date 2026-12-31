@@ -1,8 +1,10 @@
 """Render the simulated alanine dipeptide as balls and sticks.
 
-    blender -b --factory-startup -P scripts/render_alanine_dipeptide.py -- DATA_DIR [FRAME ...]
+    blender -b --factory-startup -P scripts/render_alanine_dipeptide.py -- DATA_DIR [--routes | --straight] [FRAME ...]
 
-Reads DATA_DIR/ala_movie.npz (aligned snapshots of a metadynamics run). The two rotatable
+Reads DATA_DIR/ala_movie.npz (aligned snapshots of a metadynamics run), or with --routes
+DATA_DIR/ala_routes.npz (two ways to change the shape, from alanine_routes.py). --straight renders
+only the first route, without coloring the two bonds. The two rotatable
 backbone bonds are colored: teal for phi, amber for psi.
 """
 
@@ -14,9 +16,13 @@ import numpy as np
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
-OUT = Path(args[0])
-d = np.load(OUT / "ala_movie.npz")
+OUT = Path(args.pop(0))
+NAME = "route" if "--routes" in args else "straight" if "--straight" in args else "ala"
+args = [a for a in args if not a.startswith("--")]
+d = np.load(OUT / ("ala_movie.npz" if NAME == "ala" else "ala_routes.npz"))
 XYZ, BONDS, EL = d["xyz"], d["bonds"], d["elements"]
+if NAME == "straight":
+    XYZ = XYZ[:len(XYZ) // 2]
 PHI, PSI = tuple(sorted(d["iphi"][1:3])), tuple(sorted(d["ipsi"][1:3]))
 
 
@@ -48,11 +54,12 @@ for e in EL:
     balls.append(bpy.context.object)
 for i, j in BONDS:
     key = tuple(sorted((i, j)))
-    r = 0.19 if key in (PHI, PSI) else 0.11
+    colored = NAME != "straight" and key in (PHI, PSI)
+    r = 0.19 if colored else 0.11
     bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=1, vertices=32)
     bpy.ops.object.shade_smooth()
     ob = bpy.context.object
-    ob.data.materials.append(teal if key == PHI else amber if key == PSI else grey)
+    ob.data.materials.append((teal if key == PHI else amber) if colored else grey)
     ob.rotation_mode = "QUATERNION"
     sticks.append(ob)
 
@@ -100,7 +107,7 @@ sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
 
-for f in ([int(a) for a in args[1:]] or range(len(XYZ))):
+for f in ([int(a) for a in args] or range(len(XYZ))):
     x = XYZ[f]
     for ob, p in zip(balls, x):
         ob.location = p
@@ -108,5 +115,5 @@ for f in ([int(a) for a in args[1:]] or range(len(XYZ))):
         v = Vector(x[j] - x[i])
         ob.location, ob.scale = (x[i] + x[j]) / 2, (1, 1, v.length)
         ob.rotation_quaternion = v.to_track_quat("Z", "Y")
-    sc.render.filepath = str(OUT / f"ala_{f:03d}.png")
+    sc.render.filepath = str(OUT / f"{NAME}_{f:03d}.png")
     bpy.ops.render.render(write_still=True)

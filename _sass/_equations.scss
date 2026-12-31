@@ -1,0 +1,95 @@
+// Annotated display equations. See assets/js/equation-notes.js.
+
+@mixin equation-colors($colors) {
+  @each $name, $color in $colors {
+    .eqn-#{$name} {
+      --eqn-color: #{$color};
+    }
+  }
+}
+
+// The figure accents of docs/palette.md.
+@include equation-colors(
+  (
+    "gray": #665a75,
+    "purple": #7a53ec,
+    "indigo": #5f6ed8,
+    "teal": #16877f,
+    "amber": #a5660f,
+    "rose": #c7506b,
+    "green": #3c8f63,
+  )
+);
+
+html[data-theme="dark"] {
+  @include equation-colors(
+    (
+      "gray": #b9abc8,
+      "purple": #b896ff,
+      "indigo": #9aa6ff,
+      "teal": #4fc3b8,
+      "amber": #e2ac55,
+      "rose": #ee8aa0,
+      "green": #74c99a,
+    )
+  );
+}
+
+.eqn-annotated {
+  padding-top: 6px;
+
+  // The shading sits behind the symbols.
+  mjx-math {
+    isolation: isolate;
+    position: relative;
+  }
+}
+
+.eqn-marks {
+  height: 1px;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 1px;
+  z-index: -1;
+}
+
+.eqn-fill {
+  fill: var(--eqn-color);
+  opacity: 0.16;
+
+  // An opaque tint keeps its color on top of the definition and lemma boxes.
+  @supports (fill: color-mix(in srgb, red 16%, white)) {
+    fill: color-mix(in srgb, var(--eqn-color) 16%, var(--global-bg-color));
+    opacity: 1;
+  }
+}
+
+.eqn-line {
+  fill: none;
+  stroke: var(--eqn-color);
+  stroke-width: 1px;
+}
+
+.eqn-tip {
+  fill: var(--eqn-color);
+}
+
+.eqn-label {
+  color: var(--eqn-color);
+  font-size: 76%;
+  left: 0;
+  position: absolute !important;
+  top: 0;
+  white-space: nowrap;
+}
+
+@media print {
+  .eqn-fill,
+  .eqn-line,
+  .eqn-tip {
+    print-color-adjust: exact;
+  }
+}

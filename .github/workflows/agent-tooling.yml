@@ -12,6 +12,8 @@ on:
       - "scripts/preview_figure_quality.py"
       - "tests/test_validate_agent_hygiene.py"
       - "tests/test_blog_figure_style.py"
+      - "scripts/check_blog_draft.py"
+      - "tests/test_check_blog_draft.py"
       - ".github/workflows/agent-tooling.yml"
   push:
     branches: [main]
@@ -25,6 +27,8 @@ on:
       - "scripts/preview_figure_quality.py"
       - "tests/test_validate_agent_hygiene.py"
       - "tests/test_blog_figure_style.py"
+      - "scripts/check_blog_draft.py"
+      - "tests/test_check_blog_draft.py"
       - ".github/workflows/agent-tooling.yml"
   workflow_dispatch:
 
@@ -49,6 +53,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_validate_agent_hygiene.py'
           python -m unittest discover -s tests -p 'test_blog_figure_style.py'
+          python -m unittest discover -s tests -p 'test_check_blog_draft.py'
       - name: Generate visual review examples
         run: python scripts/preview_figure_quality.py --output-dir "$RUNNER_TEMP/figure-quality"
       - name: Keep rendered examples for review
