@@ -186,13 +186,13 @@ def wells(folder):
 
 def filling(folder):
     """How the two electrons of H2 occupy the two lowest states, for opposite and for equal spins."""
-    fig = plt.figure(figsize=(7.2, 3.3))
-    for left, title, places, energy in ((0.02, "(a) opposite spins", ((0, -1), (0, 1)), r"$-1.17$ hartree: a bond"),
-                                        (0.52, "(b) same spin", ((0, 1), (1, 1)), r"$-0.78$ hartree: no bond")):
-        fig.text(left, 0.93, title, fontsize=12.5, color=bfs.TEXT)
-        for k, bottom in enumerate((0.14, 0.51)):
-            picture(fig, [left - 0.01, bottom, 0.27, 0.38], folder / f"state_h2_{k}_040.png")
-        ax = fig.add_axes([left + 0.27, 0.14, 0.17, 0.75])
+    fig = plt.figure(figsize=(7.2, 3.65))
+    for left, title, places, energies in ((0.02, "(a) opposite spins", ((0, -1), (0, 1)), (r"$-1.85$", r"$-1.17$")),
+                                        (0.52, "(b) same spin", ((0, 1), (1, 1)), (r"$-1.18$", r"$-0.78$"))):
+        fig.text(left, 0.935, title, fontsize=12.5, color=bfs.TEXT)
+        for k, bottom in enumerate((0.23, 0.56)):
+            picture(fig, [left - 0.01, bottom, 0.27, 0.34], folder / f"state_h2_{k}_040.png")
+        ax = fig.add_axes([left + 0.27, 0.23, 0.17, 0.67])
         ax.set(xlim=(0, 1), ylim=(0, 1))
         ax.axis("off")
         for k, y in enumerate((0.20, 0.69)):
@@ -201,7 +201,10 @@ def filling(folder):
             for x, spin in zip((0.34, 0.66) if len(here) == 2 else (0.5,), sorted(here, reverse=True)):
                 ax.annotate("", (x, y + 0.13 * spin), (x, y - 0.13 * spin), zorder=5,
                             arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.6", color=ROSE, lw=2.6, shrinkA=0, shrinkB=0))
-        fig.text(left + 0.22, 0.04, energy, fontsize=12, ha="center", color=bfs.TEXT)
+        # Independent electrons (orbital energies -1.284 and -0.612 plus 0.714 between the nuclei), then the exact energies.
+        for y, name, energy, color in ((0.135, "without repulsion:", energies[0], bfs.MUTED), (0.045, "with repulsion, exact:", energies[1], bfs.TEXT)):
+            fig.text(left + 0.245, y, name, fontsize=11.5, ha="right", color=color)
+            fig.text(left + 0.26, y, energy + " hartree", fontsize=11.5, color=color)
     save(fig, "qc_filling")
 
 
@@ -217,8 +220,8 @@ def two(folder):
         for key, label in (("x1", "$x_1$"), ("x2", "$x_2$")):
             ax.text(*at[key], label, ha="center", va="center", fontsize=14, color=bfs.TEXT, clip_on=False)
         if f >= 17:
-            fig.text(0.98, 0.03, "rose hill:\nelectron 1 right,\nelectron 2 left", ha="right", va="bottom", fontsize=10.5, color=ROSE)
-            fig.text(0.02, 0.88, "blue valley:\nelectron 1 left,\nelectron 2 right", va="top", fontsize=10.5, color=bfs.BLUE)
+            fig.text(0.98, 0.03, "rose hill:\nelectron 1 is\nfarther right", ha="right", va="bottom", fontsize=10.5, color=ROSE)
+            fig.text(0.02, 0.88, "blue valley:\nelectron 2 is\nfarther right", va="top", fontsize=10.5, color=bfs.BLUE)
         fig.text(0.02, 0.92, "product" if f == 0 else "determinant" if f >= 17 else "subtract the swapped copy", fontsize=13,
                  color=bfs.TEXT)
         fig.text(0.75, 0.92, r"$\Psi>0$", color=ROSE, fontsize=12.5)

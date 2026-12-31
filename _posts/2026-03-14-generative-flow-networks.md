@@ -2,7 +2,7 @@
 layout: post
 title: "Generative Flow Networks"
 date: 2026-03-14
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 description: "Why two ways to build the same object can bias a sampler, and how GFlowNets divide probability among paths."
 post_type: tutorial
 selected: true
@@ -55,7 +55,7 @@ $$
 
 This is the main idea behind **Generative Flow Networks** (GFlowNets, <span id="cite-bengio2021"></span>[Bengio et al., 2021](#ref-bengio2021)). We would like to learn the local transition probabilities such that the resulting marginal distribution over the terminal objects coincides with the target distribution. Of course, in the molecular generation example, we cannot explicitly enumerate all possible molecules and assign tickets to them. How do we train the model in this case?
 
-From here on, $$R(x)$$ denotes a **log reward**, so the positive target weight is $$w(x)=\exp R(x)$$. Log rewards 4 and 2 give a probability ratio $$e^4/e^2\approx 7.4$$. This differs from assigning positive weights 4 and 2, which gives a ratio of 2. The distinction matters in the worked examples above.
+Before we discuss this, we need to decide how to turn a reward into a weight. A score such as a binding energy can be negative, whereas a weight has to be positive. From here on, $$R(x)$$ therefore denotes a **log reward**, and the positive target weight is $$w(x)=\exp R(x)$$. Note that adding a constant to all the scores leaves the probabilities unchanged. In the ticket example, the numbers 4, 2, and 1 are the weights $$w(x)$$, not the log rewards. Log rewards 4 and 2 would give a probability ratio $$e^4/e^2\approx 7.4$$ instead of 2.
 
 ## Part I: The Goal
 
@@ -74,11 +74,11 @@ In the above example, we can evaluate $$R(x)$$ for a given molecule $$x$$ by run
 
 ### Amortized Sampling
 
-MCMC methods such as Metropolis-Hastings, Langevin dynamics, and HMC can sample from $$p^*(x)$$ without knowing $$Z$$, but each run produces a single correlated chain of samples. When we need repeated samples from the same distribution, or from many related distributions, rerunning MCMC from scratch is wasteful.
+The standard way to sample from $$p^*(x)$$ without knowing $$Z$$ is Markov chain Monte Carlo (MCMC), e.g., Metropolis-Hastings, Langevin dynamics, or HMC. However, each run produces a single correlated chain of samples. When we need repeated samples from the same distribution, or from many related distributions, rerunning MCMC from scratch is wasteful.
 
 GFlowNets amortize sampling by training a forward policy that constructs a fresh object through a sequence of decisions. Each decision usually requires a network evaluation; it is not a single forward pass for the whole object. Independent construction trajectories can be batched, and the training cost can pay off when many samples from the same target are needed.
 
-Unlike an MCMC chain, the learned policy does not automatically preserve the target distribution. Its sampling accuracy depends on training, exploration, and model capacity.
+There is a price for this. Unlike an MCMC chain, the learned policy does not automatically preserve the target distribution. Its sampling accuracy depends on training, exploration, and model capacity.
 
 ### Why Not RL?
 
@@ -90,7 +90,7 @@ How about maximum entropy RL? Adding an entropy regularizer encourages the polic
 
 ### DAG of States
 
-Suppose we start with a benzene ring and attach two groups on opposite sides of the ring. At each step we choose either a hydroxyl group (–OH) or a methyl group (–CH₃). How many different molecules can we make?
+In the ticket example, the difficulty came from an object with two construction routes. Does this happen when we build an actual molecule? Suppose we start with a benzene ring and attach two groups on opposite sides of the ring. At each step we choose either a hydroxyl group (–OH) or a methyl group (–CH₃). How many different molecules can we make?
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_dag_molecules.svg" alt="Benzene branches to phenol or toluene. Both lead to p-cresol. Phenol can also give hydroquinone, and toluene can also give p-xylene." class="img-fluid mx-auto d-block" zoomable=true caption="The purple path adds –OH first and the teal path adds –CH₃ first. Both end at p-cresol. This example illustrates the construction process in <a href='https://jmlr.org/papers/v24/22-0364.html'>Bengio et al. (2023)</a>." %}
 
@@ -106,7 +106,7 @@ A GFlowNet represents this construction process as a **directed acyclic graph (D
 
 ### Forward Policy
 
-The forward policy $$p_\mathrm{F}(s_t \mid s_{t-1})$$ is a learned distribution over next states given the current state — a neural network that looks at the current partial object and decides what to add next. A trajectory $$\tau = (s_0, s_1, \ldots, s_T = x)$$ is a complete path from the initial state to a terminal state. Its probability is the product of all transition probabilities along the path:
+To generate a molecule, we start from $$s_0$$ and need a rule for choosing an arrow at each state. This rule is the forward policy $$p_\mathrm{F}(s_t \mid s_{t-1})$$, a neural network that looks at the current partial object and decides what to add next. A trajectory $$\tau = (s_0, s_1, \ldots, s_T = x)$$ is a complete path from the initial state to a terminal state. Its probability is the product of all transition probabilities along the path:
 
 $$p_\mathrm{F}(\tau) = \prod_{t=1}^{T} p_\mathrm{F}(s_t \mid s_{t-1})$$
 
@@ -130,9 +130,9 @@ How do we construct such a target distribution over trajectories?
 
 To define a target distribution over trajectories, we need a way to decompose each terminal object $$x$$ into a trajectory. The backward policy $$p_\mathrm{B}(s_{t-1} \mid s_t)$$ does this: given a state, it assigns probabilities to its parent states in the DAG. In the ticket example, it decides how the two tickets of the middle object are divided between A and B. Starting from a terminal state $$x$$ and repeatedly sampling parents, we trace a path back to the initial state $$s_0$$ — a trajectory in reverse.
 
-For a set of ten distinct elements assembled in any order, a backward policy can remove one element uniformly at each step. Each of the $$10!$$ possible histories then has probability $$1/10!$$. For a general graph, the histories need not be equally likely. What matters is that their probabilities sum to one.
+For example, consider a set of ten distinct elements assembled in any order. A backward policy can remove one element uniformly at each step. Each of the $$10!$$ possible histories then has probability $$1/10!$$. For a general graph, the histories need not be equally likely. What matters is that their probabilities sum to one.
 
-Write $$p_\mathrm{B}(\tau\mid x)$$ for the product of backward transition probabilities. On a finite DAG with a unique source, every sequence of parent choices ends there. Consequently,
+Does this always hold? Write $$p_\mathrm{B}(\tau\mid x)$$ for the product of backward transition probabilities. On a finite DAG with a unique source, every sequence of parent choices ends there. Consequently,
 
 $$
 \sum_{\tau\in\mathcal T(x)}p_\mathrm{B}(\tau\mid x)=1.
@@ -177,7 +177,7 @@ Here $$Z_\theta$$ is a trainable scalar, the model's estimate of the partition f
 
 ### Trajectory Balance (TB)
 
-The trajectory balance objective (<span id="cite-malkin2022"></span>[Malkin et al., 2022](#ref-malkin2022)) directly enforces the flow-matching condition for complete trajectories. If $$f_\mathrm{F}(\tau) = f_\mathrm{B}(\tau)$$, then $$\log(f_\mathrm{F} / f_\mathrm{B}) = 0$$. Squaring this log-ratio gives a loss that is zero when the flows match and positive otherwise:
+The trajectory balance objective (<span id="cite-malkin2022"></span>[Malkin et al., 2022](#ref-malkin2022)) directly enforces the equality $$f_\mathrm{F}(\tau) = f_\mathrm{B}(\tau)$$ for complete trajectories. If the equality holds, then $$\log(f_\mathrm{F} / f_\mathrm{B}) = 0$$. Squaring this log-ratio gives a loss that is zero when the flows match and positive otherwise:
 
 > **Trajectory Balance.** For a trajectory $$\tau = (s_0, \ldots, s_T = x)$$:
 >
@@ -206,20 +206,22 @@ For the path through A to the middle object, the two sides agree because $$7(5/7
 
 ### Detailed Balance (DB)
 
-TB applies to entire trajectories, which can be long. The detailed balance objective (<span id="cite-bengio2023"></span>[Bengio et al., 2023](#ref-bengio2023); <span id="cite-deleu2022"></span>[Deleu et al., 2022](#ref-deleu2022)) breaks this into individual transitions, one edge at a time. The idea comes from detailed balance in Markov chain theory: in a reversible chain at equilibrium, probability flux along each edge must be equal in both directions.
+TB applies to entire trajectories, which can be long. Can we impose a condition on a single transition instead? The detailed balance objective (<span id="cite-bengio2023"></span>[Bengio et al., 2023](#ref-bengio2023); <span id="cite-deleu2022"></span>[Deleu et al., 2022](#ref-deleu2022)) does this, one edge at a time. The idea comes from detailed balance in Markov chain theory: in a reversible chain at equilibrium, probability flux along each edge must be equal in both directions.
 
 > **Detailed Balance.** Write $$u=s_{t-1}$$ and $$v=s_t$$ for the two ends of an edge.
 >
 > $$\mathcal L_\mathrm{DB}(u,v)=\left(\log\frac{f_\theta(u)\,p_\mathrm{F}(v\mid u)}{f_\theta(v)\,p_\mathrm{B}(u\mid v)}\right)^2$$
 >
-> where $$f_\theta(s)$$ is a learned state flow — the total flow through state $$s$$. Boundary conditions: $$f_\theta(s_0) = Z_\theta$$ and $$f_\theta(x) = \exp R(x)$$ for terminal states.
+> where $$f_\theta(s)$$ is a learned state flow — the total flow through state $$s$$. At the terminal states, it is fixed by the reward, $$f_\theta(x) = \exp R(x)$$. At the initial state, it is trainable and plays the role of the partition function, $$f_\theta(s_0) = Z_\theta$$.
 {: .block-definition }
 
-DB provides local credit assignment: each transition gets its own loss signal, so early transitions receive direct feedback rather than waiting for the terminal reward. The trade-off is that the model must learn the state flow function $$f_\theta(s)$$, an additional neural network that estimates how much total flow passes through each intermediate state.
-
-On the edge from A to the middle object, the flow computed from either end is $$5(1/5)=2(1/2)$$. The diagram shows both calculations. For comparison, an edge with forward probability 2/5 from a state of flow five would carry two units. If its child has no other parent, the backward probability is one and the child’s flow is two.
+In the ticket example, the state flow of A is five. On the edge from A to the middle object, the flow computed from either end is $$5(1/5)=2(1/2)=1$$, as shown in the diagram below. On the edge from A to $$x_1$$, it is $$5(4/5)=4\cdot 1$$, since $$x_1$$ has no other parent.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/gflownet/fig_detailed_balance.svg" alt="The edge from s₁ to x₂ carries one unit, computed as five times one fifth or two times one half." class="img-fluid mx-auto d-block" zoomable=true caption="The same edge viewed from each end. One fifth of the five units leaving s₁ goes to x₂. Looking backward, half of the two units arriving at x₂ came from s₁. Both calculations give one unit." %}
+
+Each transition now has its own loss, so we can train on a single edge without waiting for the complete trajectory. What do we lose? First, the model must learn the state flow $$f_\theta(s)$$, an additional neural network that estimates how much total flow passes through each intermediate state. Second, the reward appears only in the loss of the last edge. An earlier edge compares two outputs of the network, so the information about the reward has to travel backward, one edge at a time.
+
+For example, suppose that the model believes $$Z_\theta=14$$ and $$f_\theta(\mathrm{A})=f_\theta(\mathrm{B})=7$$ and chooses A with probability $$1/2$$. Both edges leaving the initial state have zero loss, since $$14(1/2)=7\cdot 1$$, even though the correct flows are 7, 5, and 2. Only the edges into the terminal objects reveal the mistake. In TB, by contrast, the first decision and the reward appear in the same residual.
 
 ### Sub-Trajectory Balance (SubTB)
 
@@ -234,17 +236,21 @@ TB enforces balance over the full trajectory (a global residual); DB enforces ba
 > Here $$f_\theta(s)$$ is the learned state flow. Setting $$\ell = 1$$ recovers DB; setting $$i = 0$$, $$\ell = T$$, and using the boundary conditions $$f_\theta(s_0) = Z_\theta$$, $$f_\theta(x) = \exp R(x)$$ recovers TB.
 {: .block-definition }
 
-To see the cancellation, multiply the detailed balance equations along a segment. Every internal state flow appears on both sides. Only the two endpoint flows remain. For a complete path, the boundary conditions are $$f_\theta(s_0)=Z_\theta$$ and $$f_\theta(x)=w(x)$$.
+How are the three conditions related? If we multiply the detailed balance equations along a segment, every internal state flow appears on both sides and cancels. Only the two endpoint flows remain, which gives the condition on the segment. For a complete path, the endpoint flows are $$Z_\theta$$ and $$w(x)$$, and we obtain TB. Hence, satisfying detailed balance on every edge also guarantees that we sample each object with probability proportional to its weight.
 
 In practice, SubTB sums losses over all sub-trajectories of all lengths within a sampled trajectory, optionally weighting shorter sub-trajectories more heavily. This interpolates between local credit assignment (DB) and global credit assignment (TB), and often trains more stably than either alone.
 
 ### Flow Matching
 
-An alternative to the balance conditions is flow matching (not to be confused with the flow matching used in continuous normalizing flows). This is the original training objective from the first GFlowNet paper ([Bengio et al., 2021](#ref-bengio2021)). It enforces flow conservation at each intermediate state: the total incoming flow must equal the total outgoing flow, like water in a pipe network. This is conceptually clean but requires summing over all parents and children of each state, which can be expensive for states with many neighbors.
+All of the above conditions rely on a backward policy. Can we do without it? The first GFlowNet paper ([Bengio et al., 2021](#ref-bengio2021)) used an objective called flow matching (not to be confused with the flow matching used in continuous normalizing flows), which learns the flow on each edge. It enforces flow conservation at each intermediate state: the total incoming flow must equal the total outgoing flow, like water in a pipe network. In the ticket example, five units enter A, and four and one units leave it.
+
+Conservation alone does not determine where the flow ends. For example, sending one unit along each of the four paths also conserves the flow at A and B, but it delivers 1, 2, and 1 units to the three objects. We therefore also require that the total flow arriving at each terminal object equals its weight $$\exp R(x)$$. The forward policy then chooses each edge with probability proportional to its flow. This is conceptually clean but requires summing over all parents and children of each state, which can be expensive for states with many neighbors.
 
 ### Computable Losses, Difficult Exploration
 
-For a sampled trajectory, the TB residual is computable without enumerating the terminal distribution or estimating its normalizer separately. Its gradient is backpropagation through the log-probabilities on that trajectory. Replayed trajectories can therefore support off-policy updates without a REINFORCE estimator for each TB regression step.
+For a sampled trajectory, the TB residual is computable without enumerating the terminal distribution or estimating its normalizer separately. We can compute its gradient by backpropagating through the log-probabilities on that trajectory, without a REINFORCE estimator.
+
+Does the trajectory have to come from the current policy? In policy gradient methods, it does, unless we correct for the mismatch, since the objective is an expectation under the current policy. Here, the balance condition has to hold on every trajectory separately. In the ticket example, we have to balance each of the four paths, no matter how often we look at each of them. The distribution of the training trajectories only decides which paths we check more often. As long as every path has some chance of being checked, the loss vanishes for the same solution. Hence, we can train on replayed trajectories without reweighting them.
 
 However, the fact that we can evaluate the loss on a given trajectory does not imply that we can easily minimize it. We need to jointly learn the forward policy, the normalization constant, and possibly the backward policy. In particular, we can achieve a small loss on all the trajectories in a replay buffer even when we have never visited a region with high target probability. This motivates the discussion on exploration below.
 
@@ -254,7 +260,7 @@ However, the fact that we can evaluate the loss on a given trajectory does not i
 
 ### Off-Policy Training with Replay
 
-GFlowNet training follows an RL-style loop:
+Since we can train on trajectories from any source, we can store and reuse the ones we have already evaluated. This gives the following RL-style loop:
 
 1. **Collect** trajectories $$\{\tau^{(b)}\}_{b=1}^{B_1}$$ using the current forward policy $$p_\mathrm{F}$$.
 2. **Store** these trajectories in a replay buffer $$\mathcal{B}$$.
@@ -270,28 +276,26 @@ A pure on-policy GFlowNet only visits states reachable under its current forward
 
 Common strategies include $$\epsilon$$-greedy exploration, tempering the forward policy, and prioritized replay buffers. In $$\epsilon$$-greedy exploration, the sampler takes a uniformly random action with probability $$\epsilon$$ instead of sampling from $$p_\mathrm{F}$$. Tempering raises the policy temperature to flatten the distribution and encourage more random choices. Prioritized replay oversamples high-reward trajectories so the model gets more training signal from the best discoveries.
 
-Some recent work combines GFlowNets with local search (<span id="cite-kim2024gflownet"></span>[Kim et al., 2024](#ref-kim2024gflownet)): generate a candidate with the forward policy, improve it with local perturbations such as swapping one atom for another, and add the improved candidate to the replay buffer.
+These strategies construct each candidate from scratch. If we have already found a good candidate, we can also look for better ones nearby. In our work on local search (<span id="cite-kim2024gflownet"></span>[Kim et al., 2024](#ref-kim2024gflownet)), we undo the last few steps of a candidate using the backward policy and rebuild it using the forward policy. Since the new candidate is again produced by a sequence of construction steps, we also obtain the trajectory that we need for training.
 
 ### Backward Policy Design
 
-The backward policy $$p_\mathrm{B}$$ is a design choice with real consequences. It determines how the target distribution over trajectories decomposes reward across construction paths.
+In Part II, we saw that changing the backward policy does not change the target distribution over objects. Why should we care about its choice? The argument assumes that the loss is zero on every path. In practice, we only train on the paths we have visited, and the backward policy decides how much of the weight of an object is assigned to those paths.
 
-**Uniform** backward policy assigns equal probability to all parent states. This is the simplest option and works well when the DAG has uniform branching. But in DAGs where some states have many parents, the uniform backward policy spreads reward thinly across many trajectories, making each one a weak training signal.
+**Uniform** backward policy assigns equal probability to all parent states. This is the simplest option. However, when an object can be constructed in many different ways, most of its weight is assigned to paths that we may never visit.
 
-**Learned** backward policies are trained jointly with the forward policy. The backward policy can concentrate reward on fewer trajectories, giving the forward policy a stronger signal. The downside is more parameters and potential instability from co-adaptation.
+**Learned** backward policies are trained jointly with the forward policy. The backward policy can then move the weight toward the paths that the forward policy actually takes, so that the two are easier to match. The downside is more parameters and potential instability from co-adaptation.
 
-A **pessimistic backward policy** addresses a different failure. Suppose we have seen only one of the two paths to the middle object. With a uniform backward policy, just half its weight appears on the observed path. PBP-GFN allocates more of the object's flow to observed trajectories to reduce this gap (<span id="cite-jang2024"></span>[Jang et al., 2024](#ref-jang2024)).
+To see what can go wrong, suppose that we have never visited the path through B to the middle object. With a uniform backward policy, the three remaining paths carry 4, 1, and 1 units. The model can balance all of them with $$Z_\theta=6$$ and generate the middle object with probability $$1/6$$ instead of $$2/7$$. If we assign both tickets of the middle object to the path we have visited, the same procedure gives $$Z_\theta=7$$ and the correct probability $$2/7$$. This is the idea behind the **pessimistic backward policy** (<span id="cite-jang2024"></span>[Jang et al., 2024](#ref-jang2024)), which assigns more of the weight of each object to the observed trajectories.
 
 ### Evaluation
 
-For discovery applications, two useful measures are:
+How do we know whether the training was successful? In our molecular generation example, we wanted candidates that are both good and different from each other. This suggests two measures:
 
 - **Reward quality:** average reward of the top-$$k$$ generated samples, or the fraction of samples exceeding a reward threshold.
 - **Diversity:** number of distinct modes discovered. This is domain-specific — for molecules, it might be the number of structurally distinct scaffolds; for sequences, the number of distinct high-affinity families.
 
-These do not establish reward-proportional sampling. Where enumeration or a trusted reference is available, also compare empirical terminal frequencies with the normalized target weights, at a matched reward-evaluation budget.
-
-For the molecular generation example, we would like to obtain many distinct high-reward candidates for experimental validation. However, even if a sampler achieves both high reward and high diversity, does it necessarily sample from the target distribution? In our toy example, a uniform sampler covers all three objects, but it generates the least likely object with probability $$1/3$$, more than twice its target probability of $$1/7$$.
+However, even if a sampler achieves both high reward and high diversity, does it necessarily sample from the target distribution? In our toy example, a uniform sampler covers all three objects, but it generates the least likely object with probability $$1/3$$, more than twice its target probability of $$1/7$$. When we can enumerate all the objects or have a trusted reference, we should therefore also compare how often each object is generated with its target probability.
 
 ## Part V: Connections to Existing Frameworks
 
@@ -299,23 +303,23 @@ So far, we have derived the training objectives of GFlowNets starting from the r
 
 ### Maximum-Entropy RL
 
-Suppose we maximize expected log reward plus the entropy of the forward path distribution. The optimum assigns each path probability proportional to its terminal weight. Indeed, if $$q(\tau)\propto w(x)$$, this objective equals a constant minus the KL divergence from $$p_\mathrm{F}$$ to $$q$$. We are back to the biased answer $$4/9$$, because the uncorrected path distribution counts the middle object twice.
+In Part I, we asked whether maximum entropy RL already solves our problem. Suppose we maximize the expected log reward plus the entropy of the forward path distribution. The optimum assigns each path probability proportional to its terminal weight. Indeed, if $$q(\tau)\propto w(x)$$, this objective equals a constant minus the KL divergence from $$p_\mathrm{F}$$ to $$q$$. We are back to the biased answer $$4/9$$, because the uncorrected path distribution counts the middle object twice.
 
 The backward policy supplies the missing correction, and the RL connection becomes precise once it is fixed. The backward policy lifts the terminal target over objects into a target over complete trajectories:
 
 $$q_\mathrm{B}(\tau) = \frac{\exp R(x)}{Z} \prod_{t=1}^{T} p_\mathrm{B}(s_{t-1} \mid s_t)$$
 
-where $$\tau = (s_0, \ldots, s_T = x)$$. The forward policy should match this path distribution. Equivalently, the forward policy solves a maximum-entropy RL problem whose terminal reward is $$R(x)$$ and whose intermediate shaped reward is
+where $$\tau = (s_0, \ldots, s_T = x)$$. The forward policy should match this path distribution. Equivalently, the forward policy solves a maximum-entropy RL problem whose terminal reward is $$R(x)$$ and whose shaped reward at every step, including the last one, is
 
 $$r(s_{t-1}, s_t) = \log p_\mathrm{B}(s_{t-1} \mid s_t).$$
 
 In the ticket example with a uniform backward policy, each of the two paths to the middle object receives an additive correction of $$-\log 2$$, which halves its weight. In general, backward-policy probabilities define the dense reward shaping over construction paths. Tiapkin et al. make this entropy-regularized RL equivalence explicit (<span id="cite-tiapkin2024"></span>[Tiapkin et al., 2024](#ref-tiapkin2024)), and Deleu et al. develop the same control view for multi-path discrete inference (<span id="cite-deleu2024control"></span>[Deleu et al., 2024](#ref-deleu2024control)).
 
-Learning $$p_\mathrm{B}$$ changes the optimization problem. With fixed $$p_\mathrm{B}$$, the shaped reward is fixed. With learned $$p_\mathrm{B}$$, the dense reward changes during training.
+Note that this equivalence assumes a fixed backward policy. With fixed $$p_\mathrm{B}$$, the shaped reward is fixed. With learned $$p_\mathrm{B}$$, the dense reward changes during training.
 
 ### Variational Inference
 
-In variational terms, the forward policy is a distribution over trajectories, and the backward policy plus reward defines the unnormalized target path measure. Trajectory balance trains the forward path measure by regressing a log-ratio:
+Matching $$p_\mathrm{F}(\tau)$$ to a target known up to its normalization constant is a familiar problem in variational inference, where we usually minimize a KL divergence. How is this related to trajectory balance? Let us first rewrite the TB residual as follows.
 
 $$
 \begin{aligned}
@@ -325,29 +329,37 @@ a(\tau)&=\log p_\mathrm{F}(\tau)-R(x)\\
 \end{aligned}
 $$
 
-VarGrad, or the log-variance objective, removes the additive normalizer. To see why, hold the policies and the trajectory sampling distribution $$W$$ fixed. The expected squared residual is
+The KL divergence between the forward policy and the target over trajectories is the average of the same quantity, up to a constant:
+
+$$
+\mathrm{KL}(p_\mathrm{F}\,\|\,q_\mathrm{B})=\mathbb E_{\tau\sim p_\mathrm{F}}[a(\tau)]+\log Z.
+$$
+
+If we sample the trajectories from the current forward policy and fix the backward policy, the expected gradient of the TB loss with respect to the forward policy is exactly twice the gradient of this KL divergence (<span id="cite-malkin2023vi"></span>[Malkin et al., 2023](#ref-malkin2023vi)). In this case, TB is variational inference over trajectories. The two objectives differ once we train on trajectories from another source, such as a replay buffer.
+
+Can we also avoid learning $$Z_\theta$$? If the policies are balanced, $$-a(\tau)$$ equals $$\log Z$$ on every path. Hence, it suffices to check that $$a(\tau)$$ does not vary from one path to the next. To derive the corresponding loss, hold the policies and the trajectory sampling distribution $$W$$ fixed. The expected squared residual is
 
 $$
 \operatorname{Var}_W[a]+(\mathbb E_W[a]+\log Z_\theta)^2.
 $$
 
-Minimizing over the scalar $$\log Z_\theta$$ removes the second term. The first term measures how much the implied log normalizer varies from one path to the next.
+Minimizing over the scalar $$\log Z_\theta$$ removes the second term. The first term gives us the *log-variance* objective, also known as VarGrad.
 
 $$\mathcal L_\mathrm{LV}=\operatorname{Var}_{\tau\sim W}[a(\tau)].$$
 
-Here $$W$$ is the trajectory sampling distribution used to estimate the loss. Malkin et al. show the close relation between GFlowNets and VI, including the expected-gradient connection between on-policy TB with an optimal normalizer and VarGrad for fixed backward policies (<span id="cite-malkin2023vi"></span>[Malkin et al., 2023](#ref-malkin2023vi)). Zimmermann et al. place forward and reverse path-space KL objectives in the same variational family (<span id="cite-zimmermann2022"></span>[Zimmermann et al., 2022](#ref-zimmermann2022)).
-
-TB and log-variance are not the same scalar objective, and the equivalence does not automatically apply to gradients of a trainable backward policy.
+Here $$W$$ is the trajectory sampling distribution used to estimate the loss. When $$W$$ is the current forward policy, the gradient with respect to the forward policy again agrees with that of the KL divergence, up to the factor of two. Note that this agreement concerns the forward policy only and does not automatically apply to a trainable backward policy. For other choices of the divergence between the two distributions over trajectories, see <span id="cite-zimmermann2022"></span>[Zimmermann et al. (2022)](#ref-zimmermann2022).
 
 ### Continuous-Time Generative Models
 
-The continuous-time analogue replaces products of transition probabilities with Radon-Nikodym derivatives between path measures. The log-variance loss becomes
+So far, we have constructed an object using a few discrete choices. A diffusion model also constructs a sample step by step, using many small Gaussian steps. Can we train such a sampler with the same objective?
+
+For a finite number of steps, nothing changes. The ratio $$p_\mathrm{F}(\tau)/q_\mathrm{B}(\tau)$$ is a product over the steps, and its logarithm is $$a(\tau)+\log Z$$. The constant does not affect the variance, so the log-variance loss compares $$p_\mathrm{F}$$ and $$q_\mathrm{B}$$ directly. As the steps become smaller, the probability of each individual path vanishes, but the ratio has a limit under suitable conditions. This limit is called the *Radon-Nikodym derivative* $$dP/dQ$$, where $$P$$ and $$Q$$ are the continuous-time counterparts of $$p_\mathrm{F}$$ and $$q_\mathrm{B}$$. We discuss such ratios in the post on [Jarzynski's equality and diffusion models](/blog/2026/path-measures-generative-models/). The log-variance loss becomes
 
 $$\mathcal{L}_\mathrm{LV}(P, Q) = \operatorname{Var}_{\tau \sim W}\left[\log \frac{dP}{dQ}(\tau)\right],$$
 
-where $$P$$ and $$Q$$ are forward and reverse path measures. Richter and Berner introduced this log-variance objective for learned diffusion samplers from unnormalized densities (<span id="cite-richter2024"></span>[Richter and Berner, 2024](#ref-richter2024)). Berner et al. later made the discrete-to-continuous connection explicit, showing how GFlowNet-style objectives converge to continuous-time path-measure objectives and PDE constraints under time refinement (<span id="cite-berner2026"></span>[Berner et al., 2026](#ref-berner2026)).
+which still asks whether the log-ratio takes the same value on every path. Richter and Berner introduced this log-variance objective for learned diffusion samplers from unnormalized densities (<span id="cite-richter2024"></span>[Richter and Berner, 2024](#ref-richter2024)). Berner et al. later made the discrete-to-continuous connection explicit, showing how GFlowNet objectives converge to their continuous-time counterparts as the steps become smaller (<span id="cite-berner2026"></span>[Berner et al., 2026](#ref-berner2026)).
 
-The same path-measure view connects GFlowNets to diffusion samplers and stochastic optimal control. Diffusion GFlow samplers and off-policy diffusion-sampler training treat continuous trajectories as the object being balanced (<span id="cite-zhang2024dgfs"></span>[Zhang et al., 2024](#ref-zhang2024dgfs); <span id="cite-sendera2024"></span>[Sendera et al., 2024](#ref-sendera2024)). Stochastic-control methods such as Adjoint Matching and Adjoint Sampling attack the same reward-weighted sampling problem through controlled SDEs and regression-style training objectives (<span id="cite-domingo2025"></span>[Domingo i Enrich et al., 2025](#ref-domingo2025); <span id="cite-havens2025"></span>[Havens et al., 2025](#ref-havens2025)).
+This connection lets us use ideas from one side on the other. For example, diffusion samplers can be trained with sub-trajectory objectives and replay buffers (<span id="cite-zhang2024dgfs"></span>[Zhang et al., 2024](#ref-zhang2024dgfs); <span id="cite-sendera2024"></span>[Sendera et al., 2024](#ref-sendera2024)). Adjoint Matching and Adjoint Sampling consider the same problem of sampling in proportion to a reward but formulate it as controlling the drift of a diffusion process (<span id="cite-domingo2025"></span>[Domingo i Enrich et al., 2025](#ref-domingo2025); <span id="cite-havens2025"></span>[Havens et al., 2025](#ref-havens2025)).
 
 ---
 

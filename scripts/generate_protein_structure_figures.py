@@ -136,8 +136,8 @@ def interface(folder):
 
 def funnel(folder):
     n = len(list(folder.glob("funnel_*.png")))
-    labels = [(0.5, 0.955, "unfolded: many shapes, high free energy", bfs.TEXT),
-              (0.5, 0.09, "native state: one shape, low free energy", bfs.TEXT)]
+    labels = [(0.5, 0.955, "unfolded: many shapes, high energy", bfs.TEXT),
+              (0.5, 0.09, "folded: a few similar shapes, low energy", bfs.TEXT)]
     frames = [frame(folder / f"funnel_{f:03d}.png", labels, box=(0.03, 0.05, 0.94, 0.90)) for f in range(n)]
     animate("pd_funnel", frames, [900] + [80] * (n - 2) + [2000], n // 4)
 

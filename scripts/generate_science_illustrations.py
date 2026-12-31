@@ -205,7 +205,7 @@ def charts():
     a.set(ylim=(-2.82, 0.32), xlim=(-0.4, 3.4))
     export(a, "gibbs_energy")
 
-    a = chart("log₁₀(activity)", 4.15)
+    a = chart("log(activity), schematic", 4.15)
     a.plot([-2, 0, 1.8], [-1.8, 0, -2.7], c=muted, lw=1.6, ls="--")
     for m, x, y, dx, dy in [
         ("Pt", 0, -0.2, 0, 0.48),
@@ -236,11 +236,12 @@ def charts():
     a.set(
         xlim=(-2, 2),
         ylim=(-3.9, 0.68),
+        yticks=[],
         xlabel="Oxygen adsorption energy relative to Pt (eV)",
     )
     export(a, "volcano_plot")
 
-    a = chart("OOH free energy (eV)", 4.2)
+    a = chart("OOH free energy above water (eV)", 4.2)
     a.plot([-0.55, 1.9], [2.65, 5.1], ls="--", color=violet)
     for k, (m, x, y) in enumerate(
         [
@@ -267,10 +268,11 @@ def charts():
             va="center",
         )
     a.text(-0.48, 4.93, "Gap ≈ 3.20 eV", color=plum)
-    a.plot([0.8, 0.8], [3.26, 4], ls=":", color=teal)
-    a.scatter(0.8, 3.26, marker="*", s=190, c=teal)
-    a.text(0.94, 3.17, "Gap = 2.46 eV", color=teal)
-    a.set(xlim=(-0.58, 1.94), ylim=(2.56, 5.32), xlabel="OH free energy (eV)")
+    # The ideal catalyst releases 1.23 eV in every step: OH at 1.23 and OOH at 3 x 1.23 eV above water.
+    a.plot([1.23, 1.23], [3.69, 4.43], ls=":", color=teal)
+    a.scatter(1.23, 3.69, marker="*", s=190, c=teal, zorder=4)
+    a.text(1.23, 3.36, "Ideal: gap = 2.46 eV", color=teal, ha="center")
+    a.set(xlim=(-0.58, 1.94), ylim=(2.56, 5.32), xlabel="OH free energy above water (eV)")
     export(a, "scaling_relations")
 
     # Legend statistics from both panels of ec_oxide_scaling.png, Tran et al.
@@ -457,14 +459,14 @@ def surfaces():
         slab(x - 4, 159, 4, 4, 17, lambda i, j: "v" if j % 2 == 0 else "r")
         if k == 0:
             slab(x - 4, 108, 4, 2, 17, lambda i, j: "v" if j % 2 == 0 else "r")
-        if k == 1:
-            for i in range(3):
-                ball(x - 37 + 34 * i, 133, "r", 13)
+        if k >= 1:  # the cut leaves oxygen atoms with bare metal between them
+            for u in (-50, 42):
+                ball(x + u, 133, "r", 13)
         if k >= 2:
             y = 90 if k == 2 else 122
-            line(x - 17, y, x - 17, 152, muted, 4)
-            ball(x - 17, y, "r", 15)
-            ball(x + 1, y - 15, "h", 10)
+            line(x + 10, y, x + 10, 152, muted, 4)
+            ball(x + 10, y, "r", 15)
+            ball(x + 28, y - 15, "h", 10)
         if k < 3:
             arrow(x + 72, 192, x + 104, 192, teal)
     text(360, 302, "Which surface is stable at this pH and potential?", plum)
@@ -569,7 +571,7 @@ def alignment():
                         21,
                         21,
                         teal
-                        if {a, j} in ({1, 4}, {0, 6})
+                        if {a, j} == {1, 4}
                         else b.SPINE
                         if abs(a - j) < 2
                         else b.PURPLE_LIGHT,
@@ -589,7 +591,10 @@ def alignment():
                 line(*a, *z, muted, 7)
             for a, z in enumerate(pts):
                 ball(*z, "t" if a in (1, 4) else "v", 14)
-        if i < 2:
+        if i == 0:                                                  # the alignment and the pairs inform each other
+            arrow(x + 117, 161, x + 88, 161, violet)
+            arrow(x + 117, 161, x + 146, 161, violet)
+        if i == 1:
             arrow(x + 98, 161, x + 138, 161, violet)
     text(360, 302, "Sequence and pair information are updated together", plum, 23)
     save("pd_structure_prediction", 341)
@@ -637,26 +642,24 @@ def research():
     text(360, 204, "transfer", plum, 21)
     save("madfield_training", 317)
 
-    for j, (s, tokens) in enumerate(
-        [
-            ("Encode", "SLLLLLLWXYZM"),
-            ("Mask", "SLL?L?LW??ZM"),
-            ("Predict", "SLLLLLLWXYZM"),
-        ]
-    ):
-        y = 59 + j * 66
-        text(76, y + 8, s, ink, 23)
-        for i, ch in enumerate(tokens):
-            c = {"S": ink, "L": plum, "?": muted}.get(ch, teal)
-            if j == 2 and i in (3, 5, 8, 9):
-                c = violet
-            box(149 + 45 * i, y - 22, 40, 44, c, 7)
+    # Training hides part of one crystal. Generation starts from the atom types alone, once per space group.
+    def tokens(y, name, letters, fresh=()):
+        text(72, y + 8, name, ink, 21)
+        for i, ch in enumerate(letters):
+            c = {"S": ink, "A": ink, "B": ink, "L": plum, "?": muted}.get(ch, teal)
+            box(149 + 45 * i, y - 22, 40, 44, violet if i in fresh else c, 7)
             text(169 + i * 45, y + 8, ch, white, 22)
-    text(360, 258, "1 space group   +   6 cell tokens   +   5 per site", muted, 23)
-    for x, name in [(180, "Space group A"), (540, "Space group B")]:
-        arrow(360, 282, x, 332, violet)
-        text(x, 375, name, plum)
-    save("maskgxt_tokens", 399)
+
+    text(416, 28, "Training: hide part of a known crystal", plum, 22)
+    tokens(68, "Crystal", "SLLLLLLWXYZM")
+    tokens(122, "Masked", "SLL?L?LW??ZM")
+    tokens(176, "Predicted", "SLLLLLLWXYZM", (3, 5, 8, 9))
+    text(416, 246, "Generation: start from the atom types", plum, 22)
+    tokens(286, "Start", "???????????M")
+    tokens(340, "Sample 1", "A??????????M", (0,))
+    tokens(394, "Sample 2", "B??????????M", (0,))
+    text(416, 448, "A, B: two likely space groups", muted, 21)
+    save("maskgxt_tokens", 470)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 layout: post
 title: "MADField: Multi-fidelity Amortized Density Field for Adsorption in Nanoporous Materials"
 date: 2026-06-22
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 description: "How much methane can a porous crystal deliver? From two density predictions to a ranking of 270,583 frameworks."
 post_type: research
 selected: true
@@ -27,9 +27,9 @@ One application of gas adsorption is methane storage. Suppose that we would like
 
 {% include figure.liquid loading="eager" path="assets/img/blog/madfield_delivery.svg" alt="The same pore holds twelve green molecules at high pressure and four at low pressure." class="img-fluid mx-auto d-block" zoomable=true caption="An illustrative pore at two pressures. Twelve molecules enter an initially empty pore and four remain after discharge, so eight are delivered. The counts are invented for the example." %}
 
-In our [MADField paper](https://arxiv.org/abs/2606.21284), we studied metal–organic frameworks (MOFs), porous crystals in which metal centers are connected by organic linkers. At 298 K we compared methane uptake at 65 bar and 5.8 bar. The difference is the **working capacity** over that pressure range.
+Hence, the quantity we would like to maximize is the difference between the uptake at the two pressures, which is called the **working capacity**. In our [MADField paper](https://arxiv.org/abs/2606.21284), we compared the methane uptake at 65 bar and 5.8 bar at a temperature of 298 K. The materials are metal–organic frameworks (MOFs), porous crystals in which metal centers are connected by organic linkers.
 
-For example, consider another pore of the same volume that adsorbs 15 molecules at high pressure and 9 molecules at low pressure. Although it adsorbs 3 more molecules at high pressure than the pore in the figure, we can only recover 6 molecules, i.e., 2 fewer than in the previous example.
+The material with the largest uptake at high pressure does not necessarily have the largest working capacity. For example, consider another pore of the same volume that adsorbs 15 molecules at high pressure and 9 molecules at low pressure. Although it adsorbs 3 more molecules at high pressure than the pore in the figure, we can only recover 6 molecules, i.e., 2 fewer than in the previous example.
 
 In this work, we developed **MADField**, a neural network that predicts the spatial density of gas molecules given the material, gas species, temperature, and pressure. We obtain the uptake by integrating the predicted density. Using MADField, we could identify 95% of the high-capacity materials by examining only the top 1.7% of the candidates in our methane storage benchmark.
 
@@ -37,7 +37,7 @@ We would like to explain two design choices behind this result. First, why would
 
 ## Screening porous materials
 
-A wide variety of porous materials have been studied for gas storage and separation, including zeolites, metal–organic frameworks (MOFs), covalent organic frameworks (COFs), and amorphous carbons. The 2025 Nobel Prize in Chemistry, awarded to Robson, Kitagawa, and Yaghi for the design and synthesis of MOFs (<span id="cite-nobel2025"></span>[Nobel Prize in Chemistry, 2025](#ref-nobel2025)), reflects how central this class of materials has become.
+We compared two pores in the above example. How many materials would we have to compare in practice? A wide variety of porous materials have been studied for gas storage and separation, including zeolites, MOFs, covalent organic frameworks (COFs), and amorphous carbons. The 2025 Nobel Prize in Chemistry, awarded to Robson, Kitagawa, and Yaghi for the design and synthesis of MOFs (<span id="cite-nobel2025"></span>[Nobel Prize in Chemistry, 2025](#ref-nobel2025)), reflects how central this class of materials has become.
 
 Hundreds of thousands of such materials have been synthesized, and millions more have been proposed computationally (<span id="cite-wilmer2012"></span>[Wilmer et al., 2012](#ref-wilmer2012)). Given a limited computational budget, how can we identify the materials that satisfy the requirements of a particular application?
 
@@ -53,7 +53,7 @@ $$
 N(P)=\int_{\mathcal V}\rho_P(\mathbf r)\,d\mathbf r.
 $$
 
-There are two main ways to compute this density by simulation.
+There are two main ways to compute this density by simulation. They differ in accuracy and cost, which will matter when we choose the training data.
 
 Grand canonical Monte Carlo (GCMC) samples arrangements of molecules at equilibrium under a chosen force field (<span id="cite-adams1975"></span>[Adams, 1975](#ref-adams1975), <span id="cite-dubbeldam2016"></span>[Dubbeldam et al., 2016](#ref-dubbeldam2016)). To estimate the density, we divide the pore into small boxes, average the count in each box and divide by the box volume. This is the more accurate of the two, but it takes several hours per material and condition.
 
@@ -72,40 +72,48 @@ Classical density functional theory (cDFT) skips the molecules and solves for th
   </div>
 </div>
 
-Even at five GPU-minutes per cDFT calculation, 100,000 materials at a single pressure would take about 347 GPU-days. A second pressure doubles that cost.
+Is the faster method fast enough to screen the entire database? Our own cDFT dataset of 280,000 calculations took 3,600 GPU hours, i.e., about 46 seconds per calculation. At the same rate, the 541,166 calculations would take about 290 GPU-days. We would have to pay this cost again for another gas or temperature.
 
 A common limitation of the two approaches is that we need to solve a separate problem for each combination of material, gas species, temperature, and pressure. Can we utilize the results of previous simulations to predict the solution for a new combination? This motivates us to learn a mapping from these inputs to the equilibrium density field. The cost of generating the training data and training the model is then *amortized* over subsequent predictions.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/illustrations/madfield_density_map.svg" alt="A pore, methane and conditions enter a network that predicts a spatial density grid." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="MADField estimates the equilibrium methane density in a single inference call, about 0.1 seconds in our reported setup. Darker cells indicate higher number density. The field is schematic and illustrates the output units. Our simulation references come from iterative calculations. <a href='/assets/img/blog/madfield_rho.png'>Original prediction example</a>." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/illustrations/madfield_density_map.svg" alt="A pore, methane and conditions enter a network that predicts a spatial density grid." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="MADField estimates the equilibrium methane density in a single inference call. In our benchmark script, this takes about 0.1 seconds per calculation, including the time to load the data. Darker cells indicate higher number density. The field is schematic and illustrates the output units. Our simulation references come from iterative calculations. <a href='/assets/img/blog/madfield_rho.png'>Original prediction example</a>." %}
 
 ## Why predict the density field?
 
 Given that our goal is to predict the uptake $$N$$, the most straightforward approach would be to train a regression model with a scalar output. Why introduce the additional complexity of predicting $$\rho_P(\mathbf r)$$ at every point in the unit cell?
 
-The density carries more than its integral. The regions where it concentrates are the binding sites of the gas. It also shows where the working capacity comes from. Subtracting the integrals at the two pressures gives
+One reason is that the density carries more than its integral. The regions where it concentrates are the binding sites of the gas. It also shows where the working capacity comes from. Subtracting the integrals at the two pressures gives
 
 $$
 \Delta N=\int_{\mathcal V}
 [\rho_{65}(\mathbf r)-\rho_{5.8}(\mathbf r)]\,d\mathbf r.
 $$
 
-A region that stays full at both pressures contributes little, even if it is the brightest spot in both density plots. To compare cells of different sizes, we divide the delivered count by the cell volume and convert the count to gas volume at the benchmark reference conditions.
+A region that stays full at both pressures contributes little, even if it is the brightest spot in both density plots. To compare cells of different sizes, we divide the delivered count by the cell volume. It is common to express the count as the volume the gas would fill outside the material at standard temperature and pressure (STP), i.e., 0 °C and about 1 bar. The unit is then cm³ of gas per cm³ of material. This number can be much larger than one because the gas is far denser inside the pores.
 
-Does predicting the density field also improve the accuracy of the uptake prediction? To verify this, we trained a model with the same backbone to directly predict the uptake. The mean absolute error of this model was **7.2 times** that of the model trained to predict the density field.
+Does predicting the density field also improve the accuracy of the uptake prediction? To verify this, we trained a model with the same backbone to directly predict the uptake. On held-out MOFs and averaged over nine gases, its mean absolute error was 5.91 cm³(STP) of gas per gram of material, compared to 0.82 for the model trained to predict the density field. In other words, the error was **7.2 times** larger. Note that this compares the uptake at a single condition. We will come back to the working capacity later.
 
-Density prediction is not new (<span id="cite-sun2024"></span>[Sun & Siepmann, 2024](#ref-sun2024), [Burner et al., 2026](#ref-burner2026)), but the units matter. A density normalized to one tells us where a molecule tends to sit, while throwing away how many molecules are there. In the toy pore, doubling every local count would leave the normalized picture unchanged. A predictor of a normalized field therefore needs a separate estimate of the uptake, and a model that takes the uptake as an input already assumes we have solved that part of the problem. MADField predicts molecules per cubic ångström, so its integral is the count.
+Why would it be easier to learn an entire field than a single number? We have not isolated the cause, but there are two plausible reasons. First, each simulation provides a target at every point of the cell, whereas the scalar model learns from a single number. Second, the density at a point mainly depends on the nearby atoms, and similar local environments appear in many different materials. The scalar model has to learn both how each environment attracts the gas and how to add up their contributions. When we predict the density, the second part is simply an integral, which we compute without learning.
+
+Which density should the model predict? Density prediction is not new (<span id="cite-sun2024"></span>[Sun & Siepmann, 2024](#ref-sun2024), [Burner et al., 2026](#ref-burner2026)), but the units matter. A density normalized to one tells us where a molecule tends to sit, while throwing away how many molecules are there. In the toy pore, doubling every local count would leave the normalized picture unchanged. A predictor of a normalized field therefore needs a separate estimate of the uptake, and a model that takes the uptake as an input already assumes we have solved that part of the problem. MADField predicts molecules per cubic ångström, so its integral is the count.
 
 Conversely, a small error in the uptake does not necessarily imply that the predicted density is accurate. For example, overestimating the density near one adsorption site and underestimating it near another site can result in the correct integral. We therefore also evaluated the predicted density fields directly.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/madfield_density.png" alt="Reference densities and spatial prediction errors for a MOF and an amorphous carbon across three models." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Predicted CH₄ density fields and their error.</strong> Columns: the framework, the cDFT reference density (gray), and the per-voxel error of MADField, DeepAPD, and SorbIIT (red marks larger error); rows are an in-distribution QMOF and an out-of-distribution amorphous carbon. MADField stays near-white in both — Tanimoto similarity T near 1 — while the baselines accumulate visible error, especially on the unseen material. Adapted from our paper." %}
+To measure how well two density fields agree, we use the *Tanimoto similarity*. For two fields with values $$a_i$$ and $$b_i$$ on a grid, it is defined as
 
-MADField predicts the density field itself accurately, not just its integral. The mean Tanimoto similarity to the reference density is **0.996** (cDFT) and **0.965** (GCMC) across MOFs — versus **0.943** and **0.891** for the strongest density baseline, DeepAPD (<span id="cite-burner2026"></span>[Burner et al., 2026](#ref-burner2026)) — and on unseen amorphous carbons the margin widens to **0.885** against **0.492**.
+$$T = \frac{\sum_i a_i b_i}{\sum_i a_i^2 + \sum_i b_i^2 - \sum_i a_i b_i},$$
+
+which is one if the two fields are identical and zero if they do not overlap. Some of the baselines only predict a normalized density, so we normalize every field to integrate to one before computing the similarity. The score therefore tells us whether the gas is in the right places, and it does not notice if we double the number of molecules. This complements the uptake error, which only measures the number.
+
+{% include figure.liquid loading="eager" path="assets/img/blog/madfield_density.png" alt="Reference densities and spatial prediction errors for a MOF and an amorphous carbon across three models." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Predicted CH₄ density fields and their error.</strong> Columns: the framework, the cDFT reference density, and the results of MADField, DeepAPD, and SorbIIT. Gray shows the density, and red marks where the error is large after normalizing the fields. T is the Tanimoto similarity. Top: a MOF from the QMOF database, similar to the training data (ID). Bottom: an amorphous carbon, a class of materials absent from training (OOD). MADField shows almost no red for the MOF and some for the carbon, while the baselines show much more. Adapted from our paper." %}
+
+The figure shows one example of each class. On average, MADField also predicts the density field accurately, not just its integral. Across held-out MOFs, the mean Tanimoto similarity is **0.996** for the cDFT densities and **0.965** for the GCMC densities. The strongest density baseline on MOFs, DeepAPD (<span id="cite-burner2026"></span>[Burner et al., 2026](#ref-burner2026)), achieves **0.943** and **0.891**. On amorphous carbons, the similarity decreases to **0.885** for MADField, compared to **0.492** for SorbIIT and **0.418** for DeepAPD.
 
 ### Using the prediction to initialize a solver
 
-Beyond replacing simulation, MADField can also speed it up. Because it predicts an unnormalized density in physical units, that prediction is a ready-made starting guess for the cDFT fixed-point solver: warm-starting from it cuts solver iterations by **2.0×** and recovers convergence in **42%** of cases that fail from the standard initialization.
+Some applications require a converged cDFT solution rather than a prediction. Can MADField still help? The cDFT solver starts from an initial density and improves it step by step. Since MADField predicts an unnormalized density in physical units, we can directly use its prediction as the initial density. This cuts the number of iterations by **2.0×** and recovers convergence in **42%** of the cases that fail from the standard initialization.
 
-The solver still checks convergence against its original equations. Starting closer to a solution can save iterations even when the application requires a converged cDFT result.
+Note that the result does not depend on trusting the neural network. The solver still checks convergence against its original equations, and the prediction only determines where it starts.
 
 ## Learning from two simulation methods
 
@@ -115,9 +123,9 @@ We first trained on 280,000 cDFT calculations covering 4,000 MOFs and nine adsor
 
 {% include figure.liquid loading="eager" path="assets/img/blog/illustrations/madfield_training.svg" alt="Weights learned from 280,000 cDFT calculations initialize fine-tuning with a smaller GCMC dataset." class="img-fluid rounded mx-auto d-block" width="100%" zoomable=true caption="We transfer model weights from the broad cDFT training set to a GCMC dataset 14.7 times smaller. Both stages predict the same physical quantity. The grids illustrate the type of supervision and do not show measured errors. Based on our MADField paper. <a href='/assets/img/blog/madfield_multifidelity.png'>Original training diagram</a>." %}
 
-How much do we gain by fine-tuning on GCMC data? We first compared the predicted working capacities with the GCMC reference values over the entire database. Each point in the following figure corresponds to a MOF, and points above the diagonal indicate an overestimation of the working capacity.
+How much do we gain by fine-tuning on GCMC data? To answer this question, we need a database for which the GCMC results are already known. For ARC-MOF, they have been published, so we compared the predicted working capacities with these reference values over the entire database. In the following figure, each MOF is counted at its reference value on the horizontal axis and its predicted value on the vertical axis. MOFs above the diagonal are overestimated.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/madfield_parity.png" alt="Three parity plots compare predicted and GCMC-reference methane working capacities." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Working capacity accuracy across models.</strong> Predicted versus GCMC-reference working capacity over all 270,583 frameworks; the dashed line is \(y=x\) and each panel's MAE is in cm³/cm³. MADField-GCMC tracks the reference most tightly (MAE 4.1), but MADField-cDFT — trained on the approximate cDFT data alone — is already second (6.2), ahead of the strongest learned baseline, Uni-MOF (13.0). Adapted from our paper." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/madfield_parity.png" alt="Three parity plots compare predicted and GCMC-reference methane working capacities." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Working capacity accuracy across models.</strong> Predicted versus GCMC-reference working capacity over all 270,583 frameworks; WC stands for working capacity. Darker cells contain more frameworks, on a logarithmic scale. The red dashed line is \(y=x\), the green dashed lines mark 200 cm³/cm³, the threshold we use in the next section, and each panel's MAE is in cm³/cm³. MADField-GCMC tracks the reference most tightly (MAE 4.1), but MADField-cDFT — trained on the approximate cDFT data alone — is already second (6.2), ahead of the strongest learned baseline, Uni-MOF (13.0). Adapted from our paper." %}
 
 However, for the purpose of screening, we are mainly interested in the small fraction of materials with high working capacities. How many of these materials can we identify given a fixed budget for additional simulations?
 
@@ -125,25 +133,29 @@ However, for the purpose of screening, we are mainly interested in the small fra
 
 Only 167 frameworks meet the benchmark threshold of 200 cm³ of deliverable methane per cm³ of material. Suppose we can afford to check 4,716 candidates. A uniformly random selection would contain about $$4716\times167/270583\approx2.9$$ targets on average. Starting at the top of the MADField-GCMC ranking recovers **95% of the 167 targets** within the same budget.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/madfield_screening.png" alt="Recall versus frameworks screened and average precision versus inference time for methane working-capacity ranking." class="img-fluid rounded z-depth-1" zoomable=true caption="Read the left panel at a fixed number of frameworks checked to compare recall. The right panel compares average precision with inference time. The timings exclude training and label generation. Adapted from our MADField paper." %}
+Did the model simply remember these materials? The structures we used for GCMC fine-tuning also come from ARC-MOF, so the model has seen some of the frameworks in this ranking. However, none of the 167 targets were in the training set.
 
-In our timing comparison, inference per material was about 250,000 times faster than the GCMC reference. That comparison excludes generating training labels and fitting the model. MADField-GCMC achieved 56 times the average precision of the strongest learned baseline.[^baselines]
+{% include figure.liquid loading="eager" path="assets/img/blog/madfield_screening.png" alt="Recall versus frameworks screened and average precision versus inference time for methane working-capacity ranking." class="img-fluid rounded z-depth-1" zoomable=true caption="Read the left panel at a fixed number of frameworks checked to compare recall. The right panel compares average precision, defined below, with inference time. The baselines are models that predict the uptake directly. The timings exclude training and label generation. Adapted from our MADField paper." %}
+
+How much time does the ranking itself take? In our timing comparison, inference per material was about 250,000 times faster than the GCMC reference. That comparison excludes generating training labels and fitting the model.
 
 To recover all 167 materials, we would need to evaluate 16,759 candidates ([Figure 5 of the paper](https://arxiv.org/html/2606.21284v1#S4.F6)), more than three times the number required to achieve 95% recall.
 
-Average precision summarizes how early the targets appear by averaging the precision at each target's rank.[^ap] Fine-tuning raised it from 0.068 to 0.557. That improvement is easy to miss if we look only at the change in mean absolute working-capacity error, from 6.2 to 4.1 cm³/cm³.
+The recall depends on how many candidates we can afford to check. To compare entire rankings with a single number, we also reported the *average precision* in the right panel. It summarizes how early the targets appear by averaging the precision at each target's rank.[^ap] Fine-tuning raised it from 0.068 to 0.557, and the strongest learned baseline achieves 0.010.[^baselines] This improvement is easy to miss if we only look at the mean absolute error of the working capacity, which decreases from 6.2 to 4.1 cm³/cm³.
+
+Why does a small change in the error make such a large difference? Consider the middle panel of the previous figure, above the horizontal green line and to the left of the vertical one. MADField-cDFT predicts that these MOFs exceed the threshold, although they do not. They are a tiny fraction of the 270,583 MOFs, so they hardly affect the mean error. However, there are only 167 targets, so even a small fraction of the database is enough to push the targets down the ranking. For example, if there are ten false candidates for each target, the precision is below 0.1. After fine-tuning, this region is almost empty.
 
 ## Generalization to other classes of materials
 
-So far, we have considered MOFs that were held out during training. How well does the model generalize to a different class of materials, e.g., amorphous carbons without the periodic structure of MOFs? To investigate this, we varied the pressure at a fixed temperature and compared the resulting uptake curves, called *isotherms*.
+So far, most of our results concerned MOFs, which are also the materials used for training. We have already seen that the density remains fairly accurate for amorphous carbons. How well does the uptake generalize to a different class of materials, e.g., amorphous carbons without the periodic structure of MOFs? To investigate this, we varied the pressure at a fixed temperature and compared the resulting uptake curves, called *isotherms*.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/madfield_isotherms.png" alt="Methane isotherms compare model predictions with reference values for a MOF and an amorphous carbon." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Representative CH₄ isotherms (uptake vs. pressure).</strong> For both an in-distribution QMOF and an out-of-distribution amorphous carbon, MADField (red) tracks the cDFT reference (circles) across the full pressure range, while the uptake baselines drift off. Adapted from our paper." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/madfield_isotherms.png" alt="Methane isotherms compare model predictions with reference values for a MOF and an amorphous carbon." class="img-fluid rounded z-depth-1" zoomable=true caption="<strong>Representative CH₄ isotherms (uptake vs. pressure).</strong> For both an in-distribution QMOF and an out-of-distribution amorphous carbon, MADField (red) tracks the cDFT reference (circles) across the full pressure range, while the uptake baselines drift off. The uptake is in cm³/g and the pressure in bar. Adapted from our paper." %}
 
 For in-distribution MOFs, MADField most closely reproduces the reference isotherm, although strong baselines such as Uni-MOF (<span id="cite-wang2024"></span>[Wang et al., 2024](#ref-wang2024)) also perform reasonably well. The difference is more pronounced when we consider classes of materials absent from training. For amorphous carbons (<span id="cite-thyagarajan2020"></span>[Thyagarajan & Sholl, 2020](#ref-thyagarajan2020)), polymers of intrinsic microporosity (PIMs), hyper-cross-linked polymers, and kerogens[^kerogen], MADField still closely follows the reference isotherms, whereas the baselines we evaluated exhibit larger errors.
 
-We also trained on GCMC alone. Removing cDFT pretraining hurt performance most on material classes absent from fine-tuning. The comparison helps separate the benefit of broad coverage during pretraining from the gain in fidelity when we switch to GCMC.
+Does this generalization come from pretraining on cDFT, or would the GCMC data have been sufficient? To answer this question, we also trained the same model on GCMC data alone. On MOFs, the uptake error increased from 0.58 to 1.68 cm³(STP)/g. On the disordered materials absent from training, it increased from 0.62 to 13.60 cm³(STP)/g. Hence, the broad coverage of the cDFT data is particularly important for new classes of materials, while the GCMC data improves the fidelity.
 
-For a storage application, the two points on the curve still have a simple interpretation. An error that shifts the whole curve up by the same amount cancels in the difference. An error at just the lower pressure can reverse the ranking even when the high-pressure prediction is exact.
+Which errors in the isotherm matter for methane storage? Recall that the working capacity is the difference between two points on the curve. An error that shifts the whole curve up by the same amount cancels in the difference. An error at just the lower pressure can reverse the ranking even when the high-pressure prediction is exact.
 
 ## Conclusion
 

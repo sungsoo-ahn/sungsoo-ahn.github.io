@@ -156,7 +156,7 @@ def surface_movie(folder):
         fig.text(0.96, 0.93, "rises", color=bfs.BLUE, fontsize=13, va="center", ha="right")
         frames.append(canvas(fig))
         plt.close(fig)
-    animate("fp_density_surface", frames, [900] + [90] * (len(files) - 2) + [1800], 8)
+    animate("fp_density_surface", frames, [900] + [90] * (len(files) - 2) + [1800], 8, whole=True)
 
 
 def flux_slab():

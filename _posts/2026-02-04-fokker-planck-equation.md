@@ -2,7 +2,7 @@
 layout: post
 title: "The Fokker-Planck Equation"
 date: 2026-02-04
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 description: "How a noisy process for one particle becomes an equation for the whole density, and how that equation yields the probability-flow ODE and the reverse-time SDE."
 post_type: tutorial
 selected: true
@@ -42,9 +42,11 @@ Consider a process in $$\mathbb{R}^D$$ that starts from a random point and is pu
 > The drift $$\mathbf{f}: \mathbb{R}^D \times [0,T] \to \mathbb{R}^D$$ is a velocity, the diffusion coefficient $$g: [0,T] \to \mathbb{R}$$ sets the noise strength, and $$\mathbf{w}(t)$$ is a $$D$$-dimensional Brownian motion.
 {: .block-definition }
 
+How large is the noise over a short time? Over an interval of length $$\Delta t$$, Brownian motion moves by a Gaussian amount with mean zero and variance $$\Delta t$$ in each coordinate, independent of everything that happened before. The variance has to be proportional to the time because the variances of independent kicks add up: two intervals of length $$\Delta t$$ should give the same spread as a single interval of length $$2\Delta t$$. Hence, a typical kick has size $$\sqrt{\Delta t}$$, which is much larger than $$\Delta t$$ when $$\Delta t$$ is small. The post on [Itô calculus](/blog/2026/ito-calculus/) explains what this implies for the paths. Here, we are interested in the density.
+
 Given an initial point, we obtain different trajectories depending on the realization of the Brownian motion. In particular, at each time step, the particle moves by $$\mathbf{f}\,dt$$ due to the drift and by $$g\,d\mathbf{w}$$ due to the noise. Now suppose that we independently simulate a large number of trajectories from the same initial distribution. How would the histogram of their positions change over time?
 
-{% include animation.liquid path="assets/img/blog/fp_paths_movie.webp" still="assets/img/blog/fp_paths_movie-still.webp" alt="Three-dimensional view in which a density curve sweeps forward in time while rough sample paths grow on the floor behind it. Two separate peaks at time zero merge into one bell curve." caption="Paths and density for the same SDE. Each thread on the floor is one random path, colored by the mode it starts in. The moving curve is the exact density \(p_t(x)\), which leaves a copy behind at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
+{% include animation.liquid path="assets/img/blog/fp_paths_movie.webp" still="assets/img/blog/fp_paths_movie-still.webp" alt="Three-dimensional view in which a density curve sweeps forward in time while rough sample paths grow on the floor behind it. Two separate peaks at time zero merge into one bell curve." caption="Paths and density for the SDE with drift \(f = -x\), which pulls every particle toward zero, and noise strength \(g = \sqrt{2}\). We compute this example exactly later in the post. Each thread on the floor is one random path, colored by the mode it starts in. The moving curve is the exact density \(p_t(x)\), which leaves a copy behind at four times. Paths are unpredictable one by one, but the density evolves smoothly from two peaks to a single bell curve." %}
 
 As we increase the number of samples and decrease the bin size appropriately, the histogram approximates the marginal density $$p_t(\mathbf{x})$$. Interestingly, the evolution of this density is deterministic and is given by
 
@@ -71,7 +73,7 @@ $$\frac{\partial p_t}{\partial t} \approx \frac{J_t(x) - J_t(x+\Delta x)}{\Delta
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_flux_slab.svg" alt="A two-peaked density with an interval marked by dashed lines. A long arrow enters from the left, a short arrow leaves on the right, and the density inside the interval is slightly higher a moment later." class="img-fluid rounded" zoomable=true caption="Probability is conserved across an interval. More flows in at \(x\) than flows out at \(x+\Delta x\), so probability accumulates and the density inside rises. The blue curve is the exact density a short time later. Arrow lengths are proportional to the flux." %}
 
-In $$D$$ dimensions, this becomes the **continuity equation** $$\partial_t p_t = -\nabla \cdot \mathbf{J}_t$$. It holds for any motion that conserves probability. What makes the Fokker-Planck equation specific is the flux itself, so we need to know how much probability the drift and the noise each carry.
+In $$D$$ dimensions, the flux is a vector whose component $$J_i$$ counts the net crossing in the direction of coordinate $$i$$. A small box has one pair of opposite faces for each coordinate, and each pair contributes inflow minus outflow, $$-\partial J_i/\partial x_i$$, as in one dimension. Adding them up gives the negative divergence, and we obtain the **continuity equation** $$\partial_t p_t = -\nabla \cdot \mathbf{J}_t$$. It holds for any motion that conserves probability. What makes the Fokker-Planck equation specific is the flux itself, so we need to know how much probability the drift and the noise each carry.
 
 ### Where the flux comes from
 
@@ -79,7 +81,7 @@ We can approximate the displacement of each particle over a short time interval 
 
 $$\mathbf{x}_{t+\Delta t} = \mathbf{x}_t + \mathbf{f}(\mathbf{x}_t, t)\,\Delta t + g(t)\sqrt{\Delta t}\;\mathbf{z}, \qquad \mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$$
 
-The drift moves the particle by an amount proportional to $$\Delta t$$, while the typical kick is proportional to $$\sqrt{\Delta t}$$. This difference in scale will explain the form of the equation.
+The drift moves the particle by an amount proportional to $$\Delta t$$, while the typical kick is proportional to $$\sqrt{\Delta t}$$, as we saw above. This difference in scale will explain the form of the equation.
 
 For simplicity, let us consider how much probability crosses a point $$x$$ in one dimension, taking the positive direction to be from left to right.
 
@@ -117,17 +119,17 @@ We have just seen that the flux due to diffusion is proportional to the first de
 
 For example, if the density is linear in the interval and its neighborhood, the fluxes at the two boundaries are identical. On the other hand, around a local maximum, probability flows out through both boundaries, decreasing the density. The opposite happens around a local minimum.
 
-We can check this with the count above. Take an interval of width $$\sigma$$ centered at $$x$$. The net crossing is $$\frac{\sigma}{2}\,[p_t(x-\sigma) - p_t(x)]$$ at the left end and $$\frac{\sigma}{2}\,[p_t(x) - p_t(x+\sigma)]$$ at the right end. Inflow minus outflow, divided by the width $$\sigma$$, is
+We can check this with the count above. Take an interval of width $$\sigma$$ centered at $$x$$, with its ends at $$x \pm \frac{\sigma}{2}$$. The net crossing is $$\frac{\sigma}{2}\,[p_t(x-\sigma) - p_t(x)]$$ at the left end and $$\frac{\sigma}{2}\,[p_t(x) - p_t(x+\sigma)]$$ at the right end. Inflow minus outflow, divided by the width $$\sigma$$, is
 
 $$\underbrace{\frac{p_t(x-\sigma) + p_t(x+\sigma)}{2}}_{\text{average of neighbors}} - \;p_t(x) \;\approx\; \frac{\sigma^2}{2}\,\frac{\partial^2 p_t}{\partial x^2}$$
 
-This gives a second way to read the diffusion term. Noise moves the density at each point toward the average of its neighbors. On a straight slope, that average equals the value in the middle, so nothing changes. At a peak it is lower, and in a valley it is higher.
+This is the change of the density in one step. Substituting $$\sigma^2 = g^2\,\Delta t$$ and dividing by $$\Delta t$$ gives the diffusion term $$\frac{g^2}{2}\,\partial_x^2 p_t$$. It also gives a second way to read this term. Noise moves the density at each point toward the average of its neighbors. On a straight slope, that average equals the value in the middle, so nothing changes. At a peak it is lower, and in a valley it is higher.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_curvature.svg" alt="Three densities with an interval marked around x. On a straight slope, equal arrows enter and leave. At a peak, arrows leave on both sides and the center moves down to the average of its neighbors. In a valley, arrows enter from both sides and the center moves up." class="img-fluid rounded" zoomable=true caption="Slope moves probability; curvature accumulates it. Teal arrows show the diffusion flux at the two ends of the shaded interval. The dotted line joins the neighbors at \(x \pm \sigma\), and its midpoint is their average. (a) On a straight slope, inflow equals outflow, and the average matches the density at \(x\). (b) At a peak, both arrows point out, and the average is lower. (c) In a valley, both arrows point in, and the average is higher." %}
 
 ### The two fluxes together
 
-In the plane, we can see how the two fluxes combine:
+So far, we have considered the drift and the noise separately. Do they work together or against each other? In the plane, we can see that this depends on the location:
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_probability_flux.svg" alt="Three square panels showing a planar density with three clusters. Drift arrows point toward the center, diffusion arrows point outward from each cluster, and their sum moves probability from the clusters into the space between them." class="img-fluid rounded" zoomable=true caption="The two fluxes and their sum in the plane, for \(\mathbf{f} = -\mathbf{x}\) and \(g = \sqrt{2}\), shortly after starting from three Gaussian clusters. Purple shading and contours show the density. Drift carries probability toward the origin, and diffusion carries it down the slope, away from each peak. On the outer side of a cluster they oppose each other; on the inner side they add up. In the last panel, the density falls (red) where the total flux diverges and rises (blue) where it converges. Arrow lengths share one scale. The red and blue scales are set separately so that both are visible." %}
 
@@ -135,11 +137,11 @@ Letting time run shows where this leads. Below is the same planar density drawn 
 
 {% include animation.liquid path="assets/img/blog/fp_density_surface.webp" still="assets/img/blog/fp_density_surface-still.webp" alt="A surface with three sharp peaks. The peaks are colored rose and sink while the blue region around and between them rises, until the surface becomes a single smooth hill." caption="The planar density from the previous figure over time. Height is \(p_t(\mathbf{x})\), and dark lines join points of equal height. Color shows the exact \(\partial_t p_t\): rose where the density falls, blue where it rises, and lavender where it barely changes. The peaks drain into the space between them. As the density approaches equilibrium, the two fluxes cancel and the color fades." %}
 
-The two fluxes can balance. If $$g$$ is constant and $$\mathbf{f} = -\nabla U$$ for a potential $$U$$, then $$\mathbf{J} = \mathbf{0}$$ for $$p \propto \exp(-2U/g^2)$$, whenever this can be normalized. This is the Boltzmann distribution, discussed further in the post on [ensembles and thermostats](/blog/2026/ensembles-thermostats-barostats/).
+What does the density look like once it stops changing? In this example, the two fluxes balance at every point. More generally, if $$g$$ is constant and $$\mathbf{f} = -\nabla U$$ for a potential $$U$$, then $$\mathbf{J} = \mathbf{0}$$ for $$p \propto \exp(-2U/g^2)$$, whenever this can be normalized. This is the Boltzmann distribution, discussed further in the post on [ensembles and thermostats](/blog/2026/ensembles-thermostats-barostats/).
 
 ## Deriving the Equation
 
-Counting crossings gave the right equation, but it used a fixed kick size and treated drift and noise separately. We now repeat the argument with the actual Gaussian kicks in $$D$$ dimensions, and track the density itself instead of the flux. The derivation follows the discretization argument of <span id="cite-lai2025"></span>[Lai et al., 2025](#ref-lai2025). It is heuristic: we assume that $$\mathbf{f}$$ and $$p_t$$ are smooth and that expansions can be integrated term by term.
+Counting crossings gave the right equation, but it used a fixed kick size and treated drift and noise separately. We now repeat the argument with the actual Gaussian kicks in $$D$$ dimensions, and track the density itself instead of the flux. The derivation follows the discretization argument of <span id="cite-lai2025"></span>[Lai et al., 2025](#ref-lai2025). It is heuristic: we assume that $$\mathbf{f}$$ and $$p_t$$ are smooth and that expansions can be integrated term by term. We also replace the SDE by one Euler-Maruyama step. This changes the density after a time $$\Delta t$$ only by an amount of order $$\Delta t^2$$, which vanishes when we divide by $$\Delta t$$. We therefore write $$p_{t+\Delta t}$$ for the density after this step.
 
 Split one Euler-Maruyama step into a drift move followed by a noise move:
 
@@ -149,7 +151,7 @@ where $$\mathbf{y} \sim p_t$$. We track the density through each move.
 
 ### Step 1: The drift transports the density
 
-For small $$\Delta t$$, the map $$\mathbf{y} \mapsto \mathbf{u}$$ is invertible, with $$\mathbf{y} = \mathbf{u} - \mathbf{f}(\mathbf{u},t)\,\Delta t + \mathcal{O}(\Delta t^2)$$. By the change-of-variables formula, the density of $$\mathbf{u}$$ is
+If the derivatives of $$\mathbf{f}$$ are bounded, two different points cannot be moved to the same place in a sufficiently short time. The map $$\mathbf{y} \mapsto \mathbf{u}$$ is then invertible for small $$\Delta t$$, with $$\mathbf{y} = \mathbf{u} - \mathbf{f}(\mathbf{u},t)\,\Delta t + \mathcal{O}(\Delta t^2)$$. By the change-of-variables formula, the density of $$\mathbf{u}$$ is
 
 $$q(\mathbf{u}) = p_t(\mathbf{y})\,\left\lvert\det \frac{\partial \mathbf{y}}{\partial \mathbf{u}}\right\rvert$$
 
@@ -215,7 +217,7 @@ $$m(t) = m_0\,e^{-t}, \qquad v(t) = 1 + (v_0 - 1)\,e^{-2t}$$
 
 As expected, the mean and variance converge to 0 and 1, respectively, regardless of their initial values. Hence, the limiting distribution is $$\mathcal{N}(0,1)$$.
 
-The Fokker-Planck equation is linear in $$p$$, so a mixture of solutions is also a solution. An equal mixture of Gaussians started at $$\pm 1.7$$ with standard deviation $$0.3$$ therefore has a closed-form density at every time. This is how I computed the densities in the first two examples. For the two-dimensional example, I used a mixture of three Gaussians. The figure below compares the analytical solution with the histogram obtained by simulating the SDE.
+The process in the first animation starts from two peaks, not from a single Gaussian. Can we still solve it exactly? The Fokker-Planck equation is linear in $$p$$, so a mixture of solutions is also a solution. An equal mixture of Gaussians started at $$\pm 1.7$$ with standard deviation $$0.3$$ therefore has a closed-form density at every time. This is how I computed the densities in the first two examples. For the two-dimensional example, I used a mixture of three Gaussians. The figure below compares the analytical solution with the histogram obtained by simulating the SDE.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/fp_simulation_check.svg" alt="Histograms of simulated particles at three times, with the exact density curve closely following each histogram." class="img-fluid rounded" zoomable=true caption="Exact Fokker-Planck solution (curve) against a histogram of 100,000 particles simulated with Euler-Maruyama (time step 0.005). The particles never see the density equation, yet their histogram follows its solution." %}
 
@@ -238,17 +240,17 @@ The Fokker-Planck equation is now a continuity equation with a single velocity f
 
 The only unknown is the score $$\nabla \log p_t$$. This is the quantity that a score network, or equivalently a DDPM noise predictor (<span id="cite-ho2020"></span>[Ho et al., 2020](#ref-ho2020)), learns to approximate. With it, we can integrate the ODE from $$T$$ to $$0$$ and turn noise into data. Flow matching (<span id="cite-lipman2023"></span>[Lipman et al., 2023](#ref-lipman2023)) starts from the same continuity equation but learns a velocity field directly, without needing an SDE.
 
-Note that the equivalence holds at the level of the marginal distributions. For the symmetric Gaussian mixture we considered above, a sample starting on the left of the origin stays on the left throughout the ODE trajectory. In contrast, an SDE trajectory can cross the origin multiple times. We would observe the same histogram at any given time even though the individual trajectories are quite different.
+Note that the equivalence holds at the level of the marginal distributions. For the symmetric Gaussian mixture we considered above, a sample starting on the left of the origin stays on the left throughout the ODE trajectory. By symmetry, both the drift and the score are zero at the origin, so a particle placed there never moves. Since two trajectories of an ODE cannot meet, no other trajectory can pass through the origin. In contrast, a random kick can carry a particle across, so an SDE trajectory can cross the origin multiple times. We would observe the same histogram at any given time even though the individual trajectories are quite different.
 
 {% include animation.liquid path="assets/img/blog/fp_sde_vs_ode.webp" still="assets/img/blog/fp_sde_vs_ode-still.webp" alt="Two panels over the same shaded density, with ten particles moving forward in time. Left: jagged SDE paths that cross each other. Right: smooth probability-flow ODE paths that do not cross." caption="Ten trajectories from the same starting points, drawn over the same density \(p_t(x)\) (shading). Dots are colored by the mode they start in. (a) SDE paths are rough and switch sides. (b) Probability-flow ODE trajectories are smooth and never cross. Both processes have the same density at every time." %}
 
 ### The reverse-time SDE
 
-We can also run the process backward with noise. Let $$\tau = T - t$$ and let $$q_\tau = p_{T-\tau}$$ be the density in reversed time. Reversing time flips the sign of the Fokker-Planck equation:
+The ODE turns noise into data without any randomness. Can we also run the process backward with noise, as in the original sampler of diffusion models? Let $$\tau = T - t$$ and let $$q_\tau = p_{T-\tau}$$ be the density in reversed time. Reversing time flips the sign of the Fokker-Planck equation:
 
 $$\frac{\partial q_\tau}{\partial \tau} = \nabla \cdot (\mathbf{f}\,q_\tau) - \frac{g^2}{2}\,\Delta q_\tau$$
 
-with $$\mathbf{f}$$ and $$g$$ evaluated at $$t = T - \tau$$. The Laplacian now has the wrong sign: it would sharpen the density, and no noise can do that. To fix the sign, write $$-\frac{g^2}{2}\Delta q = -g^2\,\Delta q + \frac{g^2}{2}\Delta q$$ and absorb the first part into the drift, using $$\Delta q = \nabla \cdot (q\,\nabla \log q)$$:
+with $$\mathbf{f}$$ and $$g$$ evaluated at $$t = T - \tau$$. The Laplacian now has the wrong sign: it would sharpen the density, and no noise can do that. We need a term with a positive sign, and we would like the reversed paths to be as rough as the forward ones, so we ask for the same noise strength $$g$$. To obtain it, write $$-\frac{g^2}{2}\Delta q = -g^2\,\Delta q + \frac{g^2}{2}\Delta q$$ and absorb the first part into the drift, using $$\Delta q = \nabla \cdot (q\,\nabla \log q)$$:
 
 $$\frac{\partial q_\tau}{\partial \tau} = -\nabla \cdot \Bigl[\bigl(-\mathbf{f} + g^2\,\nabla \log q_\tau\bigr)\,q_\tau\Bigr] + \frac{g^2}{2}\,\Delta q_\tau$$
 
@@ -261,15 +263,17 @@ This is a Fokker-Planck equation again, so we can read off its SDE:
 > has marginal density $$p_t$$ at every time $$t = T - \tau$$. Here $$\bar{\mathbf{w}}$$ is a Brownian motion in $$\tau$$.
 {: .block-lemma }
 
-The score appears with weight $$g^2$$ here and $$g^2/2$$ in the ODE. The extra half compensates for the noise injected along the way.
+You may have seen this equation with the opposite sign in the bracket. Song et al. (2021) use $$dt$$ instead of $$d\tau$$, with time running from $$T$$ to $$0$$. Since $$dt = -d\tau$$, their version reads $$d\mathbf{x} = [\mathbf{f} - g^2\,\nabla\log p_t]\,dt + g\,d\bar{\mathbf{w}}$$ and describes the same process.
 
-Our argument matches only the marginals. <span id="cite-anderson1982"></span>[Anderson (1982)](#ref-anderson1982) showed, under regularity conditions, that this SDE also reproduces the law of the entire time-reversed path. Comparing laws of paths rather than marginals needs different tools, which the post on [path measures](/blog/2026/path-measures-generative-models/) develops.
+The score appears with weight $$g^2$$ here and $$g^2/2$$ in the ODE. The extra half compensates for the noise injected along the way. In fact, we could have asked for any noise strength $$\tilde g \geq 0$$. The same calculation then gives the score the weight $$\frac{1}{2}(g^2 + \tilde g^2)$$, and the marginal densities do not change. Setting $$\tilde g = 0$$ recovers the probability-flow ODE, and $$\tilde g = g$$ gives the reverse-time SDE.
+
+If all these processes have the same marginals, what is special about $$\tilde g = g$$? Our argument matches only the marginals. <span id="cite-anderson1982"></span>[Anderson (1982)](#ref-anderson1982) showed, under regularity conditions, that the SDE with the original noise strength also reproduces the law of the entire time-reversed path. Comparing laws of paths rather than marginals needs different tools, which the post on [path measures](/blog/2026/path-measures-generative-models/) develops.
 
 ## Appendix: Derivation via Itô Calculus {#ito-calculus}
 
 In the main text, we made several assumptions on the density to justify the Taylor expansion and the interchange of the integral and the expansion. We can avoid differentiating the density altogether by considering the expectation of a smooth function of the sample. To compute how this expectation changes over time, we use Itô's lemma.
 
-We need one result, the chain rule for noisy paths. The post on [Itô calculus](/blog/2026/ito-calculus/) derives it with pictures, and <span id="cite-oksendal2003"></span>[Øksendal (2003)](#ref-oksendal2003) gives a proof.
+This is the chain rule for noisy paths. The post on [Itô calculus](/blog/2026/ito-calculus/) derives it with pictures, and <span id="cite-oksendal2003"></span>[Øksendal (2003)](#ref-oksendal2003) gives a proof.
 
 > **Itô's lemma.** For $$d\mathbf{x} = \mathbf{f}\,dt + g\,d\mathbf{w}$$ and a smooth function $$\varphi(\mathbf{x})$$,
 >

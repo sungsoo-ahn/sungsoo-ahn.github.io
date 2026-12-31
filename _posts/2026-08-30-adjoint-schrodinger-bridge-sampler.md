@@ -2,7 +2,7 @@
 layout: post
 title: "Understanding the Adjoint Schrödinger Bridge Sampler"
 date: 2026-08-30
-last_updated: 2026-12-29
+last_updated: 2026-12-31
 description: "How ASBS combines Schrödinger bridges, stochastic control, adjoint matching, and a learned endpoint corrector for energy-based sampling."
 post_type: technical-note
 authors: ["Sungsoo Ahn"]
@@ -17,18 +17,20 @@ related_posts: false
 ---
 
 <p style="color: #666; font-size: 0.9em; margin-bottom: 1.5em;">
-<em>This post explains the NeurIPS 2025 Adjoint Schrödinger Bridge Sampler from its path-space objective to its practical matching losses. The intended reader knows diffusion models and need not know stochastic control or Schrödinger bridges. Claims about convergence and scalability remain tied to their proof assumptions.</em>
+<em>This post explains the NeurIPS 2025 Adjoint Schrödinger Bridge Sampler from its path-space objective to its practical matching losses. The intended reader knows diffusion models and need not know stochastic control or Schrödinger bridges. If you have not seen SDEs before, the post on <a href="/blog/2026/ito-calculus/">Itô calculus</a> introduces them, and the post on <a href="/blog/2026/linearly-solvable-stochastic-control/">linearly solvable control</a> treats the control problem in more detail. Claims about convergence and scalability remain tied to their proof assumptions.</em>
 </p>
 
 ## Introduction
 
-I wrote this post because ASBS compresses several difficult ideas into a short algorithmic description. Schrödinger bridges come from stochastic transport, adjoint variables from optimal control, conditional score regression from diffusion modeling, and iterative proportional fitting from information geometry. The method becomes hard to read when those concepts are introduced only at the point where they enter a loss function.
+Suppose that we are given the energy function of a molecule and would like to generate its configurations with the correct probabilities. If we had samples of these configurations, we could train a diffusion model. Instead, we can only evaluate the energy and its gradient. Can we still train a diffusion process that starts from an easy distribution, such as a Gaussian, and ends at the distribution defined by the energy?
 
-The endpoint corrector carries a source-dependent normalization. An energy gradient identifies favorable terminal states. It does not describe how the source and reference process allocate probability among those states. I found few intuitive explanations that begin with this normalization problem and derive both matching objectives. This post therefore rebuilds ASBS from discrete endpoint algebra before moving to path measures, SDE controls, and neural regressions.
+A natural idea is to push the samples toward low energy. However, this is not enough. Even without any push, the noise of the process already carries the samples to some places more often than to others, and how often depends on where each sample started. To end at the correct distribution, we need to account for this.
+
+The Adjoint Schrödinger Bridge Sampler (ASBS) learns a second network, called the *corrector*, for this purpose. The two networks are trained in turns, each with a simple regression loss. In this post, I will explain where the two losses come from and why alternating them leads to the desired distribution. The derivation uses ideas from several fields, i.e., Schrödinger bridges, stochastic control, and score matching. I will introduce each of them when we need it, starting from the discrete case.
 
 ## The information problem in energy-based diffusion sampling
 
-An energy-based model specifies relative probability rather than normalized probability. Evaluating one state's energy is local. Sampling also requires a global normalizer and global movement of probability mass.
+Let us first be precise about what we know and what we do not know. The energy tells us how probable one state is relative to another. It does not tell us where the probable states are, so a sampler has to find them and send the right fraction of samples to each region.
 
 > **Energy-defined sampling problem.** Let $$E\colon\mathbb R^d\to\mathbb R$$ be differentiable and suppose
 >
@@ -47,7 +49,7 @@ An energy-based model specifies relative probability rather than normalized prob
 
 ### Discrete counterpart with unnormalized state weights
 
-On a finite state space, assign each state the weight
+How much does the energy tell us without the constant $$Z$$? On a finite state space, assign each state the weight
 
 $$
 \widetilde\nu_i=e^{-E_i}.
@@ -61,36 +63,17 @@ $$
 \frac{\widetilde\nu_i}{\sum_j\widetilde\nu_j}.
 $$
 
-Energy differences determine probability ratios because $$\nu_i/\nu_j=e^{-(E_i-E_j)}$$, even when the denominator is unavailable. A finite-state sampler can query these relative weights during transition construction. In continuous space, the energy gradient supplies the corresponding local direction. Energy values and gradients do not provide target samples.
+We can compute every probability ratio, since $$\nu_i/\nu_j=e^{-(E_i-E_j)}$$ does not contain the denominator. With a large number of states, however, computing the denominator or finding the states with large weights requires visiting all of them. In a continuous space, the counterpart of the ratio between neighboring states is the gradient, $$\nabla\log\nu=-\nabla E$$, which does not contain $$Z$$ either.
 
 ### Continuous formulation and available information
 
-Suppose the target is known only through an energy.
+A diffusion model is trained with samples from the target, which we do not have. What can we use instead? We have samples from a source distribution $$\mu$$, such as a Gaussian. For molecules, a common choice is a *harmonic prior*, i.e., a Gaussian in which bonded atoms are tied together by springs, so that a sample already has a roughly connected geometry. We can evaluate $$\nabla E$$ at any point. We can also simulate a process we have designed ourselves, and we know its transition probabilities if we choose it to be simple. Finally, we can run the current sampler and look at where its samples start and end. Every training target in this post is built from these four ingredients.
 
-$$
-\nu(x)=\frac{e^{-E(x)}}{Z},
-\qquad
-Z=\int e^{-E(x)}dx.
-$$
-
-We can evaluate $$E(x)$$ and usually $$\nabla E(x)$$. We cannot sample directly from $$\nu$$, and the normalizing constant $$Z$$ is unknown. We do have samples from a source distribution $$\mu$$, such as a Gaussian or a molecular harmonic prior.
-
-The information pattern is precise. Training may use
-
-- independent samples $$X_0\sim\mu$$.
-- evaluations of $$E(x)$$ and $$\nabla E(x)$$.
-- simulation and transition scores from a chosen Gaussian reference process.
-- endpoint pairs generated by the current controlled sampler.
-
-It may not use samples from $$\nu$$ or the value of $$Z$$. The time-dependent control $$u_t(x)$$ is initially unknown. The terminal corrector $$h(x)\approx\nabla\log\hat\varphi_1(x)$$ is also unknown. ASBS represents both with neural networks. Their training targets use only the four available ingredients above.
-
-The Adjoint Schrödinger Bridge Sampler (ASBS) uses stochastic control and Schrödinger-bridge theory to train a diffusion without target samples. The method of <span id="cite-liu2025"></span>[Liu et al., 2025](#ref-liu2025) uses two coupled regressions. Adjoint Matching learns the forward control. Corrector Matching learns the endpoint correction required for a nontrivial source.
-
-The correction follows from the two-potential factorization of a bridge. A bridge with two prescribed marginals has two Schrödinger potentials. The forward control uses one potential. ASBS estimates the terminal gradient of the other.
+The method of <span id="cite-liu2025"></span>[Liu et al., 2025](#ref-liu2025) uses them in two coupled regressions. *Adjoint Matching* learns the push, which we will call the *control*. *Corrector Matching* learns the correction for the noise mentioned in the introduction. To derive them, we first need to decide which process we would like to learn.
 
 ## Schrödinger bridge as the closest path law with two endpoints
 
-A Schrödinger bridge chooses a probability law over trajectories. The law contains many possible trajectories from the source to the target. The two endpoint distributions are fixed. Path-space KL keeps the dynamics close to a reference process.
+There are many processes that start from $$\mu$$ and end at $$\nu$$. To obtain a well-defined problem, we need to choose one of them. A Schrödinger bridge chooses the one closest to a simple reference process, e.g., pure noise. The closeness is measured by the KL divergence between the two distributions over paths, which is introduced in the post on [path measures](/blog/2026/path-measures/).
 
 > **ASBS Schrödinger bridge problem.** Let $$R$$ be the path law of
 >
@@ -115,7 +98,7 @@ A Schrödinger bridge chooses a probability law over trajectories. The law conta
 > dX_t=[f_t(X_t)+\sigma_tu_t(X_t)]dt+\sigma_t dW_t,
 > $$
 >
-> Girsanov's theorem gives
+> the KL divergence is
 >
 > $$
 > D_{\mathrm{KL}}(P^u\|R)
@@ -124,12 +107,12 @@ A Schrödinger bridge chooses a probability law over trajectories. The law conta
 > \right].
 > $$
 >
-> Thus the bridge is the minimum-energy equal-noise control that satisfies both endpoint constraints, subject to the usual existence and absolute-continuity conditions.
+> Thus the bridge uses the smallest control, on average, that satisfies both endpoint constraints.
 {: .block-definition }
 
 ### Discrete counterpart with endpoint-constrained path KL
 
-For a finite Markov chain with reference path law $$R(x_{0:N})$$, the discrete bridge is
+What does the solution look like? For a finite Markov chain with reference path law $$R(x_{0:N})$$, the discrete bridge is
 
 $$
 P^*
@@ -138,24 +121,36 @@ P^*
 D_{\mathrm{KL}}(P\|R).
 $$
 
-The endpoint joint matrix has the scaled form
+The constraints only involve the first and the last states. We therefore split the KL divergence into a part for the pair of endpoints and a part for the states in between:
+
+$$
+D_{\mathrm{KL}}(P\|R)
+=D_{\mathrm{KL}}(P_{0,N}\|R_{0,N})
++\mathbb E_{P_{0,N}}\!\left[
+D_{\mathrm{KL}}\bigl(P(\cdot\mid X_0,X_N)\,\|\,R(\cdot\mid X_0,X_N)\bigr)
+\right].
+$$
+
+We can make the second term zero without affecting the constraints by copying the reference, i.e., given the endpoint pair $$(i,j)$$, the optimal process moves between them exactly as the reference does.
+
+It remains to choose the endpoint matrix. The constraints fix its row sums and column sums. Hence, we introduce a multiplier $$\alpha_i$$ for each row and $$\beta_j$$ for each column. Setting the derivative with respect to $$P_{0,N}(i,j)$$ to zero gives $$\log\frac{P_{0,N}(i,j)}{R_{0,N}(i,j)}+1=\alpha_i+\beta_j$$. Exponentiating both sides, we obtain
 
 $$
 P_{0,N}^*(i,j)=a_iR_{0,N}(i,j)b_j,
 $$
 
-where one factor enforces the source marginal and the other enforces the target marginal. Conditional on the endpoint pair $$(i,j)$$, the optimal law keeps the reference distribution over intermediate states. The continuous bridge uses the same decomposition, with matrices replaced by densities and path measures.
+where $$a_i$$ and $$b_j$$ are positive. In other words, we rescale the rows of the reference to obtain the source marginal and the columns to obtain the target marginal. The continuous bridge has the same form, with functions of $$x_0$$ and $$x_1$$ in place of $$a_i$$ and $$b_j$$.
 
 ### Control convention and Girsanov cost
 
-ASBS writes the reference SDE as
+Before we use this form in continuous time, we should fix how the control enters the process, since ASBS places the noise scale $$\sigma_t$$ in front of it. The reference SDE is
 
 $$
 dX_t=f_t(X_t)dt+\sigma_t dW_t,
 \qquad X_0\sim\mu,
 $$
 
-and the controlled SDE as
+and the controlled SDE is
 
 $$
 dX_t
@@ -165,43 +160,27 @@ dX_t
 \qquad X_0\sim\mu,
 $$
 
-for $$t\in[0,1]$$. The paper uses a scalar positive noise schedule $$\sigma_t$$. Let $$R$$ be the reference path measure and $$P^u$$ the controlled path measure.
+for $$t\in[0,1]$$. Here, $$\sigma_t$$ is a positive number, and $$R$$ and $$P^u$$ denote the distributions over paths of the two processes. With this choice, there are three similar quantities that are easy to confuse.
 
-Three quantities must stay separate.
-
-- $$u_t$$ is the control in noise coordinates.
+- $$u_t$$ is the control, measured in units of the noise. This is the output of the network.
 - $$\sigma_tu_t$$ is the actual correction to the SDE drift.
-- A potential gradient such as $$\nabla\log\varphi_t$$ becomes a control only after the paper's factor $$\sigma_t$$ is applied.
+- $$\nabla\log\varphi_t$$, which we will introduce below, is a gradient. We will see that $$u_t=\sigma_t\nabla\log\varphi_t$$, so the drift correction is $$\sigma_t^2\nabla\log\varphi_t$$.
 
-Because the two SDEs have the same diffusion coefficient, Girsanov's theorem gives
+How much does a control cost in terms of the KL divergence? Over a short time $$\Delta t$$, both processes take a Gaussian step with variance $$\sigma_t^2\,\Delta t$$, and their means differ by $$\sigma_tu_t\,\Delta t$$. The KL divergence between the two steps is the squared distance divided by twice the variance, i.e., $$\frac12\lVert u_t\rVert^2\Delta t$$. This explains the choice of units, since $$\sigma_t$$ cancels. Adding up the steps gives the following formula, known as *Girsanov's theorem*.
 
 $$
 D_{\mathrm{KL}}(P^u\|R)
 =
 \mathbb E_{P^u}\!\left[
 \frac12\int_0^1\lVert u_t(X_t)\rVert^2dt
-\right],
-$$
-
-assuming the usual absolute-continuity and integrability conditions. The Schrödinger bridge problem is therefore
-
-$$
-\min_{P:\,P_0=\mu,\;P_1=\nu}
-D_{\mathrm{KL}}(P\|R),
-$$
-
-or equivalently, among controls that hit both endpoint marginals,
-
-$$
-\min_u
-\mathbb E_{P^u}\!\left[
-\frac12\int_0^1\lVert u_t(X_t)\rVert^2dt
 \right].
 $$
 
-The solution changes the reference dynamics as little as possible in path-space KL. This is an exact population statement. A neural implementation only approximates its control and endpoints.
+Hence, finding the Schrödinger bridge amounts to finding the smallest control that carries $$\mu$$ to $$\nu$$.
 
 ### Two Schrödinger potentials
+
+In the discrete case, the solution was determined by the row and column factors $$a_i$$ and $$b_j$$. To find the control, we need their continuous counterparts. We also need to know what they look like at intermediate times, since the control acts at every time. The following functions provide this. At the endpoints, $$\varphi_1$$ corresponds to $$b_j$$, and $$\hat\varphi_0$$ to $$a_i$$ times the source probability.
 
 > **Schrödinger potentials.** For a Markov reference with transition density $$r_{t\mid s}(x\mid y)$$, the positive bridge potentials satisfy
 >
@@ -239,35 +218,35 @@ The solution changes the reference dynamics as little as possible in path-space 
 > The actual state-space drift correction is $$\sigma_t^2\nabla\log\varphi_t$$. The factors are unique up to reciprocal positive scaling.
 {: .block-definition }
 
-The endpoint factorization can be checked by integration.
-
-Integrating over $$x_1$$ replaces the last two factors by $$\varphi_0(x_0)$$ and gives $$p_0^*=\hat\varphi_0\varphi_0=\mu$$. Integrating over $$x_0$$ replaces the first two factors by $$\hat\varphi_1(x_1)$$ and gives $$p_1^*=\hat\varphi_1\varphi_1=\nu$$. The two factors are exactly the two endpoint normalizations needed to make one joint law satisfy both constraints.
-
-ASBS follows the convention that absorbs the reference marginal into the forward factor. The bridge marginal is then
+Do these conditions give the correct endpoints? Integrating over $$x_1$$ replaces the last two factors by $$\varphi_0(x_0)$$ and gives $$p_0^*=\hat\varphi_0\varphi_0=\mu$$. Integrating over $$x_0$$ replaces the first two factors by $$\hat\varphi_1(x_1)$$ and gives $$p_1^*=\hat\varphi_1\varphi_1=\nu$$. For an intermediate time $$t$$, the same calculation gives the density of the bridge as the product of the two potentials.
 
 $$
 p_t^*(x)=\varphi_t(x)\hat\varphi_t(x).
 $$
 
-The backward potential $$\varphi_t$$ measures the future terminal weight available from state $$x$$. Its Doob transform determines the optimal forward control.
+What does this tell us about the control? By definition, $$\varphi_t(x)$$ is the average of $$\varphi_1(X_1)$$ over the reference paths that leave $$x$$ at time $$t$$. In other words, it measures how promising the position $$x$$ is. Recall that the bridge reweights the reference by $$\varphi_1$$ at the end. A short reference step from $$x$$ to $$x'$$ is therefore reweighted by how promising $$x'$$ is compared to $$x$$,
+
+$$
+\frac{\varphi_{t+\Delta t}(x')}{\varphi_t(x)}
+\approx
+\exp\!\left(\nabla\log\varphi_t(x)^\top(x'-x)\right).
+$$
+
+The reference step is a Gaussian with variance $$\sigma_t^2\,\Delta t$$. Multiplying it by the exponential of a linear function shifts its mean by the variance times the slope, i.e., by $$\sigma_t^2\nabla\log\varphi_t(x)\,\Delta t$$. Comparing this with the drift correction $$\sigma_tu_t$$, we obtain
 
 $$
 u_t^*(x)=\sigma_t\nabla\log\varphi_t(x).
 $$
 
-The actual drift correction is consequently
+Reweighting a process by a positive function in this way is called a *Doob transform*. Classifier guidance in diffusion models has the same form, with $$\varphi_t$$ in the role of the classifier.
 
-$$
-\sigma_tu_t^*(x)
-=
-\sigma_t^2\nabla\log\varphi_t(x).
-$$
+The other potential, $$\hat\varphi_t$$, does not appear in the control. However, the two are tied together by the constraint $$\varphi_1\hat\varphi_1=\nu$$, so we will need it to find $$\varphi_1$$. Established Schrödinger-bridge theory gives this factorization and preservation of reference conditional bridges (<span id="cite-leonard2014"></span>[Léonard, 2014](#ref-leonard2014)).
 
-The forward potential $$\hat\varphi_t$$ propagates corrected source mass toward the current time. Both factors are needed because the bridge has two independent marginal constraints. Established Schrödinger-bridge theory gives this factorization and preservation of reference conditional bridges (<span id="cite-leonard2014"></span>[Léonard, 2014](#ref-leonard2014)).
-
-The same endpoint expression also describes the bridge between its endpoints. Conditional on $$(X_0,X_1)=(x_0,x_1)$$, the endpoint factors are constants and cancel during normalization. The intermediate path therefore follows the reference conditional bridge. ASBS changes the probability of each endpoint pair. It reuses the reference's stochastic interpolation between each pair.
+We will also need to know how the bridge moves between its endpoints. Conditional on $$(X_0,X_1)=(x_0,x_1)$$, the endpoint factors are constants and cancel during normalization. The intermediate path therefore follows the reference conditional bridge. ASBS changes the probability of each endpoint pair. It reuses the reference's stochastic interpolation between each pair.
 
 ### Derivation of the terminal-cost control problem
+
+If we knew $$\varphi_1$$, we could compute the control. We do not, and the constraint that the process has to end at $$\nu$$ is difficult to impose on a neural network. Can we replace the constraint by a cost on the final position? The boundary condition $$\varphi_1\hat\varphi_1=\nu$$ tells us which cost to choose.
 
 > **Endpoint corrector and corrected terminal cost.** The terminal boundary equation $$\varphi_1\hat\varphi_1=\nu$$ implies
 >
@@ -295,37 +274,27 @@ The same endpoint expression also describes the bridge between its endpoints. Co
 > ASBS calls $$\nabla\log\hat\varphi_1$$ the endpoint corrector. The unknown constant $$\log Z$$ has no effect on the gradient or optimal control.
 {: .block-definition }
 
-To derive this terminal cost, define the value function
+Why does this cost lead to the bridge? Consider paths from a fixed starting point $$x_0$$, and let $$P$$ be the distribution over the controlled paths. Since the first term is the KL divergence from the reference, the objective is $$D_{\mathrm{KL}}(P\|R)+\mathbb E_P[g(X_1)]$$. Let $$Q^g$$ be the reference reweighted by $$e^{-g(X_1)}$$ and normalized by $$Z_g(x_0)=\mathbb E_R[e^{-g(X_1)}\mid X_0=x_0]$$. Expanding the logarithm in the KL divergence gives
 
 $$
-V_t(x)=-\log\varphi_t(x).
+D_{\mathrm{KL}}(P\|R)+\mathbb E_P[g(X_1)]
+=
+D_{\mathrm{KL}}(P\|Q^g)-\log Z_g(x_0).
 $$
 
-With zero running state cost and the paper's unit temperature, its Hopf–Cole transform is exactly the backward potential. The terminal cost is
-
-$$
-g(x)=V_1(x)=-\log\varphi_1(x).
-$$
-
-Use the terminal boundary equation $$\varphi_1\hat\varphi_1=\nu$$.
+The last term does not depend on $$P$$, so the minimum is $$P=Q^g$$. In other words, a control with a terminal cost $$g$$ reweights the reference by $$e^{-g}$$. The bridge reweights it by $$\varphi_1$$, so we need $$g=-\log\varphi_1$$. Using the boundary condition and $$\nu(x)=e^{-E(x)}/Z$$, we obtain
 
 $$
 g(x)
 =
-\log\frac{\hat\varphi_1(x)}{\nu(x)}.
-$$
-
-For $$\nu(x)=e^{-E(x)}/Z$$,
-
-$$
-g(x)
+\log\frac{\hat\varphi_1(x)}{\nu(x)}
 =
 E(x)+\log\hat\varphi_1(x)+\log Z.
 $$
 
 The unknown $$\log Z$$ is additive. It does not affect $$\nabla g$$ or the optimal control, so ASBS never needs to estimate it.
 
-The endpoint correction can be checked by direct cancellation. Since $$g=-\log\varphi_1$$,
+Note that we normalized the paths from each starting point separately. Does the mixture over all starting points still end at $$\nu$$? Since $$g=-\log\varphi_1$$,
 
 $$
 e^{-g(x_1)}
@@ -333,7 +302,7 @@ e^{-g(x_1)}
 =\varphi_1(x_1).
 $$
 
-For a fixed source point $$x_0$$, terminal-cost control exponentially tilts the reference transition by this weight. Its source-dependent normalizer is
+For a fixed source point $$x_0$$, the normalizer is
 
 $$
 \int r_{1\mid0}(x_1\mid x_0)e^{-g(x_1)}dx_1
@@ -367,21 +336,13 @@ p_1^g(x_1)
 \end{aligned}
 $$
 
-Theorem 3.1 of the paper states that the bridge control solves
+This is Theorem 3.1 of the paper. The constraint on the final distribution is gone, and what we do not know is concentrated in the corrector $$\nabla\log\hat\varphi_1$$.
 
-$$
-\min_u
-\mathbb E_{P^u}\!\left[
-\frac12\int_0^1\lVert u_t(X_t)\rVert^2dt
-+\log\frac{\hat\varphi_1(X_1)}{\nu(X_1)}
-\right].
-$$
-
-This turns an endpoint-constrained path optimization into an ordinary terminal-cost control problem when $$\hat\varphi_1$$ is known. The computational problem is now concentrated in its score $$\nabla\log\hat\varphi_1$$. An unrelated reference marginal does not provide a valid replacement. Its source-dependent normalizer would not cancel against $$\mu/\varphi_0$$.
+What does the corrector do? The control follows the negative gradient of the terminal cost, $$-\nabla g=\nabla\log\nu-\nabla\log\hat\varphi_1$$. This is the score of the target minus a score that describes where the source and the noise already carry the samples. For example, suppose that every sample starts at zero, the reference is a Brownian motion with $$\sigma_t=1$$, and the target is $$\mathcal N(0,1)$$. The reference already ends at the target, so no control is needed. With the energy alone, however, we would reweight $$\mathcal N(0,1)$$ by $$e^{-x^2/2}$$ and end at $$\mathcal N(0,\frac12)$$, which is too narrow. In this case, $$\nabla\log\hat\varphi_1(x)=-x$$ cancels $$\nabla E(x)=x$$, and the control vanishes as it should.
 
 ## Endpoint correction beyond the energy gradient
 
-An energy-only terminal weight treats every source state as if it sent mass toward the target in the same way. A finite-time reference process generally remembers where it started. The terminal tilt must therefore be normalized separately for each source state, and those normalizers alter the endpoint mixture.
+In the example above, all samples started from the same point, and the corrector was simply the score of the final distribution of the reference. Would the same correction work for a general source? If so, we could estimate it once and would not need to learn it. The following calculation shows that it does not work in general, since the reference remembers where each sample started.
 
 > **Source-dependent terminal normalization.** Let $$R^{x_0}$$ be the reference path law conditioned on $$X_0=x_0$$. A terminal cost $$g$$ defines the source-preserving tilted law
 >
@@ -407,12 +368,12 @@ An energy-only terminal weight treats every source state as if it sent mass towa
 > \frac{r_{1\mid0}(x_1\mid x_0)}{Z_g(x_0)}dx_0.
 > $$
 >
-> A single marginal weight reaches the desired target only when these conditional normalizers cancel correctly. Endpoint independence is one sufficient case. The Schrödinger corrector supplies the factor needed for a general finite-memory reference.
+> The normalizer $$Z_g(x_0)$$ stays inside the integral, so the final distribution is not simply the reference one multiplied by $$e^{-g}$$.
 {: .block-definition }
 
 ### Discrete counterpart with source-dependent normalizers
 
-Let $$K_{ij}=R(X_1=j\mid X_0=i)$$ be a finite-state reference transition and let $$\mu_i$$ be the source law. Its terminal marginal is $$r_j=\sum_i\mu_iK_{ij}$$. The naive terminal weight that would correct this marginal in one global step is
+Let us see how large this effect is in the simplest case. Let $$K_{ij}=R(X_1=j\mid X_0=i)$$ be a finite-state reference transition and let $$\mu_i$$ be the source law. Its terminal marginal is $$r_j=\sum_i\mu_iK_{ij}$$. The natural weight that would turn this marginal into the target is
 
 $$
 w_j=\frac{\nu_j}{r_j}.
@@ -432,11 +393,13 @@ p_j^w
 w_j\sum_i\mu_i\frac{K_{ij}}{Z_i}.
 $$
 
-If every row of $$K$$ equals $$r$$, then all $$Z_i=1$$ and $$p_j^w=\nu_j$$. For a source-dependent transition matrix, the $$Z_i$$ need not agree, so they remain inside the mixture and the same global weight misses the target.
+If every row of $$K$$ equals $$r$$, then all $$Z_i=1$$ and $$p_j^w=\nu_j$$. For a source-dependent transition matrix, the $$Z_i$$ need not agree, so they remain inside the mixture and the same global weight can miss the target.
+
+For example, take two states with $$\mu=(0.5,0.5)$$, a reference that stays in the same state with probability $$0.9$$, and the target $$\nu=(0.8,0.2)$$. The reference ends at $$(0.5,0.5)$$, so the weights are $$w=(1.6,0.4)$$. The normalizers of the two rows are $$1.48$$ and $$0.52$$, and we end at $$(0.64,0.36)$$. This is far from the target. Since most samples stay where they started, favoring the first state by a factor of $$4$$ is not enough to move them. To reach $$\nu$$, we need a factor of about $$14$$.
 
 ### Formal continuous derivation
 
-For a generic terminal cost $$g$$, exponential tilting of the reference conditional law gives
+The same happens in continuous space. For a generic terminal cost $$g$$, reweighting the reference from each starting point gives
 
 $$
 P^*(d\omega\mid X_0=x_0)
@@ -455,15 +418,15 @@ $$
 
 The initial marginal must remain $$\mu$$, so normalization occurs separately for each $$x_0$$. If $$Z(x_0)$$ varies with the starting state, it changes the terminal mixture after integrating over $$X_0$$.
 
-The ASBS paper calls the reference **memoryless** when its endpoint joint law factorizes.
+When is this not a problem? If the final position does not depend on the initial one, every starting point has the same normalizer. The ASBS paper calls such a reference **memoryless**, i.e., its endpoint joint law factorizes.
 
 $$
 R_{0,1}(x_0,x_1)=R_0(x_0)R_1(x_1).
 $$
 
-This means $$X_0$$ and $$X_1$$ are independent under the reference endpoint law. This property differs from the Markov property. A Markov process can retain strong dependence between its endpoints. The Markov property says that the present screens the future from the past. It does not require exact independence between distant endpoints.
+This should not be confused with the Markov property, which only says that the future depends on the past through the present. For example, a Brownian motion is Markov, but its final position clearly depends on where it started.
 
-Under endpoint independence, choosing
+For a memoryless reference, choosing
 
 $$
 g(x)=\log\frac{r_1(x)}{\nu(x)}
@@ -478,15 +441,7 @@ Z(x_0)
 =1.
 $$
 
-The tilt reaches $$\nu$$. If the endpoint conditional $$r_{1\mid0}(x_1\mid x_0)$$ depends on $$x_0$$, the same cancellation fails.
-
-The failure can be derived without choosing a finite state table. Let $$r_1$$ be the terminal marginal of the reference process started from $$\mu$$, and use the naive weight
-
-$$
-w(x_1)=\frac{\nu(x_1)}{r_1(x_1)}.
-$$
-
-Preserving the initial marginal requires a separate normalizer for every source state.
+The tilt reaches $$\nu$$. If the endpoint conditional $$r_{1\mid0}(x_1\mid x_0)$$ depends on $$x_0$$, the same weight $$w=\nu/r_1$$ gives a different normalizer for every starting point.
 
 $$
 Z(x_0)
@@ -494,7 +449,7 @@ Z(x_0)
 \frac{\nu(x_1)}{r_1(x_1)}dx_1.
 $$
 
-After tilting each source-conditioned transition and mixing over $$X_0\sim\mu$$, the terminal density becomes
+Mixing over $$X_0\sim\mu$$, the terminal density becomes
 
 $$
 \begin{aligned}
@@ -508,21 +463,17 @@ r_{1\mid0}(x_1\mid x_0)
 \end{aligned}
 $$
 
-If the reference forgets its source endpoint, then $$r_{1\mid0}(x_1\mid x_0)=r_1(x_1)$$ and every $$Z(x_0)=1$$. The integral reduces to $$r_1(x_1)$$, which cancels the denominator and leaves $$p_1^g=\nu$$.
+The factor $$1/Z(x_0)$$ cannot leave the integral, so the reference marginal $$r_1$$ no longer cancels. In general, we end at a different distribution. This is the bias we observed with two states. Note that the weight here is $$\nu/r_1$$. Using the energy alone, i.e., the weight $$e^{-E}$$, ignores the reference marginal as well.
 
-For a general finite-horizon reference, $$Z(x_0)$$ varies with the starting state. The factor cannot leave the integral, so the reference marginal $$r_1$$ no longer cancels. The naive energy tilt then produces a different terminal law.
+Why not simply choose a memoryless reference? A source such as the harmonic prior is useful precisely because the final configuration can benefit from the initial geometry. Samples that start near different low-energy regions, which a molecule rarely leaves, should end there with different probabilities. A memoryless reference discards this information.
 
-This dependence is natural for molecular sources. A harmonic prior may place different initial conformations near different metastable basins. Over a finite diffusion horizon, those conformations do not have equal access to every low-energy region. The expected terminal weight therefore depends on the initial geometry, and a single global correction $$r_1/\nu$$ cannot normalize all source-conditioned transports.
-
-The contrast is clearest source by source. Take two initial conformations $$x_0$$ and $$x_0'$$. Endpoint independence makes the same terminal weight integrate to one under both conditional transitions. A finite-memory reference instead gives normalizers $$Z(x_0)$$ and $$Z(x_0')$$ that need not agree. Mixing the separately normalized conditional laws then introduces the factors $$1/Z(x_0)$$ and $$1/Z(x_0')$$, changing their relative contribution at the endpoint. That source-dependent reweighting is the bias.
-
-For a Dirac source, $$X_0$$ is constant and the issue disappears trivially. Adjoint Sampling exploited this restricted case with Brownian reference dynamics and terminal correction $$\log(r_1/\nu)$$ (<span id="cite-havens2025"></span>[Havens et al., 2025](#ref-havens2025)). ASBS replaces $$r_1$$ by the bridge's learned $$\hat\varphi_1$$, allowing a general sampleable source instead of enforcing endpoint independence.
+If all samples start from a single point, there is only one normalizer and the issue disappears, as in our Brownian example. Adjoint Sampling uses this case with a Brownian reference and the terminal cost $$\log(r_1/\nu)$$ (<span id="cite-havens2025"></span>[Havens et al., 2025](#ref-havens2025)). ASBS replaces $$r_1$$ by the bridge's learned $$\hat\varphi_1$$, which allows any source that we can sample from. We now explain how to train the two networks.
 
 ## Adjoint Matching for turning terminal sensitivity into feedback
 
-Adjoint Matching starts with a terminal derivative and transports it backward. The terminal energy gradient is observed at $$X_1$$. The sampler needs a control at the current pair $$(t,X_t)$$. The adjoint equation propagates sensitivity along a path. Conditional expectation then converts the pathwise sensitivities into a Markov feedback field.
+Suppose for now that we know the corrector. We then know the gradient of the terminal cost at the final position $$X_1$$, but the sampler needs a control at every earlier position $$X_t$$. Computing it from $$u_t^*=\sigma_t\nabla\log\varphi_t$$ would require an average over all the futures of $$X_t$$. Adjoint Matching avoids this by turning the average into a regression.
 
-> **Adjoint Matching population objective.** Let $$h(x)$$ approximate $$\nabla\log\hat\varphi_1(x)$$, and freeze a current sampler $$\bar u$$. Draw
+> **Adjoint Matching population objective.** Let $$h(x)$$ approximate $$\nabla\log\hat\varphi_1(x)$$, and freeze a current sampler $$\bar u$$. Write $$P^{\bar u}$$ for the distribution over its paths, and draw
 >
 > $$
 > t\sim\rho,
@@ -532,7 +483,7 @@ Adjoint Matching starts with a terminal derivative and transports it backward. T
 > X_t\sim R_{t\mid0,1}(\cdot\mid X_0,X_1).
 > $$
 >
-> For the zero-base-drift ASBS reference, the terminal adjoint is
+> For the zero-base-drift ASBS reference, the regression target is built from the gradient of the terminal cost, called the *adjoint*:
 >
 > $$
 > a_t=a_1=\nabla E(X_1)+h(X_1).
@@ -559,12 +510,12 @@ Adjoint Matching starts with a terminal derivative and transports it backward. T
 > \right].
 > $$
 >
-> At an ideal fixed point with the exact corrector, this field is the forward bridge control in noise coordinates.
+> At an ideal fixed point with the exact corrector, this field is the control $$u_t^*$$ of the bridge.
 {: .block-definition }
 
 ### Discrete counterpart with backward sensitivity
 
-For deterministic discrete dynamics $$x_{k+1}=F_k(x_k)$$ and terminal cost $$g(x_N)$$, a perturbation obeys
+How does a gradient at the end tell us what to do earlier? If the dynamics were deterministic, we could backpropagate. For deterministic discrete dynamics $$x_{k+1}=F_k(x_k)$$ and terminal cost $$g(x_N)$$, a perturbation obeys
 
 $$
 \delta x_{k+1}=\nabla F_k(x_k)\delta x_k.
@@ -578,44 +529,43 @@ a_k
 \nabla F_k(x_k)^\top a_{k+1}.
 $$
 
-This is reverse-mode differentiation through the dynamics. With stochastic transitions, many future paths can pass through the same current state. Their backward sensitivities must be averaged conditionally on that state before they define a Markov control.
+This is reverse-mode differentiation, and $$a_k$$ tells us how the terminal cost changes when we move $$x_k$$. With noise, many different futures start from the same state, and each of them gives a different $$a_k$$. Since the control can only depend on the current state, we expect to average them.
 
 ### Formal adjoint dynamics and regression
 
-Consider first a terminal-cost control problem with
+Let us verify this for the reference used in ASBS, which has no drift, i.e., $$f_t=0$$. Such a reference only adds noise, so its final position is $$X_1=x+\xi$$ when it starts from $$X_t=x$$, where the noise $$\xi$$ does not depend on $$x$$. Hence, with $$\varphi_1=e^{-g}$$,
 
 $$
-g(x)=E(x)+\log\hat\varphi_1(x)+\text{constant}.
+\varphi_t(x)=\mathbb E_\xi\!\left[e^{-g(x+\xi)}\right].
 $$
 
-The stochastic maximum principle introduces an adjoint state. Intuitively, $$a_t$$ records how terminal cost changes under a small perturbation of the state at time $$t$$. A perturbation transported by the passive drift satisfies $$d(\delta X_t)=\nabla f_t(X_t)\delta X_tdt$$. Requiring the inner product $$a_t^\top\delta X_t$$ to preserve the terminal sensitivity gives the backward equation used by Adjoint Matching.
+We can now differentiate inside the average. Dividing by $$\varphi_t(x)$$ gives
 
 $$
--da_t
+\nabla\log\varphi_t(x)
 =
-(\nabla f_t(X_t))^\top a_tdt,
-\qquad
-a_1=\nabla g(X_1).
-$$
-
-ASBS specializes its sampler to zero base drift, $$f_t=0$$. The adjoint is then constant along the path.
-
-$$
-a_t=a_1
+-\frac{\mathbb E_\xi\!\left[e^{-g(x+\xi)}\,\nabla g(x+\xi)\right]}
+{\mathbb E_\xi\!\left[e^{-g(x+\xi)}\right]}
 =
-\nabla E(X_1)+\nabla\log\hat\varphi_1(X_1).
+-\mathbb E_{P^*}\!\left[\nabla g(X_1)\mid X_t=x\right].
 $$
 
-Adjoint Matching turns the optimality condition into regression. At the population solution,
+The last equality holds because reweighting the reference by $$e^{-g(X_1)}$$ and normalizing gives the bridge $$P^*$$. Multiplying by $$\sigma_t$$, we obtain the optimal control.
 
 $$
 u_t^*(x)
 =
 -\sigma_t
-\mathbb E_{P^*}[a_t\mid X_t=x].
+\mathbb E_{P^*}[\nabla g(X_1)\mid X_t=x],
+\qquad
+\nabla g=\nabla E+\nabla\log\hat\varphi_1.
 $$
 
-ASBS therefore minimizes
+In other words, we should push against the average gradient of the terminal cost over the futures of the *optimal* process. Without drift, moving $$X_t$$ moves $$X_1$$ by the same amount, so the adjoint is constant along the path, i.e., $$a_t=\nabla g(X_1)$$. With a drift $$f_t$$, it would change as in the discrete case, $$-da_t=(\nabla f_t(X_t))^\top a_t\,dt$$.
+
+You might wonder why we do not backpropagate through the control, although the samples are generated by the controlled process. The derivation above only differentiates the reference, where the control does not appear. For a control that is not optimal, there would be additional terms, but they are proportional to $$u_t+\sigma_ta_t$$ and average to zero at the optimum. Adjoint Matching drops them (<span id="cite-domingo2025"></span>[Domingo-Enrich et al., 2025](#ref-domingo2025)).
+
+The control is therefore a conditional average, and the standard way to learn a conditional average is to minimize a squared error. ASBS therefore minimizes
 
 $$
 \mathcal L_{\mathrm{AM}}(u;h)
@@ -628,9 +578,7 @@ u_t(X_t)
 \right],
 $$
 
-where $$h\approx\nabla\log\hat\varphi_1$$. The regression minimizer is the **negative conditional expectation** of the endpoint target after the $$\sigma_t$$ scaling. The network output is $$u_t$$. The SDE adds $$\sigma_tu_t$$ to its drift.
-
-The conditional expectation follows from the geometry of squared loss, not from a guess about the network. Define
+where $$h\approx\nabla\log\hat\varphi_1$$. To see that the minimizer is the conditional average, define
 
 $$
 Y_t=-\sigma_t(\nabla E+h)(X_1).
@@ -664,9 +612,7 @@ u_t^*(x)
 \mathbb E[(\nabla E+h)(X_1)\mid X_t=x].
 $$
 
-The target is an endpoint gradient. The learned control is a function of the current state and time. Conditional averaging turns the nonlocal terminal signal into a Markov feedback field.
-
-The sampling law in this regression matters. In one AM update, ASBS samples
+The formula for the control requires averaging over the bridge $$P^*$$, which we do not have. Which samples should we use instead? In one AM update, ASBS samples
 
 $$
 t\sim\rho(t),
@@ -676,7 +622,9 @@ t\sim\rho(t),
 X_t\sim R_{t\mid0,1}(\cdot\mid X_0,X_1).
 $$
 
-Here $$\rho$$ is the chosen training-time distribution. The current controlled model supplies the endpoint pair. The tractable **reference conditional bridge** supplies the intermediate state. For the zero-drift Gaussian reference, define
+Here $$\rho$$ is the chosen training-time distribution. The endpoints come from the current sampler, and the intermediate state comes from the reference, given these endpoints.
+
+The current sampler does not move between its endpoints in this way. However, the optimal one does, since the bridge keeps the reference paths between the endpoints. Hence, at the solution, the samples have exactly the distribution required by the formula. This choice is also convenient. For the zero-drift Gaussian reference, define
 
 $$
 \kappa_{t\mid s}=\int_s^t\sigma_r^2dr.
@@ -692,19 +640,19 @@ x_0+\frac{\kappa_{t\mid0}}{\kappa_{1\mid0}}(x_1-x_0),
 \right).
 $$
 
-The mean interpolates according to accumulated variance instead of clock time. The covariance vanishes at both endpoints. The construction can therefore resample intermediate states from stored endpoints. It does not require differentiation through every numerical step of a controlled SDE trajectory.
+We can therefore store the endpoints and draw as many intermediate states as we like, without simulating the process again.
 
-The endpoint distribution inside the expectation also depends on $$u$$. The notation
+One subtlety remains. The endpoints come from the current sampler, so the distribution inside the expectation also depends on $$u$$. The notation
 
 $$
 \bar u=\operatorname{stopgrad}(u)
 $$
 
-means that the current sampler supplies training data. Its sampling law remains frozen during differentiation of the regression loss. This is a fixed-point or self-consistency update. It does not compute a pathwise gradient through data generation. The unique-critical-point result for the ideal Adjoint Matching functional relies on its function-space assumptions (<span id="cite-domingo2025"></span>[Domingo-Enrich et al., 2025](#ref-domingo2025)). It does not say that every finite neural optimization run finds that point.
+means that we treat the samples as fixed data when we differentiate the loss. The control is updated using samples from the previous control, and we repeat this until it no longer changes. For the ideal loss, the only control that stays unchanged is the optimal one ([Domingo-Enrich et al., 2025](#ref-domingo2025)), although this does not guarantee that a neural network finds it.
 
 ## Corrector Matching for learning the missing potential
 
-Corrector Matching recovers the source-side Schrödinger potential from endpoint pairs generated by the current sampler. It has the same structure as denoising score matching. A conditional expectation of a tractable transition score represents the unknown marginal field.
+We assumed that the corrector $$\nabla\log\hat\varphi_1$$ is known. How can we learn it? By definition, $$\hat\varphi_1$$ is obtained by spreading $$\hat\varphi_0$$ with the noise of the reference. This is similar to a diffusion model, where the noisy density is obtained by spreading the data distribution, and we learn its score by denoising score matching. The only difference is that we do not have samples from $$\hat\varphi_0$$. As we will see, the endpoint pairs of the sampler are sufficient.
 
 > **Corrector Matching population objective.** Suppose
 >
@@ -738,7 +686,7 @@ Corrector Matching recovers the source-side Schrödinger potential from endpoint
 
 ### Discrete counterpart with posterior averaging
 
-A finite state space has no spatial score, so there is no literal discrete gradient $$\nabla\log\hat\varphi_t$$. The conditioning identity still has a discrete form. If
+Why can the endpoint pairs replace samples from $$\hat\varphi_0$$? Let us first consider a finite state space. If
 
 $$
 \hat\varphi_t(j)
@@ -746,7 +694,7 @@ $$
 \sum_i K_{0,t}(j\mid i)\hat\varphi_0(i),
 $$
 
-then the source posterior associated with state $$j$$ is
+we can ask how likely it is that a sample now at state $$j$$ started from state $$i$$. For the bridge, this probability is
 
 $$
 p(i\mid j)
@@ -755,11 +703,11 @@ p(i\mid j)
 {\hat\varphi_t(j)}.
 $$
 
-Any source-to-state statistic can therefore be converted into a function of the current state by averaging it under this posterior. In continuous space, choosing the statistic to be the transition score and differentiating the potential gives the corrector identity.
+Both $$\varphi_t$$ and the normalization cancel, so the numerator contains exactly the terms of the sum defining $$\hat\varphi_t(j)$$. Hence, whenever we need an average with these terms as weights, we can take the endpoint pairs that arrive at $$j$$ and average over where they started. The gradient of the logarithm will turn out to be such an average.
 
 ### Formal identity from Bayes' rule
 
-The forward potential has the integral form
+In continuous space, the forward potential is an integral instead of a sum,
 
 $$
 \hat\varphi_t(x)
@@ -785,9 +733,7 @@ r_{t\mid0}(x\mid x_0)\hat\varphi_0(x_0)
 }{\hat\varphi_t(x)}.
 $$
 
-This Bayes identity is the missing step between the integral potential and a regression target.
-
-Differentiate its logarithm.
+To obtain the corrector, we differentiate the logarithm of $$\hat\varphi_t$$ and use this conditional.
 
 $$
 \begin{aligned}
@@ -814,7 +760,7 @@ $$
 \right].
 $$
 
-Conditional expectation is the minimizer of squared error. The identity becomes the matching objective
+As in Adjoint Matching, we can learn a conditional average by minimizing a squared error.
 
 $$
 \min_{h_t}
@@ -825,21 +771,7 @@ h_t(X_t)-\nabla_{X_t}\log r_{t\mid0}(X_t\mid X_0)
 \right].
 $$
 
-To verify the minimizer, set
-
-$$
-S_t=\nabla_{X_t}\log r_{t\mid0}(X_t\mid X_0).
-$$
-
-The same orthogonal decomposition used above gives
-
-$$
-\mathbb E[\lVert h_t(X_t)-S_t\rVert^2]
-=\mathbb E[\lVert h_t(X_t)-\mathbb E[S_t\mid X_t]\rVert^2]
-+\mathbb E[\lVert S_t-\mathbb E[S_t\mid X_t]\rVert^2].
-$$
-
-Only the first term depends on $$h_t$$, so $$h_t^*(x)=\mathbb E[S_t\mid X_t=x]=\nabla\log\hat\varphi_t(x)$$. This is the same regression structure as denoising score matching. It regresses a marginal score-like field on a tractable conditional score. It is also the Markovian-projection step used in bridge matching (<span id="cite-shi2023"></span>[Shi et al., 2023](#ref-shi2023)). The conditioning direction is from the current state back to the source endpoint.
+This is the same as denoising score matching, except that the samples come from the bridge instead of a noising process. It is also the Markovian-projection step used in bridge matching (<span id="cite-shi2023"></span>[Shi et al., 2023](#ref-shi2023)).
 
 ASBS needs only $$t=1$$ because the adjoint terminal condition contains $$\nabla\log\hat\varphi_1(X_1)$$. Its Corrector Matching loss is
 
@@ -853,9 +785,9 @@ h(X_1)-\nabla_{X_1}\log r_{1\mid0}(X_1\mid X_0)
 \right].
 $$
 
-The target on the right is available from the reference transition kernel. The endpoint pairs come from the current model, not from $$\nu$$. At an exact half-bridge stage, this regression recovers the potential associated with that stage. During finite training, it is a moving approximation rather than an oracle for the final bridge.
+Here, the endpoint pairs come from the current sampler instead of the bridge. What the regression learns in this case is the subject of the next section.
 
-For the zero-drift Gaussian reference used by ASBS, define the accumulated variance
+The regression target is simple to compute. For the zero-drift Gaussian reference used by ASBS, define the accumulated variance
 
 $$
 \kappa_{1\mid0}=\int_0^1\sigma_s^2ds.
@@ -875,11 +807,13 @@ $$
 =-\frac{x_1-x_0}{\kappa_{1\mid0}}.
 $$
 
-Corrector Matching regresses this source-to-endpoint displacement on $$X_1$$. One pair supplies a noisy regression target. The population minimizer averages these targets over the posterior distribution of source points.
+In other words, given where a sample ended, the corrector predicts the average displacement back to where it started, divided by the variance.
 
 ## Half bridges and alternating endpoint constraints
 
-Neither matching problem solves the full bridge alone. Adjoint Matching enforces the source side and preserves one conditional direction. Corrector Matching enforces the target side and preserves the opposite conditional direction. Iterative proportional fitting alternates these two half bridges until both endpoint constraints agree.
+We now have a circular problem. Adjoint Matching needs the corrector, and Corrector Matching needs endpoint pairs from the bridge, which requires the control. ASBS starts from a wrong corrector and alternates between the two. Why should this converge to the bridge?
+
+Recall that in the discrete case, the bridge was obtained by rescaling the rows and the columns of a matrix. We can find the factors by alternating between the two. First, rescale the rows to match $$\mu$$, then the columns to match $$\nu$$, and repeat. This is called *iterative proportional fitting* (IPF). We will see that the two regressions of ASBS perform exactly these two steps. For distributions over paths, each step is a KL projection with only one of the endpoints fixed, called a *half bridge*.
 
 > **Forward and backward half-bridge projections.** Given a backward law $$Q^{(k-1)}$$, the forward half bridge is
 >
@@ -902,7 +836,7 @@ Neither matching problem solves the full bridge alone. Adjoint Matching enforces
 
 ### Discrete counterpart with alternating endpoint normalization
 
-For an endpoint matrix $$\pi_{ij}$$, a target projection rescales each column.
+For an endpoint matrix $$\pi_{ij}$$, fixing the target rescales each column.
 
 $$
 \pi_{ij}^{\mathrm{target}}
@@ -910,7 +844,7 @@ $$
 \pi_{ij}\frac{\nu_j}{\sum_{i'}\pi_{i'j}}.
 $$
 
-This sets the column sum to $$\nu_j$$ and preserves the source conditional given the endpoint. A source projection rescales each row.
+This sets the column sum to $$\nu_j$$ and preserves the source conditional given the endpoint. Fixing the source rescales each row.
 
 $$
 \pi_{ij}^{\mathrm{source}}
@@ -918,26 +852,77 @@ $$
 \pi_{ij}\frac{\mu_i}{\sum_{j'}\pi_{ij'}}.
 $$
 
-It sets the row sum to $$\mu_i$$ and preserves the endpoint conditional given the source. One projection usually disturbs the constraint imposed by the other, which is why the two normalizations must alternate.
+It sets the row sum to $$\mu_i$$ and preserves the endpoint conditional given the source. Each step usually disturbs the constraint imposed by the other, so we need to repeat them.
+
+Let us apply this to the two-state example, where the weights $$\nu/r_1$$ gave a probability of $$0.64$$ for the first state instead of $$0.8$$. After rescaling the columns to match $$\nu$$ and the rows to match $$\mu$$ again, this probability becomes $$0.74$$, then $$0.79$$, and $$0.80$$ after one more round. In effect, each round multiplies the weight of a state by the ratio between its target probability and its current probability, until the factor of $$14$$ is reached.
 
 ### Practical ASBS cycle
 
-The control needs the corrector. The corrector needs endpoint pairs from the controlled process. ASBS initializes $$h^{(0)}=0$$. Stage $$k$$ then performs the following cycle.
+ASBS initializes the corrector $$h$$ with zero, i.e., $$h^{(0)}=0$$, where the superscript counts the rounds. Stage $$k$$ then performs the following cycle.
 
 1. Freeze $$h^{(k-1)}$$ and train $$u^{(k)}$$ with Adjoint Matching. Endpoint pairs are supplied by the current stopped-gradient control during this fixed-point optimization.
 2. Roll out the updated controlled SDE from fresh $$X_0\sim\mu$$ to obtain $$(X_0,X_1)\sim P_{0,1}^{u^{(k)}}$$.
 3. Freeze $$u^{(k)}$$ and train $$h^{(k)}$$ with Corrector Matching on those endpoint pairs and the analytic reference transition score.
 4. Use $$h^{(k)}$$ in the terminal adjoint target of the next AM stage.
 
-Because $$h^{(0)}=0$$, the first AM stage uses only $$\nabla E(X_1)$$ in its terminal signal. The first CM stage then estimates how that energy-only transport distorted the source-conditioned endpoint normalizers. Later stages feed that correction back into the control.
+Because $$h^{(0)}=0$$, the first control only follows the energy. The first corrector then describes where the source and the noise carry the samples under this control, and the next control takes this into account.
 
 ### Population meaning of the practical cycle
 
-The paper's Theorems 4.1 and 4.2 identify the ideal population updates with the two projections in the definition block. Adjoint Matching realizes the forward half bridge. Corrector Matching realizes the backward half bridge. The two KL orientations differ because each update preserves a different conditional law.
+At first sight, it is not clear how this cycle can be IPF. The Corrector Matching loss contains neither the energy nor the target $$\nu$$. How can it impose the target?
+
+To see this, suppose that each regression is solved exactly. Let $$g_{k-1}$$ be the terminal cost used in stage $$k$$, i.e., $$\nabla g_{k-1}=\nabla E+h^{(k-1)}$$. As we saw above, Adjoint Matching reweights the reference by $$e^{-g_{k-1}}$$ and normalizes from each starting point. The endpoints of the new sampler are therefore distributed as
+
+$$
+p^{(k)}(x_0,x_1)
+=
+A_k(x_0)\,r_{1\mid0}(x_1\mid x_0)\,e^{-g_{k-1}(x_1)},
+\qquad
+A_k(x_0)=\frac{\mu(x_0)}{Z_{g_{k-1}}(x_0)}.
+$$
+
+This has the same form as the bridge, with $$A_k$$ in place of $$\hat\varphi_0$$. Hence, the derivation of Corrector Matching applies without any change, and it learns $$h^{(k)}=\nabla\log\hat\varphi_1^{(k)}$$, where
+
+$$
+\hat\varphi_1^{(k)}(x_1)=\int A_k(x_0)\,r_{1\mid0}(x_1\mid x_0)\,dx_0.
+$$
+
+Integrating $$p^{(k)}$$ over $$x_0$$ shows that the sampler currently ends at $$p_1^{(k)}=\hat\varphi_1^{(k)}e^{-g_{k-1}}$$. To impose the target, we rescale the columns by $$\nu/p_1^{(k)}$$. The factor $$e^{-g_{k-1}}$$ cancels, and we obtain
+
+$$
+q^{(k)}(x_0,x_1)
+=
+A_k(x_0)\,r_{1\mid0}(x_1\mid x_0)\,
+\frac{\nu(x_1)}{\hat\varphi_1^{(k)}(x_1)}.
+$$
+
+This is the backward half bridge $$Q^{(k)}$$. We never simulate it. We only need its last factor, which is the weight for the next stage. The corresponding terminal cost is
+
+$$
+g_k
+=
+-\log\frac{\nu}{\hat\varphi_1^{(k)}}
+=
+E+\log\hat\varphi_1^{(k)}+\log Z,
+\qquad
+\nabla g_k=\nabla E+h^{(k)}.
+$$
+
+This is exactly the target of the next Adjoint Matching stage. In other words, the target $$\nu$$ enters through the energy, and the corrector supplies the only part of the rescaling that the energy does not provide. The next stage then starts from samples of $$\mu$$ and normalizes from each starting point again, which rescales the rows. The initialization $$h^{(0)}=0$$ corresponds to starting from $$g_0=E$$.
+
+We can also write the update in terms of the final distribution of the sampler. Since $$\log\hat\varphi_1^{(k)}=\log p_1^{(k)}+g_{k-1}$$, we have
+
+$$
+g_k
+=
+g_{k-1}+\log\frac{p_1^{(k)}}{\nu}.
+$$
+
+Each cycle raises the cost where the sampler puts too much mass and lowers it where it puts too little. When $$p_1^{(k)}=\nu$$, the cost no longer changes, and the sampler is the Schrödinger bridge. These are Theorems 4.1 and 4.2 of the paper.
 
 ### Derivation of the preserved conditional laws
 
-The orientations follow from which conditional law a half bridge must preserve. Disintegrate the first KL at the source endpoint.
+We have rescaled rows and columns, whereas the half bridges were defined as KL projections over entire paths. Why are they the same? We split the first KL divergence into the source endpoint and the rest of the path.
 
 $$
 \begin{aligned}
@@ -953,9 +938,9 @@ P(\cdot\mid X_0)
 \end{aligned}
 $$
 
-Once $$P_0=\mu$$ is imposed, the first term is fixed. The conditional KL is minimized by copying the previous law conditional on $$X_0$$. Thus the forward half bridge replaces the source marginal. It preserves the forward conditional path law.
+Once $$P_0=\mu$$ is imposed, the first term is fixed. The second term is zero if we copy the previous distribution given $$X_0$$. Hence, the forward half bridge replaces the source marginal and keeps everything else, which is the rescaling of the rows.
 
-For the second projection, disintegrate at the terminal endpoint.
+For the second projection, we split at the terminal endpoint.
 
 $$
 \begin{aligned}
@@ -971,61 +956,45 @@ P^{(k)}(\cdot\mid X_1)
 \end{aligned}
 $$
 
-Now $$Q_1=\nu$$ makes the first term fixed with respect to the remaining choice of $$Q$$. Minimization copies $$P^{(k)}(\cdot\mid X_1)$$ and replaces only the terminal marginal. That operation is naturally written with the variable law in the second KL argument. The two stages therefore preserve opposite conditional directions, which is why their formulas cannot be made identical by swapping labels.
+Now the first term is fixed by $$Q_1=\nu$$, and the second is zero if we copy $$P^{(k)}(\cdot\mid X_1)$$. This is the rescaling of the columns.
 
-One ideal iteration therefore has two conditional-preserving operations. Adjoint Matching starts from $$Q^{(k-1)}$$, imposes the source marginal $$\mu$$, and preserves the law of the future path conditional on its source. Corrector Matching starts from the resulting $$P^{(k)}$$, imposes the terminal marginal $$\nu$$, and preserves the law of the past path conditional on its endpoint. The neural control and corrector regressions approximate these two path-law projections, respectively.
+Note that the unknown distribution is the first argument of the KL divergence in one projection and the second argument in the other. This does not matter for the exact solution. If we exchange the arguments in the second projection, the KL divergence splits in the same way, and we copy the same conditional. What determines the solution is which endpoint we fix. The order matters for training, however. The average is taken under the first argument, and we can sample from the current sampler $$P^{(k)}$$, but not from a process that ends at $$\nu$$.
 
-Alternating these endpoint projections is iterative proportional fitting (IPF). Classical Schrödinger-bridge theory and modern diffusion IPF analyses establish convergence under positivity, absolute-continuity, and integrability conditions (<span id="cite-debortoli2021"></span>[De Bortoli et al., 2021](#ref-debortoli2021)). ASBS supplies matching objectives that realize the two projections without direct target samples.
-
-Theorem 3.2 states convergence to the bridge **provided all matching stages achieve their critical points**. This is an exact-stage, infinite-alternation result. It does not cover incomplete optimization, finite networks, finite minibatches, discretized SDEs, or stale replay data as an unconditional guarantee.
+Does the alternation converge? Classical Schrödinger-bridge theory and modern diffusion IPF analyses establish convergence under positivity, absolute-continuity, and integrability conditions (<span id="cite-debortoli2021"></span>[De Bortoli et al., 2021](#ref-debortoli2021)). Theorem 3.2 of the paper applies this to ASBS **provided that every matching stage is solved exactly**. In practice, each stage is only solved approximately, and the theorem does not tell us how the errors accumulate.
 
 ## Scope and contributions of ASBS
 
 ### What belongs to ASBS
 
-The conceptual stack has three layers.
+We have used results from several fields. Which part is new?
 
-**Established path-space theory.** Schrödinger bridges minimize $$D_{\mathrm{KL}}(P\|R)$$ with two endpoint constraints. They use two potentials, preserve the reference bridge conditional on endpoints, and can be computed by alternating endpoint projections.
+The bridge and its two potentials, the alternating projections, the control formula, and the path KL divergence are all classical. Adjoint Matching is also prior work, and Adjoint Sampling already used it to sample from an energy, although only for a source that puts all samples at a single point.
 
-**Established control theory.** Girsanov equates equal-noise path KL with quadratic control energy. Hopf–Cole maps a matched HJB value to positive desirability. The Doob transform converts that global desirability into the local drift $$\sigma_t^2\nabla\log\varphi_t$$.
-
-**Prior matching machinery.** Adjoint Matching provides a regression whose population critical point is an optimal terminal-cost control under its assumptions. Adjoint Sampling applies it to an energy-defined target with a Dirac source and memoryless Brownian construction.
-
-**The ASBS contribution.** The paper combines a general sampleable source and an energy-defined target in a matching-based Schrödinger-bridge implementation. Its learned corrector replaces the memoryless shortcut. The two matching stages are the half-bridge projections of IPF. The paper and its predecessors support this claim without direct target samples or importance-weighted target estimation in the proposed training objectives.
-
-That is narrower than saying ASBS invented bridge sampling, stochastic control for energies, or IPF. Its contribution is the computational realization that connects them under the energy-only information pattern.
+The new part is to learn the corrector, which removes the restriction on the source. The paper then shows that the resulting two regressions are exactly the half bridges of IPF. As a result, neither samples from the target nor importance weights are needed, and the source can be any distribution that we can sample from.
 
 ### What the experiments establish
 
-The paper tests multi-well and Lennard–Jones systems, alanine dipeptide, and amortized molecular conformer generation. These settings exercise the claimed benefit of a nontrivial source. In the conformer experiments, a harmonic prior can encode molecular connectivity before diffusion starts. A Dirac source cannot encode this structure.
+Does the freedom to choose the source help in practice? The paper tests multi-well and Lennard–Jones systems, alanine dipeptide, and conformer generation, where one model is trained for many molecules. The conformer experiments are the most relevant to our question, since the harmonic prior places bonded atoms near each other before the process starts. A source at a single point cannot do this.
 
-Across the reported benchmarks, ASBS improves several distributional and structural metrics over the included diffusion-sampler baselines. The alanine-dipeptide results also show the boundary of those metrics. The method matches the dominant Ramachandran regions and misses some low-density modes. The additional 40-mode Gaussian experiment obtains broader coverage on another multimodal target. It does not supply a general mode-coverage guarantee.
-
-The empirical conclusion is therefore conditional. Learned source geometry and the corrector can improve finite-horizon transport in the studied systems. The results do not identify how training cost or mode coverage scales asymptotically with dimension, barrier height, or the number of separated modes.
+Across the reported benchmarks, ASBS improves several metrics over the included diffusion samplers. It does not find everything, however. For alanine dipeptide, it matches the most common shapes of the backbone, i.e., the main regions of the Ramachandran plot, but misses some rare ones. The paper also reports broader coverage on a mixture of 40 Gaussians. These results do not tell us how the training cost or the coverage changes with the dimension, the height of the energy barriers, or the number of modes.
 
 ### Limitations that matter in use
 
-**The energy must be differentiable.** Adjoint Matching uses $$\nabla E(X_1)$$. Nondifferentiable simulators or black-box energies require an estimator or a different objective, potentially with substantial variance.
+The derivation also tells us where the method can fail. We go through it once more, from the losses to the samples.
 
-**The reference must remain computationally usable.** A source may be general and sampleable. Corrector Matching also needs the transition score $$\nabla_{x_1}\log r_{1\mid0}(x_1\mid x_0)$$. The AM construction needs tractable reference conditional bridges. The paper uses zero-drift Gaussian transitions and known noise schedules. An arbitrary source does not imply an arbitrary opaque path simulator.
+First, consider what the two losses require. Adjoint Matching uses the gradient $$\nabla E(X_1)$$, so the energy must be differentiable. Both losses also use the reference in closed form, i.e., the score of $$r_{1\mid0}$$ and the distribution of $$X_t$$ between two endpoints. We may choose any source, but not any reference. The paper uses Gaussian noise without a drift.
 
-**Exact projection theory meets approximate training.** The convergence theorem assumes each AM and CM stage reaches its critical point. In practice, error enters at four distinct layers. The function classes may not contain the population control or corrector.
+Second, we assumed that every regression is solved exactly. In practice, the networks are trained for a finite number of steps on finite batches, and the SDE is simulated with finite steps. Each stage therefore passes its error to the next one, and the convergence theorem does not bound how these errors accumulate.
 
-Finite minibatches approximate the two conditional expectations. Optimization may stop away from either regression optimum. Numerical SDE discretization changes the endpoint law that supplies the next stage's data. Gradient clipping and replay add further bias. The theorem does not bound how these errors accumulate across alternations.
+Third, the training samples come from the sampler itself. If it rarely reaches a mode, there is little signal telling it to go there, which is consistent with the rare shapes missed in alanine dipeptide. Generating new samples at every step is also expensive, so the implementation stores past samples in a replay buffer and reuses them. The price is that these samples come from an older control than the one we analyzed.
 
-**Sampling is on-policy in theory and hybrid in practice.** Fresh endpoint pairs come from the current controlled model. This can be expensive and can reinforce regions already found by the sampler. The implementation stores AM and CM examples in replay buffers. The paper describes this approach as a hybrid of on-policy and off-policy learning. Replay improves data reuse. It also makes the data distribution stale relative to the exact-stage analysis.
-
-**Multimodality remains difficult.** A source and noise schedule that rarely reach a mode provide little regression signal there. The paper reports missed low-density modes in its alanine-dipeptide experiment and calls the behavior mode-seeking. Results on the reported benchmarks support those settings. They do not provide a dimension-independent mixing guarantee.
-
-**A learned sampler is not automatically an unbiased equilibrium method.** After training, one SDE solve gives fast approximate samples. Finite model and discretization error can leave a biased terminal law. There is no Metropolis correction in the basic sampler. The paper derives possible importance weights as future work. Its current gradient parametrization does not directly provide all potential values required to compute them.
-
-A useful source can place mass near relevant geometry. A learned finite-horizon diffusion can amortize expensive exploration. The limitations bound the justified claim. ASBS learns an approximate fast transport toward an equilibrium target. It does not certify independent, unbiased equilibrium samples after a fixed amount of neural training.
+Finally, for these reasons, the trained sampler ends near the target, but not exactly at it. If we need exact averages, we should correct the samples, e.g., by the importance weights of the [path-measures post](/blog/2026/path-measures-generative-models/). The paper leaves this for future work, since the weights require the values of the potentials, whereas ASBS only learns their gradients.
 
 ## Role of the endpoint corrector
 
-An energy gradient can tell the control which terminal states look favorable. It cannot by itself account for how the source and reference dynamics distribute probability across those states. That missing dependence is $$\nabla\log\hat\varphi_1$$.
+We asked whether we can train a diffusion process to sample from a distribution given only its energy. The energy gradient tells us which final states are favorable, but not how the source and the noise already distribute the samples among them. The corrector $$\nabla\log\hat\varphi_1$$ supplies this information.
 
-ASBS learns it by alternating two conditional-expectation regressions. In the ideal limit, those regressions are the two half-bridge projections of IPF. In practice, both targets are computable from energies, reference transitions, and current model samples. The algorithm does not require a target dataset.
+ASBS learns the control and the corrector by two regressions, whose targets only require the energy, the reference, and samples from the current model. If each regression is solved exactly, alternating them rescales the rows and the columns of the endpoint distribution in turn, until the process starts from $$\mu$$ and ends at $$\nu$$.
 
 ---
 

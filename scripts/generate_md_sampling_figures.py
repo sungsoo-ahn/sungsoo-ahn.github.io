@@ -277,6 +277,8 @@ def committor(folder):
     im = ax.pcolormesh(x, y, masked.T, cmap=QMAP, vmin=0, vmax=1, shading="gouraud", rasterized=True)
     ax.contour(x, y, np.where(u > 11.5, np.nan, u).T, levels=np.arange(3, 11, 2), colors="white", linewidths=0.7, alpha=0.8)
     ax.contour(x, y, np.where(u > 11, np.nan, q).T, levels=[0.5], colors=[bfs.TEXT], linewidths=1.8)
+    for center in ((-1.02, -m.A), (0.98, m.A)):                     # the two regions that end a race, as in m.committor
+        ax.add_patch(plt.matplotlib.patches.Ellipse(center, 0.5, 1.2, fc="none", ec="white", lw=1.6, ls=(0, (3, 2))))
     ax.text(-1.0, -0.5, "A", ha="center", va="center", fontsize=14, color="white")
     ax.text(1.0, 0.5, "B", ha="center", va="center", fontsize=14, color="white")
     ax.set(xlim=(-1.6, 1.6), ylim=(-2.6, 2.6), xticks=[], yticks=[])
@@ -344,7 +346,7 @@ def score(folder):
     d = np.load(folder / "score.npz")
     names = ["wait (plain)", "one fixed push", "umbrella windows", "metadynamics in $x$", "steered pulls", "metadynamics in $y$"]
     fig = plt.figure(figsize=(WIDTH, 3.0))
-    ax = fig.add_axes([0.285, 0.165, 0.55, 0.74])
+    ax = fig.add_axes([0.285, 0.165, 0.55, 0.70])
     rng = np.random.default_rng(0)
     lo, hi = -5, 9
     for k, (name, v) in enumerate(zip(names, d["values"])):
@@ -354,8 +356,8 @@ def score(folder):
         ax.plot(v[inside], -k + rng.uniform(-0.24, 0.24, inside.sum()), "o", color=color, ms=3.2, alpha=0.55, mew=0)
         ax.text(1.03, -k, f"{100 - seen.sum()}", transform=ax.get_yaxis_transform(), va="center", ha="left", color=color)
         out = (seen & ~inside).sum()
-        print(name, "never in B", (~seen).sum(), "outside the plot", out)
-    ax.text(1.03, 0.62, "runs that\nnever saw B", transform=ax.get_yaxis_transform(), va="bottom", ha="left", fontsize=9.5, color=bfs.MUTED)
+        print(name, "no estimate", (~seen).sum(), "outside the plot", out)
+    ax.text(1.03, 0.62, "runs with\nno estimate", transform=ax.get_yaxis_transform(), va="bottom", ha="left", fontsize=9.5, color=bfs.MUTED)
     ax.axvline(float(d["exact"]), color=bfs.TEXT, lw=1.2, ls=(0, (4, 3)), zorder=0)
     ax.text(float(d["exact"]), 0.62, "exact", ha="center", va="bottom", fontsize=11)
     ax.set(xlim=(lo, hi), ylim=(-5.5, 0.55), yticks=-np.arange(6), yticklabels=names, xticks=[-4, 0, 4, 8])

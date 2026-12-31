@@ -2,7 +2,7 @@
 layout: post
 title: "Escaping Energy Valleys: Enhanced Sampling for ML Researchers"
 date: 2026-05-21
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 description: "How to sample rare molecular events: push with a bias, correct for it, choose the coordinate, and where machine learning enters."
 post_type: tutorial
 authors: ["Sungsoo Ahn"]
@@ -42,19 +42,25 @@ Let $$U(\mathbf{x})$$ be the potential energy of a configuration $$\mathbf{x}$$.
 
 $$\Delta F = F_B - F_A = -k_BT\,\ln\frac{P(B)}{P(A)}$$
 
-This is the **free energy difference**. If $$\Delta F$$ is positive, A is more stable. For our landscape the exact value is $$1.94\,k_BT$$, which means that the bead should spend about 7 times longer in A than in B.
+This is the **free energy difference**. Here $$P(A)$$ is the probability of finding the bead anywhere to the left of the ridge, $$x<0$$, and $$P(B)$$ is the probability of finding it to the right, $$x>0$$. If $$\Delta F$$ is positive, A is more stable. For our landscape the exact value is $$1.94\,k_BT$$, which means that the bead should spend about 7 times longer in A than in B.
 
 How do we get samples from this distribution? **Molecular dynamics** moves the atoms with the forces $$\mathbf{F} = -\nabla U(\mathbf{x})$$, plus friction and random kicks that stand for the surroundings at temperature $$T$$:
 
-$$d\mathbf{x} = \mathbf{v}\,dt, \qquad m\,d\mathbf{v} = -\nabla U(\mathbf{x})\,dt - \gamma m\mathbf{v}\,dt + \sqrt{2\gamma m k_BT}\;d\mathbf{w}$$
+$$d\mathbf{x} = \mathbf{v}\,dt, \qquad m\,d\mathbf{v} = -\nabla U(\mathbf{x})\,dt - \zeta m\mathbf{v}\,dt + \sqrt{2\zeta m k_BT}\;d\mathbf{w}$$
 
-Under suitable ergodicity assumptions, the stationary distribution of the configurations under Langevin dynamics is the Boltzmann distribution. Hence, we can view MD as a sampling algorithm for an energy-based model with energy function $$U$$. For the toy example, we use the overdamped limit in which we can eliminate the velocity variable.
+Here $$\mathbf{v}$$ is the velocity, $$m$$ is the mass, $$\zeta$$ is the friction rate, and $$d\mathbf{w}$$ is a Gaussian random kick with variance $$dt$$. This is called **Langevin dynamics**. The friction removes energy and the kicks put it back, and the factor $$\sqrt{2\zeta m k_BT}$$ is chosen such that the two balance at temperature $$T$$. As a result, the stationary distribution of the configurations is the Boltzmann distribution, and a long enough trajectory samples from it. Hence, we can view MD as a sampling algorithm for an energy-based model with energy function $$U$$.
 
-The simulation answers our question by counting: compare the time spent in A with the time spent in B. For a fair count, the bead must cross the ridge many times. The rate of crossing falls exponentially with the height of the ridge:
+Our bead does not need a velocity. When the friction is strong, the velocity is forgotten almost immediately and only the position matters. In this **overdamped** limit, and in units where the diffusion constant is 1, one step of the simulation is
+
+$$\mathbf{x} \leftarrow \mathbf{x} - \Delta t\,\nabla\left(\beta U(\mathbf{x})\right) + \sqrt{2\Delta t}\;\boldsymbol{\epsilon}, \qquad \boldsymbol{\epsilon}\sim\mathcal{N}(0, I)$$
+
+which is gradient descent on the energy with added noise.
+
+The simulation answers our question by counting: compare the time spent in A with the time spent in B. For a fair count, the bead must cross the ridge many times. How often does this happen? To cross, the bead must first be found on top of the ridge, and the Boltzmann distribution makes this exponentially unlikely in the height of the ridge. The number of crossings per unit time falls in the same way:
 
 $$\text{rate} \propto e^{-\beta\,\Delta F^{\ddagger}}$$
 
-Here $$\Delta F^{\ddagger}$$ is the climb from the valley floor to the top of the ridge. Ours is about $$9\,k_BT$$. A climb that is $$2.3\,k_BT$$ higher makes the wait 10 times longer.
+Here $$\Delta F^{\ddagger}$$ is the climb from the valley floor to the top of the ridge. Ours is about $$9\,k_BT$$, and $$e^{-9}\approx 10^{-4}$$. A climb that is $$2.3\,k_BT$$ higher makes the wait 10 times longer. This is the wait before a crossing starts. The crossing itself is short, as we saw in the movie.
 
 Note that $$\Delta F$$ is determined by the equilibrium probabilities of the two regions, whereas the transition time depends strongly on the height of the barrier separating them. In particular, two states with similar free energies can have an arbitrarily long transition time.
 
@@ -62,7 +68,7 @@ This distinction motivates enhanced sampling. If we are only interested in equil
 
 ## Importance Sampling with a Bias Potential
 
-Add an extra energy $$V(\mathbf{x})$$ of our own choice to the landscape. It is called the **bias**. The simulation now runs on $$U+V$$, so after it equilibrates its samples follow
+The ridge makes us wait, and we are free to change the dynamics. Can we simply remove the ridge? Let us add an extra energy $$V(\mathbf{x})$$ of our own choice to the landscape. It is called the **bias**. The simulation now runs on $$U+V$$, so after it equilibrates its samples follow
 
 $$p_V(\mathbf{x}) \propto e^{-\beta\left(U(\mathbf{x})+V(\mathbf{x})\right)}$$
 
@@ -75,9 +81,9 @@ Although the resulting samples follow a different distribution, we know the dens
 
 This is self-normalized importance sampling. The bias defines the proposal distribution, and the Boltzmann distribution is the target.
 
-{% include animation.liquid path="assets/img/blog/md_reweight.webp" still="assets/img/blog/md_reweight-still.webp" alt="Three panels. First: a double-well profile whose barrier is removed by an amber bias. Second: the histogram of the biased samples, spread between A and B. Third: the weighted histogram, which matches the true density with a tall peak at A and a small one at B." caption="Push, then correct. Left: the bias (amber area) removes the ridge, so the bead slides freely between A and B. Middle: the samples pile up where the true density is tiny. Right: after weighting, the samples on the former ridge almost vanish, and the two peaks have the right sizes." %}
+{% include animation.liquid path="assets/img/blog/md_reweight.webp" still="assets/img/blog/md_reweight-still.webp" alt="Three panels. First: a double-well profile whose barrier is removed by an amber bias. Second: the histogram of the biased samples, spread between A and B. Third: the weighted histogram, which matches the true density with a tall peak at A and a small one at B." caption="Push, then correct. Left: the original energy along \(x\) (purple) and the energy after adding the bias (amber line). The bias \(V\) is negative on the ridge, and the amber area is what it removes, so the bead slides freely between A and B. Middle: the samples pile up where the true density is tiny. Right: after weighting, the samples on the former ridge almost vanish, and the two peaks have the right sizes." %}
 
-An interesting observation is that the samples near the barrier have very small importance weights. Then what is the advantage of sampling these configurations more frequently? By visiting the barrier region, the particle can make multiple transitions between A and B within a single simulation, allowing us to estimate their relative probabilities.
+An interesting observation is that the samples near the barrier have very small importance weights. At the top of the ridge we have $$V=-8\,k_BT$$, and the weight $$e^{\beta V}$$ is about 0.0003. Then what is the advantage of sampling these configurations more frequently? By visiting the barrier region, the particle can make multiple transitions between A and B within a single simulation, allowing us to estimate their relative probabilities.
 
 The bias in this example was easy to write down because we could see the ridge. In a molecule with thousands of coordinates, we face two questions:
 
@@ -86,35 +92,43 @@ The bias in this example was easy to write down because we could see the ridge. 
 
 ## Collective Variables
 
-Consider a protein consisting of 1,000 atoms. Even if we discretize each of the 3,000 coordinates into a small number of bins, it would be infeasible to assign a bias to every bin of the joint configuration space. A natural approach is to parameterize the bias as a function of a low-dimensional representation of the configuration.
+Consider a protein consisting of 1,000 atoms. Even if we discretize each of the 3,000 coordinates into a small number of bins, it would be infeasible to assign a bias to every bin of the joint configuration space. A natural approach is to parameterize the bias as a function of a low-dimensional representation of the configuration:
 
 $$s = \xi(\mathbf{x})$$
 
-Such a summary is called a **collective variable** (CV). Typical choices are a distance between two groups, an angle, or the number of contacts between two parts of a protein. The bias then depends on $$\mathbf{x}$$ only through $$s$$.
+Such a summary is called a **collective variable** (CV). Typical choices are a distance between two groups, an angle, or the number of contacts between two parts of a protein. The bias then depends on $$\mathbf{x}$$ only through $$s$$, and we write it as $$V(s)$$.
 
-Each CV has its own landscape, the **free energy profile**:
+Which bias should we choose? In the toy example we removed a ridge that we could see. To do the same with $$s$$, we need to know where the ridge is when we only look at $$s$$. This is described by the **free energy profile**:
 
 $$F(s) = -k_BT\,\ln p(s) + \text{const}$$
 
-Here $$p(s)$$ is the probability density of the value $$s$$, summed over all configurations that share it. Low $$F(s)$$ means that the value $$s$$ is common. In our example, the CV is the horizontal position $$x$$, and the purple curves in the figures are its profile. Once we know $$F(s)$$, we can integrate $$e^{-\beta F(s)}$$ over each valley to get $$\Delta F$$.
+Here $$p(s)$$ is the probability density of the value $$s$$, summed over all configurations that share it. Low $$F(s)$$ means that the value $$s$$ is common, and a ridge in $$F(s)$$ is a range of values that the simulation rarely visits. In our example, the CV is the horizontal position $$x$$, and the purple curves in the figures are its profile. Once we know $$F(s)$$, we can integrate $$e^{-\beta F(s)}$$ over each valley to get $$\Delta F$$.
+
+What does a bias do to the profile? All configurations that share the value $$s$$ get the same factor $$e^{-\beta V(s)}$$, so the density of $$s$$ in the biased simulation is
+
+$$p_V(s) \propto e^{-\beta\left(F(s)+V(s)\right)}$$
+
+Hence, the ideal bias would be $$V(s) = -F(s)$$, which makes every value of $$s$$ equally likely. However, $$F(s)$$ is exactly what we want to compute. The two methods below get around this problem in different ways.
 
 For now, assume that we have a good CV. We will come back to what happens when we do not.
 
 ## Umbrella Sampling: Many Small Problems
 
-Umbrella sampling (<span id="cite-torrie1977"></span>[Torrie and Valleau, 1977](#ref-torrie1977)) avoids the ridge by never asking one simulation to cross it. Place many springs along the CV, and run a separate simulation with each spring:
+Umbrella sampling (<span id="cite-torrie1977"></span>[Torrie and Valleau, 1977](#ref-torrie1977)) does not need to know the ridge, because it never asks one simulation to cross it. Place many springs along the CV, and run a separate simulation with each spring:
 
 $$V_k(\mathbf{x}) = \frac{\kappa}{2}\left(\xi(\mathbf{x})-s_k\right)^2$$
 
-The spring holds simulation $$k$$ near the value $$s_k$$, even if this is the top of the ridge. Each simulation then measures a small piece of the profile. Inside its window, we have $$F(s) = -k_BT\ln p_k(s) - V_k(s) + c_k$$, where $$p_k$$ is the histogram we observe.
+The spring holds simulation $$k$$ near the value $$s_k$$, even if this is the top of the ridge. Each simulation then measures a small piece of the profile. To see this, let $$p_k(s)$$ be the histogram that we observe with spring $$k$$. By the formula above, it is $$e^{-\beta(F(s)+V_k(s))}$$ divided by its normalization constant $$Z_k$$. Solving for the profile gives
 
-The constant $$c_k$$ is unknown, so each piece can float up or down. Neighboring windows overlap, however, and in the overlap they must agree. That fixes all the constants but one, and the last one does not matter.
+$$F(s) = -k_BT\ln p_k(s) - V_k(s) + c_k, \qquad c_k = -k_BT\ln Z_k$$
+
+Each spring has a different normalization constant, and a simulation only reveals the normalized histogram. So $$c_k$$ is unknown, and each piece can float up or down. Neighboring windows overlap, however, and in the overlap they must agree. That fixes all the constants but one, and the last one does not matter.
 
 {% include animation.liquid path="assets/img/blog/md_umbrella.webp" still="assets/img/blog/md_umbrella-still.webp" alt="Top: a spring moves from left to right and leaves a colored histogram at each stop. Bottom: each histogram gives a short piece of curve at a random height; the pieces then slide vertically and join into the double-well profile." caption="Umbrella sampling with 15 windows. Top: the spring (amber) holds the bead near one position at a time. Bottom: each window gives one piece of the profile with an unknown height. Sliding the pieces until their overlaps agree gives the full profile." %}
 
-In practice, two standard estimators do the sliding in a statistically efficient way: WHAM (<span id="cite-kumar1992"></span>[Kumar et al., 1992](#ref-kumar1992)) and MBAR (<span id="cite-shirts2008"></span>[Shirts and Chodera, 2008](#ref-shirts2008)). The appendix gives the equations.
+In practice the histograms are noisy, so the pieces never agree exactly on their overlaps. Two standard estimators choose the heights by weighting each window according to how many samples it has at each $$s$$: WHAM (<span id="cite-kumar1992"></span>[Kumar et al., 1992](#ref-kumar1992)) and MBAR (<span id="cite-shirts2008"></span>[Shirts and Chodera, 2008](#ref-shirts2008)). The appendix gives the equations.
 
-The method is simple to run in parallel. The cost is planning: we must choose the centers and the stiffness in advance, and without overlap between neighbors the pieces cannot be joined.
+The windows are independent, so we can run them in parallel. The cost is planning: we must choose the centers and the stiffness in advance, and without overlap between neighbors the pieces cannot be joined.
 
 ## Metadynamics: Fill the Valleys
 
@@ -126,35 +140,49 @@ Here $$s_i$$ is the CV value at the deposition time $$t_i$$, $$w_i$$ is the heig
 
 {% include animation.liquid path="assets/img/blog/md_fill.webp" still="assets/img/blog/md_fill-still.webp" alt="Left: the two-valley surface seen in 3D. Amber hills raise the left valley until the bead moves over the ridge, and then raise the right valley. Right: the profile F with the bias stacked on top of it, which becomes flat." caption="Metadynamics along \(x\). Purple is the original landscape and amber is the added bias. The left valley fills first. After about 50 hills the bead walks over the ridge, and the right valley fills next. After 200 hills the surface is flat to within about \(2\,k_BT\), and the added sand is a rough upside-down copy of the profile. A longer run refines it." %}
 
-In addition to facilitating transitions, the accumulated bias itself provides an estimate of the free energy profile. To see this, suppose that the marginal distribution of the CV under the biased simulation becomes uniform. The corresponding free energy is constant, which implies that, up to an additive constant and the fluctuations due to individual hills,
+In addition to facilitating transitions, the accumulated bias itself provides an estimate of the free energy profile. To see this, note that hills keep landing on the values visited most often, until no value is preferred. At this point $$p_V(s)\propto e^{-\beta(F(s)+V(s))}$$ is uniform, so $$F(s)+V(s)$$ is constant. Up to the fluctuations due to individual hills,
 
 $$V(s) \approx -F(s) + \text{const}$$
 
-With hills of constant height, the bias keeps fluctuating around this value forever. **Well-tempered metadynamics** (<span id="cite-barducci2008"></span>[Barducci et al., 2008](#ref-barducci2008)) shrinks the hills where much sand has already been added. The bias then settles down and fills only a fraction of each valley:
+With hills of constant height, the bias keeps fluctuating around this value forever. When should we stop, and which of the fluctuating estimates should we report? **Well-tempered metadynamics** (<span id="cite-barducci2008"></span>[Barducci et al., 2008](#ref-barducci2008)) answers this by shrinking the hills where much sand has already been added:
+
+$$w_i = w_0\,\exp\!\left(-\frac{\beta V_{t_i}(s_i)}{\gamma-1}\right)$$
+
+Here $$w_0$$ is the height of the first hill, and the **bias factor** $$\gamma > 1$$ is our choice. With a large $$\gamma$$ the hills hardly shrink, and we recover the original method.
+
+Where does the bias settle? The sand arriving at $$s$$ per unit time is proportional to how often we visit $$s$$ times the height of the hill we drop there:
+
+$$e^{-\beta\left(F(s)+V(s)\right)}\times e^{-\frac{\beta V(s)}{\gamma-1}} = e^{-\beta\left(F(s)+\frac{\gamma}{\gamma-1}V(s)\right)}$$
+
+The shape of the bias stops changing when all values of $$s$$ receive the same amount, which means that the exponent is constant. Solving for $$V$$, we get
 
 $$V(s) \to -\left(1-\frac{1}{\gamma}\right)F(s) + \text{const}$$
 
-The **bias factor** $$\gamma > 1$$ is our choice. We used $$\gamma=10$$ in the animation, so the bias cancels 90% of the profile and the remaining ridge is less than $$1\,k_BT$$ high. A newer relative, OPES (<span id="cite-invernizzi2020"></span>[Invernizzi and Parrinello, 2020](#ref-invernizzi2020)), estimates the probability density of the CV on the fly and computes the bias from it.
+So the bias fills only a fraction of each valley. We used $$\gamma=10$$ in the animation, so the bias cancels 90% of the profile and the remaining ridge is about $$0.9\,k_BT$$ high, which the bead crosses easily. Since we know the fraction, we can undo it and read the profile from the final bias as $$F(s) = -\frac{\gamma}{\gamma-1}V(s)$$, up to a constant.
 
-One warning. The reweighting formula above is for a fixed bias. While the hills are still growing quickly, it does not apply. The usual practice is to discard the early part and use a corrected weight for the rest, given in the appendix.
+Are the hills necessary? If the goal is a bias that cancels the profile, we can also estimate the density $$p(s)$$ from the weighted samples during the run and compute the bias directly from it. This is the idea of OPES (<span id="cite-invernizzi2020"></span>[Invernizzi and Parrinello, 2020](#ref-invernizzi2020)), which we will meet again in the last section.
+
+The bias gives us the profile along $$s$$, but we may want the average of another quantity from the same run. For this we need to weight the samples. The reweighting formula above is for a fixed bias, so it does not apply while the hills are still growing quickly. The usual practice is to discard the early part and use a corrected weight for the rest, given in the appendix.
 
 ### Example of alanine dipeptide
 
-How well does this work for a molecular system? A widely used example is alanine dipeptide, a molecule consisting of 22 atoms whose conformation can be largely characterized by two dihedral angles $$\phi$$ and $$\psi$$. I simulated the molecule in implicit water at 300 K using OpenMM (<span id="cite-eastman2024"></span>[Eastman et al., 2024](#ref-eastman2024)), with and without metadynamics on $$(\phi,\psi)$$.
+How well does this work for a molecular system? A widely used example is alanine dipeptide, a molecule consisting of 22 atoms whose conformation can be largely characterized by two dihedral angles $$\phi$$ and $$\psi$$. I simulated the molecule in implicit water at 300 K using OpenMM (<span id="cite-eastman2024"></span>[Eastman et al., 2024](#ref-eastman2024)), with and without metadynamics on $$(\phi,\psi)$$. Most of the time $$\phi$$ is negative. The question is how much probability belongs to the rare state, which we define as $$0^\circ<\phi<130^\circ$$.
 
-{% include animation.liquid path="assets/img/blog/md_alanine.webp" still="assets/img/blog/md_alanine-still.webp" alt="Left: a ball-and-stick molecule that changes its shape. Middle: the angles visited by plain dynamics, all on the left half of the plot. Right: the angles visited by metadynamics, which cover both halves." caption="Alanine dipeptide in a simulation with real forces. The molecule on the left comes from the metadynamics run; its two rotating bonds are colored teal (\(\phi\)) and amber (\(\psi\)). Each dot is one picosecond, and the rose dot is the current one. The teal half of the plots, \(\phi>0\), is the rare state." %}
+{% include animation.liquid path="assets/img/blog/md_alanine.webp" still="assets/img/blog/md_alanine-still.webp" alt="Left: a ball-and-stick molecule that changes its shape. Middle: the angles visited by plain dynamics, all on the left half of the plot. Right: the angles visited by metadynamics, which cover both halves." caption="Alanine dipeptide in a simulation with real forces. The molecule on the left comes from the metadynamics run; its two rotating bonds are colored teal (\(\phi\)) and amber (\(\psi\)). Each dot is one picosecond, and the rose dot is the current one. The half with \(\phi>0\) is shaded teal, and the rare state is its part below 130°. The angles are periodic, so the dots at the far right edge continue the common state at the far left." %}
 
-The plain run in the movie never reaches the state with $$\phi>0$$, not even in its full 6 nanoseconds. Judging from this run alone, the state does not exist. I repeated it with another random seed. That run crossed once, after 4 nanoseconds, and then stayed on the other side until the end, so it suggests that the rare state holds 34% of the probability. Both answers are wrong, in opposite directions.
+The plain run in the movie never reaches the rare state, not even in its full 6 nanoseconds. Judging from this run alone, the state does not exist. I repeated it with another random seed. That run crossed once, after 4 nanoseconds, and then stayed on the other side until the end, so it suggests that the rare state holds 34% of the probability. Both answers are wrong, in opposite directions.
 
-Metadynamics crosses within the first 0.4 nanoseconds and then goes back and forth hundreds of times. Six independent runs agree that the state with $$\phi>0$$ is $$3.6\,k_BT$$ less stable, with a spread of about 0.1. That corresponds to about 3% of the probability.
+Metadynamics crosses within the first 0.4 nanoseconds and then goes back and forth hundreds of times. We read the profile over $$(\phi,\psi)$$ from the bias in the second half of each run, and add up the probability inside and outside the rare state. Six independent runs agree that the rare state is $$3.6\,k_BT$$ less stable, with a spread of about 0.1. That corresponds to about 3% of the probability.
 
-Note that the transition times obtained from metadynamics depend on the bias potential. In this example, we are using the biased trajectory to estimate the relative stability of the two states after reweighting. Estimating the original transition rates would require additional assumptions.
+Can we also read from this run how long the molecule takes to change its state? We cannot do so directly, since the 0.4 nanoseconds depend on the hills we added. The bias tells us the relative stability of the two states. Estimating the original transition rates would require additional assumptions.
 
 ## Pulling: What the Work Tells Us
 
-Umbrella sampling held the bead with fixed springs, and metadynamics waited for the hills to grow. There is a third way to use a CV: attach one spring to the bead and drag it from A to B. This is **steered molecular dynamics**. It connects to <a href="/blog/2026/path-measures-generative-models/">the post on Jarzynski's equality</a>, where a moving bowl drags beads and we measure the work $$W$$ of each film.
+Both methods need some patience. Each umbrella window must equilibrate, and metadynamics must wait for the hills to settle. What if we do not wait at all, and drag the bead from A to B with a single moving spring? This is **steered molecular dynamics**.
 
-A single pull is out of equilibrium, so the work is on average larger than the free energy difference. Jarzynski's equality (<span id="cite-jarzynski1997"></span>[Jarzynski, 1997](#ref-jarzynski1997)) corrects this exactly:
+Since the bead has no time to equilibrate, the samples along the way do not follow a Boltzmann distribution, and the weight $$e^{\beta V}$$ is not enough to correct them. We need to keep track of how hard we pulled. Let $$\lambda$$ be the center of the spring, with energy $$\frac{\kappa}{2}(s-\lambda)^2$$. When we move the center by $$d\lambda$$ while the bead is at $$s$$, the energy of the spring changes by $$-\kappa(s-\lambda)\,d\lambda$$. The **work** $$W$$ is the sum of these changes over the pull. It is positive while the bead lags behind the spring, and negative while the bead runs ahead of it. This is the same work as in <a href="/blog/2026/path-measures-generative-models/">the post on Jarzynski's equality</a>, where a moving bowl drags beads.
+
+Each pull gives a different value of $$W$$. A single pull is out of equilibrium, so the work is on average larger than the free energy difference. Jarzynski's equality (<span id="cite-jarzynski1997"></span>[Jarzynski, 1997](#ref-jarzynski1997)) corrects this exactly:
 
 $$\left\langle e^{-\beta W}\right\rangle = e^{-\beta\,\Delta F_{\text{spring}}}$$
 
@@ -162,11 +190,11 @@ What exactly does $$\Delta F_{\text{spring}}$$ represent? Since the spring is pa
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/md_pulls.svg" class="img-fluid" zoomable=true alt="Left: histograms of the work for slow and fast pulls; the fast ones are wider and shifted to the right of the dashed line. Right: dots from slow pulls lie on the exact double-well profile." caption="Left: the work of 400 pulls from A to B. The dashed line is the exact free energy difference between the two spring positions. Fast pulls waste more work and spread more. Right: the profile recovered from the slow pulls with the method of Hummer and Szabo, on top of the exact profile." %}
 
-The average is dominated by the rare pulls with little work. For fast pulls of a large molecule, almost no pull is of this kind, and the estimate becomes unreliable. Slower pulls, or a better force than a simple spring, make the corrections smaller.
+Then why not pull as fast as possible? The average of $$e^{-\beta W}$$ is dominated by the rare pulls with little work. For fast pulls of a large molecule, almost no pull is of this kind, and the estimate becomes unreliable. Slower pulls, or a better force than a simple spring, make the corrections smaller.
 
 ## How Should We Choose a Collective Variable?
 
-So far, we have assumed that we know a good CV, namely $$x$$. In practice, choosing an appropriate CV is often the most difficult part of enhanced sampling. For example, consider using $$y$$ as the CV in metadynamics. This may seem reasonable since the conditional means of $$y$$ in A and B are different.
+So far, we have assumed that we know a good CV, namely $$x$$. In practice, choosing an appropriate CV is often the most difficult part of enhanced sampling. For example, consider using $$y$$, the position along the length of each valley, as the CV in metadynamics. This may seem reasonable since the average of $$y$$ is $$-0.5$$ in A and $$0.5$$ in B.
 
 {% include animation.liquid path="assets/img/blog/md_wrong.webp" still="assets/img/blog/md_wrong-still.webp" alt="Left: amber hills raise the surface evenly along the valley, but the ridge between the valleys remains and the bead stays in the left valley. Right: the estimated profile along y lies close to the exact profile." caption="The same method with the wrong coordinate \(y\). Sand spreads along the valley, and the ridge between A and B stays. The bead never leaves A. The estimated profile (amber) even comes close to the exact one, because most of the probability is in A. It says nothing about B." %}
 
@@ -176,25 +204,29 @@ Importance sampling can adjust the relative contributions of the configurations 
 
 ### The ideal coordinate
 
-What would be the perfect CV? Start a simulation at the configuration $$\mathbf{x}$$, and ask whether it reaches B before A. The probability is called the **committor**:
+The coordinate $$y$$ failed because it does not tell us on which side of the ridge the bead is. What would be the perfect CV? We would like a number that says how far the transition has progressed. Start a simulation at the configuration $$\mathbf{x}$$, and ask whether it reaches B before A. The probability is called the **committor**:
 
 $$q(\mathbf{x}) = P\left(\text{reach B before A}\,\middle\vert\,\text{start at }\mathbf{x}\right)$$
 
-It is 0 in A, 1 in B, and $$1/2$$ at the point of no preference. It measures exactly the progress of the transition and ignores everything else.
+It is 0 in A, 1 in B, and $$1/2$$ at the points of no preference. It measures exactly the progress of the transition and ignores everything else.
 
-{% include figure.liquid loading="lazy" path="assets/img/blog/md_committor.svg" class="img-fluid" zoomable=true alt="Left: the committor on the landscape, purple around A and amber around B, with a nearly vertical black line where it equals one half. Middle: at fixed x the committor is a sharp curve. Right: at fixed y it spreads over almost the whole range." caption="Left: the committor of our landscape, with the black line at \(q=1/2\). Middle and right: its mean and spread among typical configurations that share the same \(x\), or the same \(y\). Knowing \(x\) tells us the committor. Knowing \(y\) tells us almost nothing." %}
+For this definition, A and B should be small regions around the two valley floors. If we kept the split at $$x=0$$, every starting point would already be in A or B, and the committor would only take the values 0 and 1.
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/md_committor.svg" class="img-fluid" zoomable=true alt="Left: the committor on the landscape, purple around A and amber around B, with a dashed ellipse around each valley floor and a nearly vertical black line where it equals one half. Middle: at fixed x the committor is a sharp curve. Right: at fixed y it spreads over almost the whole range." caption="Left: the committor of our landscape, with the black line at \(q=1/2\). The dashed outlines are the regions A and B. Middle and right: its mean (line) and spread (band) among typical configurations that share the same \(x\), or the same \(y\)." %}
+
+The middle panel shows that all configurations with the same $$x$$ have nearly the same committor, so $$x$$ is a good CV. In the right panel, the average committor does increase with $$y$$, but the band is wide. For example, about half of the configurations at $$y=1$$ are in valley A with $$q\approx 0$$, and the other half are in valley B with $$q\approx 1$$. The value of $$y$$ does not tell them apart.
 
 This gives a practical test of any CV. Collect configurations that share the same value of the CV, start several short simulations from each, and compare how often they reach B. If the answers differ from one configuration to another, then the CV misses something that matters.
 
-It also explains why finding a CV is not ordinary dimensionality reduction. PCA looks for directions with large variance. In our landscape the bead moves a lot along $$y$$ inside each valley. We need the direction that is **slow**, which may have little variance.
+The test needs a CV to begin with. Can we find one with ordinary dimensionality reduction? PCA looks for directions with large variance. In our landscape the variance is 0.61 along $$y$$ and 0.43 along $$x$$, and the first principal component points mostly along $$y$$. However, inside a valley the bead forgets its value of $$y$$ within about one time unit, whereas it stays on one side of the ridge for more than a hundred time units. We need the direction that is **slow** in this sense, whether or not its variance is large.
 
 ## Comparison of the Free Energy Estimates
 
-Let us return to the question: how much more stable is A than B? I gave every method the same amount of simulated time, 400 units, and repeated each experiment 100 times. A plain simulation needs about 1,100 units on average to leave A, so the budget is tight on purpose.
+Let us return to the question: how much more stable is A than B? I gave every method the same amount of simulated time, 400 units, and repeated each experiment 100 times. A plain simulation needs about 1,100 units on average to leave A, so the budget is tight on purpose. Besides the methods above, I included the fixed bias that removes the ridge in the importance sampling section ("one fixed push"). It is only available here because we know the landscape.
 
-{% include figure.liquid loading="lazy" path="assets/img/blog/md_score.svg" class="img-fluid" zoomable=true alt="Dot plot of the estimated free energy difference for six methods. Four methods cluster tightly around the exact value. Plain simulation and metadynamics along y scatter widely, and many of their runs never saw B." caption="The same question and the same budget for every method. Each dot is one run. The number on the right counts the runs that never visited B and have no estimate at all. A few estimates of the plain and \(y\) runs lie outside the plot." %}
+{% include figure.liquid loading="lazy" path="assets/img/blog/md_score.svg" class="img-fluid" zoomable=true alt="Dot plot of the estimated free energy difference for six methods. Four methods cluster tightly around the exact value. Plain simulation and metadynamics along y scatter widely, and many of their runs have no estimate." caption="The same question and the same budget for every method. Each dot is one run. The number on the right counts the runs with no estimate at all, because no sample they use is in B. A few estimates of the plain and \(y\) runs lie outside the plot." %}
 
-Four methods recover the exact value, with a typical error of 0.2 to 0.3 $$k_BT$$. The plain simulation never saw B in 58 of 100 runs, and most of the others are far off. Metadynamics along the wrong coordinate reaches B more often, but its estimates scatter just as widely.
+Four methods recover the exact value, with a typical error of 0.2 to 0.3 $$k_BT$$. The plain simulation gives no estimate in 58 of 100 runs, and most of the others are far off. Metadynamics along the wrong coordinate reaches B more often, and only 24 runs have no estimate. Why does it help at all? The bias spreads the bead over the whole valley, and the ridge is lower at its far end. At $$y=2$$ the climb from the floor of the valley at the same $$y$$ is about $$7\,k_BT$$ instead of 9. However, the bead still crosses only once or twice in a typical run, compared to more than a hundred times with $$x$$, so the estimates scatter just as widely.
 
 In this example, the difference between using the two CVs is considerably larger than the difference among the enhanced sampling algorithms using the same CV. This observation motivates the use of ML for learning CVs.
 
@@ -204,19 +236,21 @@ So far, we have manually specified both the CV and the form of the bias. Which c
 
 ### Learn the coordinate
 
-If good CVs are slow coordinates, then we can train for slowness. Take pairs of configurations separated by a time lag, and learn the features that best predict the future from the present. Fast fluctuations are forgotten after the lag, so only slow motion survives. This idea goes back to time-lagged component analysis (<span id="cite-perez2013"></span>[Perez-Hernandez et al., 2013](#ref-perez2013)).
+Recall that a good CV is a slow coordinate. Can we train a network to find one? Take pairs of configurations separated by a time lag, and learn the features that best predict the future from the present. Fast fluctuations are forgotten after the lag, so only slow motion survives. This idea goes back to time-lagged component analysis (<span id="cite-perez2013"></span>[Perez-Hernandez et al., 2013](#ref-perez2013)).
 
-It needs trajectories that already contain the transition, which is what we were missing. In BioEmu-CV (<span id="cite-park2025"></span>[Park et al., 2025](#ref-park2025)), our group starts instead from BioEmu (<span id="cite-lewis2025"></span>[Lewis et al., 2025](#ref-lewis2025)), a generative model of protein equilibrium ensembles. We retrain it to generate the configuration after a time lag, given only the CV of the present one. The CV must then keep the slow information, because nothing else helps the prediction. The learned CV goes into the classical methods of this post: OPES for free energies and steered dynamics for transition paths.
+What does it mean to predict the future of a molecule? The motion is random, so the present configuration only determines a distribution over future ones, and we need a generative model to represent it. In BioEmu-CV (<span id="cite-park2025"></span>[Park et al., 2025](#ref-park2025)), our group uses BioEmu (<span id="cite-lewis2025"></span>[Lewis et al., 2025](#ref-lewis2025)), a pretrained generative model of protein equilibrium ensembles. We keep BioEmu frozen, and train two small parts around it. An encoder maps the present configuration to the CV, and a conditioning network feeds the CV to BioEmu, which then has to generate the configuration after the time lag. The CV must keep the slow information, because BioEmu sees nothing else of the present configuration. The learned CV goes into the classical methods of this post: OPES for free energies and steered dynamics for transition paths.
+
+Note that this training needs trajectories that already contain the transition, which is what we were missing in the first place. For BioEmu-CV, we used long folding trajectories that are publicly available. Learning a CV for a system without such data remains difficult.
 
 ### Learning a bias force
 
-We can also skip the CV and learn a force on all atoms. The goal changes slightly. Instead of the weights of A and B, we ask for the **transition paths**: how does the molecule get from A to B when it does so on its own? Collecting such paths is called transition path sampling (<span id="cite-bolhuis2002"></span>[Bolhuis et al., 2002](#ref-bolhuis2002)).
+What if we have neither a CV nor trajectories with a transition? We can skip the CV and learn a force on all atoms that brings the molecule from A to B. Such a force also lets us answer a question that $$\Delta F$$ does not. How does the molecule get from A to B when it does so on its own? The answer is a distribution over **transition paths**. Collecting such paths is called transition path sampling (<span id="cite-bolhuis2002"></span>[Bolhuis et al., 2002](#ref-bolhuis2002)).
 
-The correction is now for whole paths rather than for single configurations. A path generated with an extra force has a known probability ratio to the same path without it, which is the path measure ratio from the Jarzynski post. TPS-DPS (<span id="cite-seong2024"></span>[Seong et al., 2025](#ref-seong2024)), also from our group, trains the force so that the paths it produces follow the distribution of real transition paths, without any CV.
+The paths we generate with a learned force are not the ones the molecule would take on its own, so we need a correction again. It is now for whole paths rather than for single configurations. A path generated with an extra force has a known probability ratio to the same path without it, which is the path measure ratio from the Jarzynski post. TPS-DPS (<span id="cite-seong2024"></span>[Seong et al., 2025](#ref-seong2024)), also from our group, trains the force so that the paths it produces follow the distribution of real transition paths, without any CV.
 
 ### Generate the samples directly
 
-A Boltzmann generator (<span id="cite-noe2019"></span>[Noé et al., 2019](#ref-noe2019)) removes the waiting completely. It draws independent configurations from a generative model $$p_\theta$$ and corrects them with the weights
+So far, every method runs a simulation, whose samples are correlated in time. If we only want the probabilities of A and B, is the simulation necessary? A Boltzmann generator (<span id="cite-noe2019"></span>[Noé et al., 2019](#ref-noe2019)) removes it completely. It draws independent configurations from a generative model $$p_\theta$$ and corrects them with the weights
 
 $$w(\mathbf{x}) = \frac{e^{-\beta U(\mathbf{x})}}{p_\theta(\mathbf{x})}$$
 
@@ -238,9 +272,9 @@ All bead figures use one energy, in units of $$k_BT$$:
 
 $$\beta U(x,y) = 8(x^2-1)^2 + x + (y-x/2)^2$$
 
-For every $$x$$, the integral of the Boltzmann factor over $$y$$ is the same Gaussian integral. The profile along $$x$$ is therefore exactly $$\beta F(x) = 8(x^2-1)^2+x$$, up to a constant. The bead follows overdamped Langevin dynamics with diffusion constant 1 and time step $$5\times10^{-4}$$. "A" means $$x<0$$ and "B" means $$x>0$$.
+To get the profile along $$x$$, we integrate the Boltzmann factor $$e^{-\beta U}$$ over $$y$$. The first two terms do not depend on $$y$$, so they come out of the integral. What remains is the integral of $$e^{-(y-x/2)^2}$$, which is $$\sqrt{\pi}$$ for every $$x$$. The profile is therefore exactly $$\beta F(x) = 8(x^2-1)^2+x$$, up to a constant. The bead follows overdamped Langevin dynamics with diffusion constant 1 and time step $$5\times10^{-4}$$. For the probabilities, "A" means $$x<0$$ and "B" means $$x>0$$. For the committor, A and B are the ellipses with half-widths 0.25 along $$x$$ and 0.6 along $$y$$, centered at $$(-1.02,-0.5)$$ and $$(0.98,0.5)$$.
 
-Alanine dipeptide uses the Amber14 force field with OBC2 implicit solvent, Langevin dynamics at 300 K, and a time step of 4 fs with heavier hydrogen atoms. Hills of 1.2 kJ/mol and width 0.35 rad are added every picosecond, with $$\gamma=10$$. The code is in the <a href="https://github.com/sungsoo-ahn/sungsoo-ahn.github.io/tree/main/scripts">scripts folder</a> of this site (`enhanced_sampling_model.py` and `simulate_alanine_dipeptide.py`).
+Alanine dipeptide uses the Amber14 force field with OBC2 implicit solvent, Langevin dynamics at 300 K, and a time step of 4 fs with heavier hydrogen atoms. Hills of 1.2 kJ/mol and width 0.35 rad are added every picosecond, with $$\gamma=10$$. The free energy of the rare state comes from $$F=-\frac{10}{9}V$$, averaged over the bias in the second half of each run. The code is in the <a href="https://github.com/sungsoo-ahn/sungsoo-ahn.github.io/tree/main/scripts">scripts folder</a> of this site (`enhanced_sampling_model.py` and `simulate_alanine_dipeptide.py`).
 
 ### Joining umbrella windows
 
@@ -252,11 +286,11 @@ The numbers $$f_k$$ are the heights by which the pieces slide in the animation. 
 
 ### Reweighting well-tempered metadynamics
 
-The bias grows by a slowly changing constant even after its shape has settled. <span id="cite-tiwary2015"></span>[Tiwary and Parrinello (2015)](#ref-tiwary2015) remove this constant, so that the weight of a sample at time $$t$$ is
+Even after its shape has settled, the bias keeps growing by the same amount everywhere. This does not change the forces, but a later sample would get a larger weight than an earlier one at the same $$s$$ for no reason. <span id="cite-tiwary2015"></span>[Tiwary and Parrinello (2015)](#ref-tiwary2015) remove this growth, so that the weight of a sample at time $$t$$ is
 
 $$w_t = e^{\beta\left(V_t(s_t)-c(t)\right)}, \qquad e^{\beta c(t)} = \frac{\int e^{\frac{\gamma}{\gamma-1}\beta V_t(s)}\,ds}{\int e^{\frac{1}{\gamma-1}\beta V_t(s)}\,ds}$$
 
-The experiments above use this weight on the last two thirds of each run.
+The bead experiments use this weight on the last two thirds of each run. An estimate exists only if one of these samples is in B.
 
 ### From pulls to a profile
 

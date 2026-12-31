@@ -2,7 +2,7 @@
 layout: post
 title: "Itô Calculus: The Chain Rule for Noisy Paths"
 date: 2026-12-29
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 description: "Why a stochastic differential equation needs its own integral, and why the chain rule gains an extra term. Derived step by step from small random kicks."
 post_type: tutorial
 authors: ["Sungsoo Ahn"]
@@ -47,7 +47,7 @@ The kicks have mean zero, so they prefer no direction, and the coefficient $$g$$
 
 {% include figure.liquid loading="eager" path="assets/img/blog/ito_sde.svg" alt="Three panels of paths that start at the same point. With drift only, one smooth curve decays to zero. With noise only, several jagged paths spread out around the starting point. With both, jagged paths move toward zero and keep fluctuating around it." class="img-fluid rounded" zoomable=true caption="The two parts of an SDE, for \(f = -2x\) and \(g = 1\), starting from \(x = 2\). (a) Drift alone is an ODE and gives one smooth path. (b) Noise alone gives Brownian motion, shifted to the starting point. Six random paths are shown. (c) With both, the paths fluctuate around the drift curve from (a), which is their average." %}
 
-We could divide the ODE by $$dt$$ and write it with a derivative, $$dx/dt = f(x, t)$$. For the SDE this fails, because a Brownian path is too rough to have a velocity, and $$dw/dt$$ does not exist. An SDE can therefore only mean an integral equation:
+We could divide the ODE by $$dt$$ and write it with a derivative, $$dx/dt = f(x, t)$$. For the SDE this fails, because a Brownian path is too rough to have a velocity. A kick over a step $$\Delta t$$ has variance $$\Delta t$$, so its typical size is $$\sqrt{\Delta t}$$. The velocity $$\Delta w/\Delta t$$ then has typical size $$1/\sqrt{\Delta t}$$, which grows without limit as the step shrinks. Hence, $$dw/dt$$ does not exist. An SDE can therefore only mean an integral equation:
 
 $$x(T) = x(0) + \int_0^T f(x, t)\,dt + \int_0^T g(x, t)\,dw$$
 
@@ -61,7 +61,7 @@ This post first recalls what an ordinary integral is, and shows how it fails for
 
 ### What an ordinary integral is
 
-We begin with the usual definition of an integral:
+To see exactly what goes wrong with the noise integral, we need the precise definition of an ordinary one:
 
 > **Riemann integral.** Cut $$[0, T]$$ into steps $$0 = t_0 < t_1 < \dots < t_n = T$$, and pick any point $$s_k$$ in each step, so that $$t_k \le s_k \le t_{k+1}$$. Then
 >
@@ -94,7 +94,7 @@ The solution is Brownian motion itself. In this example, nothing goes wrong.
 
 ### Example 2: $$dy = x\,dw$$ {#example-2}
 
-Keep the path $$x = w$$ from Example 1, and ask a simple question about it: how does $$x^2$$ grow? We know the average answer in advance. Since $$x(T)$$ is Gaussian with mean zero and variance $$T$$,
+Keep the path $$x = w$$ from Example 1, and ask a simple question about it. The square $$x^2$$ measures how far the path has moved from its start. How does it grow? We know the average answer in advance. Since $$x(T)$$ is Gaussian with mean zero and variance $$T$$,
 
 $$\mathbb{E}[x(T)^2] = T$$
 
@@ -118,13 +118,13 @@ Second, multiply each kick by the position after it, $$w_{k+1}$$. This position 
 
 $$2\sum_k \mathbb{E}[(w_k + \Delta w_k)\,\Delta w_k] = 2\sum_k \Delta t = 2T$$
 
-Neither result depends on $$\Delta t$$, so they stay different however fine the steps are. The definition allows both choices and requires them to have the same limit. They do not, so $$\int_0^T w\,dw$$ does not exist as an ordinary integral.
+Neither result depends on $$\Delta t$$, so the two averages stay different however fine the steps are. The definition allows both choices and requires them to have the same limit. The averages suggest that they do not, and then $$\int_0^T w\,dw$$ does not exist as an ordinary integral. To be sure, we have to look at the sums themselves and not only at their averages, which we do next.
 
-So Example 1 works, and Example 2 breaks ordinary calculus. The chain rule turned a simple question about $$dx = dw$$ into an integral that has no single value. And neither $$0$$ nor $$2T$$ is the true average, $$T$$.
+So Example 1 works, and Example 2 is in trouble. The chain rule turned a simple question about $$dx = dw$$ into an integral that has no single value. And neither $$0$$ nor $$2T$$ is the true average, $$T$$.
 
 ### Two answers for one integral
 
-Why do the two choices disagree? So far, we have only looked at averages. We now stay with Example 2, follow a single path, and compute $$\int_0^T w\,dw$$ by hand, with both choices. They are also known as the left and right Riemann sums:
+Why do the two choices disagree? We stay with Example 2, follow a single path, and compute $$\int_0^T w\,dw$$ by hand, with both choices. They are also known as the left and right Riemann sums:
 
 $$\underbrace{\sum_k w_k\,\Delta w_k}_{\text{start: before the kick}} \qquad \underbrace{\sum_k w_{k+1}\,\Delta w_k}_{\text{end: after the kick}}$$
 
@@ -134,13 +134,13 @@ $$\begin{aligned} \text{start} &= 0\cdot(+1) + 1\cdot(+1) + 2\cdot(-1) + 1\cdot(
 
 The chain rule promised a third value. If $$x^2 = 2\int w\,dw$$, then the integral should be $$\frac{1}{2}w(T)^2 = \frac{1}{2}\cdot 2^2 = 2$$. This lies halfway between the two sums.
 
-**Where the numbers come from.** Look at the two terms of a single step. Their difference is
+**Where the numbers come from.** Why do the two sums differ by exactly four, and why does the ordinary answer lie in the middle? For the first question, look at the two terms of a single step. Their difference is
 
 $$w_{k+1}\,\Delta w_k - w_k\,\Delta w_k = (w_{k+1} - w_k)\,\Delta w_k = \Delta w_k^2$$
 
 We can see this difference by drawing the sums under the path. To have more to look at, continue the same path to 16 flips. In both sums, every step gives a bar that is as wide as the kick. Only the height differs: the start sum uses the position $$w_k$$ at the start of the step, and the end sum uses the position $$w_{k+1}$$ at its end.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/ito_flips.svg" alt="A zigzag path of 16 coin flips from 0 to 4. Amber blocks fill the area under the lower end of each step. One teal square per step lies on top of them, between the two ends of the step, and the path runs along its diagonal." class="img-fluid rounded" zoomable=true caption="The bars of both sums under a path of 16 coin flips, which begins with the four flips from above. In each step, one bar reaches the path at the start of the step, and the other bar at the end. They share the amber part. The teal square is the difference between them. Both of its sides are as long as the kick, so its area is \(\Delta w_k^2\)." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/ito_flips.svg" alt="A zigzag path of 16 coin flips from 0 to 4. Amber blocks fill the area under the lower end of each step. One teal square per step lies on top of them, between the two ends of the step, and the path runs along its diagonal." class="img-fluid rounded" zoomable=true caption="The bars of both sums under a path of 16 coin flips, which begins with the four flips from above. In each step, one bar reaches the path at the start of the step, and the other bar at the end. They share the amber part. The teal square is the difference between them. Both of its sides are as long as the kick, so its area is \(\Delta w_k^2\). When the path goes down, the kick is negative, so both bars are subtracted." %}
 
 Take the step with the dark outline. The path climbs from $$w_k = 3$$ to $$w_{k+1} = 4$$. The kick is $$+1$$, so the start sum gets $$3\cdot(+1) = 3$$ and the end sum gets $$4\cdot(+1) = 4$$. The difference is the teal square, $$4 - 3 = 1$$.
 
@@ -148,7 +148,7 @@ In the next step, the path falls back from $$4$$ to $$3$$. Now the start bar is 
 
 So the end sum gains one square in every step, whether the path goes up or down. After 16 steps, the start sum is $$0$$ and the end sum is $$16$$.
 
-The average of the two terms is
+For the second question, take the average of the two terms:
 
 $$\tfrac{1}{2}(w_{k+1} + w_k)(w_{k+1} - w_k) = \tfrac{1}{2}\bigl(w_{k+1}^2 - w_k^2\bigr)$$
 
@@ -185,7 +185,7 @@ A Brownian path behaves like the coin flips. Its kicks are Gaussian, so the term
 
 {% include animation.liquid path="assets/img/blog/ito_two_sums.webp" still="assets/img/blog/ito_two_sums-still.webp" alt="Running totals of the two sums as the number of steps grows from 4 to 4096. For a smooth path, the shaded gap between them closes. For a Brownian path, the gap stays open and widens steadily with time." caption="Running totals of the two sums up to time \(t\), as the steps get finer. (a) If we replace \(w\) by a smooth path, the gap closes and both sums agree. (b) For a Brownian path, the gap never closes. Ordinary calculus would give \(\frac{1}{2}w(t)^2\), which lies halfway between the two curves. Neither sum gives it." %}
 
-For a Brownian path, the start sum and the end sum never meet. On average, they stay a distance $$T$$ apart. The ordinary definition asks for one limit and finds two, so the symbol $$\int w\,dw$$ has no meaning until we say which point of the step we use.
+For a Brownian path, the start sum and the end sum never meet. On average, they stay a distance $$T$$ apart, and we will see below that this distance becomes exactly $$T$$ along each path. The ordinary definition asks for one limit and finds two, so the symbol $$\int w\,dw$$ has no meaning until we say which point of the step we use.
 
 ## The Itô Integral {#ito-integral}
 
@@ -216,7 +216,7 @@ A squared kick is then $$\Delta t\,z^2$$. It has mean $$\Delta t$$ and variance 
 
 $$\begin{aligned} \text{mean} &= \frac{T}{\Delta t}\cdot\Delta t = T \\ \text{variance} &= \frac{T}{\Delta t}\cdot 2\,\Delta t^2 = 2T\,\Delta t \;\longrightarrow\; 0 \end{aligned}$$
 
-The variance goes to zero, so the total is no longer random in the limit. A single squared kick is random, but the sum of very many tiny ones is not. This is the law of large numbers at work inside the path. The usual shorthand is
+The variance goes to zero, so the total is no longer random in the limit. The distance between the start sum and the end sum is this total, so it approaches $$T$$, and the two sums cannot have the same limit. A single squared kick is random, but the sum of very many tiny ones is not. This is the law of large numbers at work inside the path. The usual shorthand is
 
 $$dw^2 = dt$$
 
@@ -230,7 +230,7 @@ It differs from the ordinary answer by $$\frac{1}{2}T$$. This is not a flaw of t
 
 ### Two other integrals
 
-Itô's choice is not the only one. Two other integrals are common, and they differ only in which value of $$h$$ they use in each step:
+Itô's choice is not the only one. Papers that run a process backward in time, and many papers in physics, use two other integrals. They differ only in which value of $$h$$ they use in each step:
 
 <details class="post-toggle" markdown="1">
 <summary markdown="span">**Backward Itô integral:** take the end of each step</summary>
@@ -270,7 +270,7 @@ which is the answer of ordinary calculus. This is true in general: the Stratonov
 
 In standard diffusion models, $$g$$ depends only on time, and all three integrals give the same SDE. The choice matters as soon as we follow a function of $$x$$, such as $$x^2$$ or a log-probability, because the kicks are then multiplied by something that moves with the path.
 
-## Itô's Lemma
+## Itô's Lemma {#itos-lemma}
 
 The Itô integral repairs the integral. We still have to repair the chain rule. The question is the same as before: if $$x$$ follows an SDE, how does a function $$\varphi(x)$$ change over time?
 
@@ -298,7 +298,9 @@ We can draw this equation. Take a square with side $$w(T)$$, and mark the positi
 
 Look at the strips below the diagonal in (b). Each has width $$\Delta w_k$$ and height $$w_k$$, the position before the kick. They are the rectangles of the integral $$\int w\,dw$$, with the height taken at the start of each step. The strips above the diagonal are a second copy. So the large square consists of two copies of the integral, and the small squares that are left over.
 
-For a smooth path, nothing is left over in the end. The square is two copies of the integral, $$w(T)^2 = 2\int w\,dw$$, and this is the ordinary chain rule. A Brownian path is different because it does not simply climb to $$w(T)$$. It goes back and forth all the time. A kick down removes its two strips again, but its small square is still added. The strips largely cancel, while the small squares pile up.
+For a smooth path, nothing is left over in the end. The square is two copies of the integral, $$w(T)^2 = 2\int w\,dw$$, and this is the ordinary chain rule. A Brownian path is different because it does not simply climb to $$w(T)$$. It goes back and forth all the time.
+
+What happens to the area when the path goes up and comes back? Suppose it moves from 3 to 4 and back to 3. The kick up adds two strips of length 3 and one small square, $$6 + 1 = 7$$. The kick down starts from 4, so it removes two strips of length 4 and still adds a small square, $$-8 + 1 = -7$$. The large square is back to $$9$$, as it should be. The strips contributed $$6 - 8 = -2$$ and the small squares $$1 + 1 = 2$$. So the small squares pile up in every step, whichever way the path moves. The strips have no preferred sign, and their sum averages to zero over many paths.
 
 Now take the limit of both sums. The first sum multiplies each kick by the position before it, so it becomes the Itô integral, $$2\int_0^T w\,dw$$. The second is the sum of the squared kicks. In the previous section, we saw that it becomes the elapsed time $$T$$. Together,
 
@@ -343,7 +345,7 @@ $$\begin{aligned}
 
 Add the two kicks. The first-order parts cancel, $$2 - 2 = 0$$. The second-order parts do not, $$1 + 1 = 2$$. The reason is visible in the formula: $$\Delta x_k$$ changes sign with the direction of the kick, and $$\Delta x_k^2$$ does not.
 
-**What is left on average.** Now we ask for the average height after the kick. Draw a line from the left result to the right result. The two are equally likely, so the average height is the height at the middle of this line, right above the start:
+**What is left on average.** We wanted to know why $$x^2$$ grows on average, so we ask for the average height after the kick. Draw a line from the left result to the right result. The two are equally likely, so the average height is the height at the middle of this line, right above the start:
 
 {% include figure.liquid loading="eager" path="assets/img/blog/ito_midpoint.svg" alt="Two plots of height against position. Left: a line connects height minus one at position zero with height three at position two, and its midpoint is the starting point at height one. Right: arrows lift both ends by one onto the curve, to heights zero and four. The midpoint of the new line is at height two, one above the starting point." class="img-fluid rounded" zoomable=true caption="Open dots: the heights after a left and a right kick. Diamond: the middle of the line that connects them, which is their average height. (a) If we count only the first-order part, the kicks end on the tangent, at heights \(1 - 2 = -1\) and \(1 + 2 = 3\). The average is 1, the same as the start. (b) The second-order part adds 1 to both heights, which puts them on the curve, at 0 and 4. The average also rises by 1, to 2." %}
 
@@ -373,11 +375,11 @@ In the first-order part, we simply insert this. In the second-order part, we nee
 
 $$\Delta x_k^2 \approx \underbrace{g^2\,\Delta w_k^2}_{\text{size } \Delta t} + \underbrace{2fg\,\Delta t\,\Delta w_k}_{\text{size } \Delta t^{3/2}} + \underbrace{f^2\,\Delta t^2}_{\text{size } \Delta t^2}$$
 
-Anything smaller than $$\Delta t$$ vanishes when we add up the steps, so only the first term survives. As before, $$\Delta w_k^2$$ can be replaced by $$\Delta t$$. One step then changes $$\varphi$$ by
+Anything smaller than $$\Delta t$$ vanishes when we add up the steps, so only the first term survives. One step then changes $$\varphi$$ by
 
-$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi' f\,\Delta t + \varphi' g\,\Delta w_k}_{\text{first order}} + \underbrace{\tfrac{1}{2}\,\varphi''\,g^2\,\Delta t}_{\text{second order}}$$
+$$\varphi(x_{k+1}) - \varphi(x_k) \approx \underbrace{\varphi' f\,\Delta t + \varphi' g\,\Delta w_k}_{\text{first order}} + \underbrace{\tfrac{1}{2}\,\varphi''\,g^2\,\Delta w_k^2}_{\text{second order}}$$
 
-If $$\varphi$$ also depends directly on time, it gains the ordinary term $$\frac{\partial\varphi}{\partial t}\,\Delta t$$. Adding up all steps gives the result, which we write for a short time $$dt$$:
+A single squared kick is still random. Only when we add up all steps do the squared kicks turn into elapsed time, exactly as before, and the second-order part becomes $$\frac{1}{2}\int\varphi''\,g^2\,dt$$. If $$\varphi$$ also depends directly on time, it gains the ordinary term $$\frac{\partial\varphi}{\partial t}\,\Delta t$$ in each step. We write the result for a short time $$dt$$:
 
 > **Itô's lemma in one dimension.** For $$dx = f\,dt + g\,dw$$ and a smooth function $$\varphi(x, t)$$,
 >
@@ -406,11 +408,13 @@ In a diffusion model, $$\mathbf{x}$$ has many coordinates, and each one receives
 
 $$\frac{g^2}{2}\sum_{i=1}^{D}\frac{\partial^2\varphi}{\partial x_i^2} = \frac{g^2}{2}\,\nabla^2\varphi$$
 
-The sum of second derivatives $$\nabla^2\varphi$$ is the **Laplacian**. (The Fokker-Planck post writes it as $$\Delta\varphi$$. Here, $$\Delta$$ already stands for a small step.) Mixed derivatives $$\partial_i\partial_j\varphi$$ drop out because they multiply $$z_i z_j$$, which averages to zero when $$i \neq j$$. In shorthand, $$dw_i\,dw_j = \delta_{ij}\,dt$$, where $$\delta_{ij}$$ is one if $$i=j$$ and zero otherwise.
+The sum of second derivatives $$\nabla^2\varphi$$ is the **Laplacian**. (The Fokker-Planck post writes it as $$\Delta\varphi$$. Here, $$\Delta$$ already stands for a small step.)
 
-{% include figure.liquid loading="eager" path="assets/img/blog/ito_surfaces.webp" alt="Three translucent surfaces, each with a dark center point and eight points around it. On the bowl all eight are higher and an arrow points up. On the saddle two are higher, two are lower, and four are level. On the hill all eight are lower and an arrow points down." class="img-fluid rounded" zoomable=true caption="Eight equally likely kicks of the same length from the dark center point. Teal points are higher than the center, red points are lower, and purple points are level with it. The arrow goes from the center to the average height of the eight points. (a) A bowl curves up in both directions. (b) On a saddle, the two curvatures cancel. (c) A hill curves down in both directions." %}
+What happened to the mixed derivatives $$\partial_i\partial_j\varphi$$? They multiply the product of two different kicks, $$\Delta w_i\,\Delta w_j$$, which averages to zero when $$i \neq j$$. This alone is not enough to drop them, since a single kick $$\Delta w_i$$ also averages to zero, and we keep it as the noise term. The difference is their size. The product has variance $$\Delta t^2$$, so the variance of its sum over $$T/\Delta t$$ steps is $$T\,\Delta t$$, which vanishes. A single kick has variance $$\Delta t$$, so the variance of its sum is $$T$$, which does not. In shorthand, $$dw_i\,dw_j = \delta_{ij}\,dt$$, where $$\delta_{ij}$$ is one if $$i=j$$ and zero otherwise.
 
-The Laplacian answers a simple question: is the average over nearby points higher or lower than the value here? On a saddle, one direction curves up and the other curves down by the same amount. A single kick can still change the height, but the average change is zero.
+{% include figure.liquid loading="eager" path="assets/img/blog/ito_surfaces.webp" alt="Three translucent surfaces, each with a dark center point and eight points around it. On the bowl all eight are higher and an arrow points up. On the saddle two are higher, two are lower, and four are level. On the hill all eight are lower and an arrow points down." class="img-fluid rounded" zoomable=true caption="Eight equally likely kicks of the same length from the dark center point. Teal points are higher than the center, red points are lower, and purple points are level with it. The arrow goes from the center to the average height of the eight points. (a) A bowl curves up in both directions. (b) On this saddle, \(x^2 - y^2\), the two curvatures cancel. (c) A hill curves down in both directions." %}
+
+The Laplacian answers a simple question: is the average over nearby points higher or lower than the value here? On the saddle in the figure, one direction curves up and the other curves down by the same amount. A single kick can still change the height, but the average change is zero. If one of the two curvatures were stronger, it would decide the sign of the average.
 
 > **Itô's lemma.** For $$d\mathbf{x} = \mathbf{f}(\mathbf{x},t)\,dt + g(t)\,d\mathbf{w}$$ in $$\mathbb{R}^D$$ and a smooth function $$\varphi(\mathbf{x}, t)$$,
 >
@@ -429,11 +433,11 @@ Most uses follow the same recipe: pick a function $$\varphi$$, apply the lemma, 
 
 ### Why the variance is preserved
 
-A common forward process in diffusion models is the variance-preserving SDE (<span id="cite-song2021"></span>[Song et al., 2021](#ref-song2021)):
+A common forward process in diffusion models is called the variance-preserving SDE (<span id="cite-song2021"></span>[Song et al., 2021](#ref-song2021)):
 
 $$d\mathbf{x} = -\tfrac{1}{2}\beta(t)\,\mathbf{x}\,dt + \sqrt{\beta(t)}\,d\mathbf{w}$$
 
-Take $$\varphi = \lVert\mathbf{x}\rVert^2$$, with $$\nabla\varphi = 2\mathbf{x}$$ and $$\nabla^2\varphi = 2D$$. The lemma gives
+The drift shrinks the sample and the noise spreads it out. Why do the two balance exactly? The size of a sample is measured by its squared norm, so take $$\varphi = \lVert\mathbf{x}\rVert^2$$, with $$\nabla\varphi = 2\mathbf{x}$$ and $$\nabla^2\varphi = 2D$$. The lemma gives
 
 $$d\,\lVert\mathbf{x}\rVert^2 = \beta\,\bigl(\underbrace{-\lVert\mathbf{x}\rVert^2}_{\text{drift shrinks}} + \underbrace{D}_{\text{noise grows}}\bigr)\,dt + 2\sqrt{\beta}\;\mathbf{x}\cdot d\mathbf{w}$$
 
@@ -443,9 +447,11 @@ $$\frac{dm}{dt} = \beta(t)\,(1 - m)$$
 
 If the data are normalized so that $$m(0) = 1$$, then $$m$$ stays at one for all time. If not, $$m$$ approaches one. The ordinary chain rule would miss the $$D$$, and it would predict that the samples shrink to zero.
 
+The mean square is the same as the variance only if the mean is zero. This is why the data are usually centered as well. The noise does not move the mean, and the drift only shrinks it, so a mean of zero stays zero. In this case, $$m$$ is the variance, averaged over the coordinates.
+
 ### Why fine detail disappears first
 
-For the second example, let a particle start at a random position $$x(0)$$ and receive only noise, $$dx = dw$$. Take a wave $$\varphi = \cos(kx)$$, where a larger $$k$$ means a finer pattern. Its curvature is $$\varphi'' = -k^2\cos(kx)$$, which is again the same wave. The lemma, averaged, gives
+When a diffusion model generates an image, the coarse shapes appear first and the fine details last. Can we see why from the noise alone? Let a particle start at a random position $$x(0)$$ and receive only noise, $$dx = dw$$. Take a wave $$\varphi = \cos(kx)$$, where a larger $$k$$ means a finer pattern. Its curvature is $$\varphi'' = -k^2\cos(kx)$$, which is again the same wave. The lemma, averaged, gives
 
 $$\frac{d}{dt}\,\mathbb{E}[\cos(kx)] = -\frac{k^2}{2}\,\mathbb{E}[\cos(kx)]$$
 
@@ -453,9 +459,9 @@ so every wave decays exponentially:
 
 $$\mathbb{E}[\cos(kx(t))] = e^{-k^2t/2}\;\mathbb{E}[\cos(kx(0))]$$
 
-{% include figure.liquid loading="eager" path="assets/img/blog/ito_detail.svg" alt="A density at three times. At time zero it has two broad bumps covered in fine ripples. At time 0.045 the ripples are gone but the two bumps remain. At time 1 the bumps have merged into one broad shape." class="img-fluid rounded" zoomable=true caption="The exact density of \(x\) when only noise acts. It starts as two broad bumps covered with ripples of frequency \(k = 14\). At \(t = 0.045\), the ripples have shrunk to about 1% of their height, while the bumps are still clearly separate. At \(t = 1\), the bumps have merged too." %}
+{% include figure.liquid loading="eager" path="assets/img/blog/ito_detail.svg" alt="A density at three times. At time zero it has two broad bumps covered in fine ripples. At time 0.045 the ripples are gone but the two bumps remain. At time 1 the bumps have merged into one broad shape." class="img-fluid rounded" zoomable=true caption="The exact density of \(x\) when only noise acts. It starts as two broad bumps covered with ripples of frequency \(k = 14\). At \(t = 0.045\), the ripples have shrunk to less than 3% of their height, while the bumps are still clearly separate. At \(t = 1\), the bumps have merged too." %}
 
-Doubling $$k$$ makes the decay four times faster. These averages are the Fourier coefficients of the density of $$x$$, so the noise removes the fine waves in the density long before the coarse ones. Narrow features of the data distribution are erased early, and broad ones survive much longer. When a diffusion model runs in reverse, the order flips: the coarse structure appears first and the fine structure last.
+Doubling $$k$$ makes the decay four times faster. Each average is an integral against the density of $$x$$, i.e., $$\mathbb{E}[\cos(kx)] = \int p(x)\cos(kx)\,dx$$, and the same calculation works for $$\sin(kx)$$. These are the Fourier coefficients of the density, so the noise removes the fine waves in the density long before the coarse ones. Narrow features of the data distribution are erased early, and broad ones survive much longer. When a diffusion model runs in reverse, the order flips: the coarse structure appears first and the fine structure last.
 
 ### From one function to the whole density
 
