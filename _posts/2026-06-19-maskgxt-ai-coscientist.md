@@ -2,12 +2,12 @@
 layout: post
 title: "Human–AI Co-Discovery of a State-of-the-Art Crystal Structure Prediction Algorithm"
 date: 2026-06-19
-last_updated: 2026-12-31
+last_updated: 2027-01-01
 description: "How a search for crystal generators led to MaskGXT, and why repeatedly predicting one correct crystal can miss other structures."
 post_type: research
 selected: true
 authors: ["Kiyoung Seong", "Sungsoo Ahn"]
-categories: [materials-science]
+categories: [automated-discovery]
 tags: [ai-scientist, generative-models, crystal-structure-prediction, materials, masked-generative-models]
 toc:
   sidebar: left

@@ -1,13 +1,26 @@
-{% comment %} Posts beside their year, in the given order. Pass by_year=false for one list with full dates. {% endcomment %}
-{% if include.by_year == false %}
+{% comment %} Posts beside their year, in the given order. Pass by_year=false for one list with full dates, or by_topic=true to group by blog category. {% endcomment %}
+{% if include.by_topic %}
+  {% assign topic_groups = include.posts | group_by_exp: 'post', 'post.categories | first' %}
+  {% assign groups = '' | split: '' %}
+  {% for category in site.data.blog_categories %}
+    {% assign topic_group = topic_groups | where: 'name', category.slug %}
+    {% assign groups = groups | concat: topic_group %}
+  {% endfor %}
+{% elsif include.by_year == false %}
   {% assign groups = include.posts | group_by_exp: 'post', '""' %}
 {% else %}
   {% assign groups = include.posts | group_by_exp: 'post', 'post.date | date: "%Y"' %}
 {% endif %}
-<div class="site-list">
+<div class="site-list{% if include.by_topic %} site-topics{% endif %}">
   {% for group in groups %}
+    {% if include.by_topic %}
+      {% assign category = site.data.blog_categories | where: 'slug', group.name | first %}
+    <section id="{{ category.slug }}">
+      <h2>{{ category.title | escape }}</h2>
+    {% else %}
     <section>
       {% if group.name != '' %}<h2>{{ group.name }}</h2>{% endif %}
+    {% endif %}
       <ol>
         {% for post in group.items %}
           {% assign words = post.content | strip_html | number_of_words %}
@@ -28,8 +41,9 @@
               <p class="site-people">{% if post.authors %}{{ post.authors | join: ', ' }}{% else %}{{ post.author }}{% endif %}</p>
             </div>
             <div class="site-facts">
-              <span>{% if group.name == '' %}{{ post.date | date: '%b %-d, %Y' }}{% else %}{{ post.date | date: '%B %-d' }}{% endif %}</span>
-              <span>{{ post_type }}{% if post.draft %}, incomplete{% endif %}, {{ words | divided_by: 150 | plus: 1 }} min</span>
+              <span>{% if group.name == '' or include.by_topic %}{{ post.date | date: '%b %-d, %Y' }}{% else %}{{ post.date | date: '%B %-d' }}{% endif %}</span>
+              <span>{{ post_type }}{% if post.draft %}, incomplete{% endif %}{% if post.external_site %}</span>
+              <span>{{ post.external_site }}{% else %}, {{ words | divided_by: 150 | plus: 1 }} min{% endif %}</span>
             </div>
           </li>
         {% endfor %}

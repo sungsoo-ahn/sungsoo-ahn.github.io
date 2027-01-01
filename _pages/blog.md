@@ -24,4 +24,11 @@ pagination:
   <a href="{{ '/blog/type/technical-note/' | relative_url }}">Technical notes {{ technical_note_count }}</a>
 </nav>
 
-{% include post_list.liquid posts=public_posts %}
+<nav class="site-keys" aria-label="Topics">
+  {% for category in site.data.blog_categories %}
+    {% assign topic_posts = public_posts | where_exp: "post", "post.categories contains category.slug" %}
+    {% if topic_posts.size > 0 %}<a href="#{{ category.slug }}">{{ category.title | escape }} {{ topic_posts.size }}</a>{% endif %}
+  {% endfor %}
+</nav>
+
+{% include post_list.liquid posts=public_posts by_topic=true %}

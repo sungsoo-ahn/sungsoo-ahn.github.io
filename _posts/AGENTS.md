@@ -13,7 +13,7 @@ is authoritative. Figure work uses
   including a small correction, updates `last_updated` to today's date.
 - Use `authors` even for one author. Preserve author identities and attribution.
 - Set `selected: true` only when human curation requests it.
-- The index sorts by date. Preserve intentional series metadata; do not add
+- The index groups posts by category, newest first. Preserve intentional series metadata; do not add
   reading-path or roadmap blocks as an automatic finishing step.
 - Begin with a brief reader-facing author note. Include context or source
   attribution that helps the reader; keep production and audit details internal.
@@ -22,6 +22,13 @@ For new posts or metadata changes, read the
 [frontmatter reference](../.agents/skills/blog-writing/references/post-frontmatter.md).
 For math, HTML, tables, footnotes, or figure includes, read the
 [Jekyll rendering reference](../.agents/skills/site-validation/references/jekyll-rendering.md).
+
+## Posts hosted elsewhere
+
+A group member's post on another site gets a stub here that redirects to it.
+Copy [the TalkFold stub](2026-12-30-talkfold.md): `redirect` is the original
+URL, `external_site` is the name shown in place of the reading time, and
+`authors` lists the authors named on the original. Do not copy the article.
 
 ## Incomplete posts
 

@@ -188,6 +188,13 @@ body > [role="main"].container {
     line-height: 1;
   }
 
+  // Topic names are longer than years.
+  &.site-topics h2 {
+    padding-right: 24px;
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
   ol {
     margin: 0;
     padding: 0;

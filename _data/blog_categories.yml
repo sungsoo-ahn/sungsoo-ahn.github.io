@@ -16,15 +16,11 @@
 
 - slug: molecular-science
   title: Molecular Science
-  description: Molecular representations, property prediction, simulation, quantum chemistry, and molecular design.
+  description: Molecular representations, equivariant models, property prediction, simulation, quantum chemistry, and molecular design.
 
 - slug: protein-science
-  title: Protein Science
-  description: Protein representation learning, structure prediction, dynamics, and generative protein design.
-
-- slug: genomics-cell
-  title: Genomics & Cell
-  description: Sequence models for genomes, RNA structure, cellular perturbations, and virtual-cell modeling.
+  title: Proteins & Cells
+  description: Protein structure prediction and design, genomes, cellular perturbations, and virtual cells.
 
 - slug: materials-science
   title: Materials Science
