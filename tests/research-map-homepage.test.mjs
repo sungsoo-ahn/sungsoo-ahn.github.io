@@ -13,12 +13,12 @@ const papers = (result) => result.positions.filter((position) => "y" in position
 
 test("the generated list supplies every paper and year heading", () => {
   assert.equal(items.filter((item) => item.year).length, 6);
-  assert.equal(items.filter((item) => !item.year).length, 82);
+  assert.equal(items.filter((item) => !item.year).length, 88);
 });
 
 test("every paper carries its one-sentence summary and domain names", () => {
-  assert.equal([...overview.matchAll(/<p class="rm-summary">[^<]{40,}\.<\/p>/g)].length, 82);
-  assert.equal([...overview.matchAll(/<div class="rm-domains"><b /g)].length, 82);
+  assert.equal([...overview.matchAll(/<p class="rm-summary">[^<]{40,}\.<\/p>/g)].length, 88);
+  assert.equal([...overview.matchAll(/<div class="rm-domains"><b /g)].length, 88);
 });
 
 test("entries of the usual two lines keep an even rhythm and alternate sides", () => {

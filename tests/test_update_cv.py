@@ -161,7 +161,7 @@ class UpdateCvTest(unittest.TestCase):
         icml_2026 = [
             e for e in conferences if update_cv.get_abbr(e) == "ICML" and e["year"] == 2026
         ]
-        self.assertEqual((len(conferences), len(journals), len(preprints)), (69, 6, 9))
+        self.assertEqual((len(conferences), len(journals), len(preprints)), (69, 6, 15))
         self.assertEqual(len(icml_2026), 6)
 
     def test_biorxiv_preprint_is_included_with_its_venue_and_link(self):

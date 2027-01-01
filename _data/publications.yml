@@ -216,6 +216,28 @@
     distance constraints. The co-folding model then predicts a new structure without retraining.
     The authors evaluate how well the predictions follow instructions for individual proteins
     and complexes, including requests to switch between conformations.
+- id: kim2026selecting
+  type: preprint
+  title: 'Selecting Stable Sampling Dynamics for Compositional Diffusion: A Feynman-Kac Weight Reduction'
+  authors:
+  - Sunjin Kim
+  - Sungsoo Ahn
+  - Michael Chertkov
+  venue: arXiv
+  year: 2026
+  abbr: '-'
+  arxiv: '2611.29764'
+  cv_sort_order: 202611222052
+  # Abstract summary: https://arxiv.org/abs/2611.29764v1
+  abstract: >-
+    Several separately trained diffusion models can be combined by sampling from a weighted
+    product of their distributions. Many weighted stochastic differential equations reach this
+    target, and the question is which one to simulate. The authors study a family of such
+    dynamics and identify a setting, one over the sum of the exponents, at which the
+    squared-score term in the log-weight rate cancels exactly. Under stated assumptions this
+    bounds the log-weight rate. Experiments on Gaussian mixtures and molecular sampling compare
+    the predicted stability with the actual sampling quality, including cases where other
+    settings perform better.
 - id: bae2026kfold
   type: preprint
   title: Predicting conformational changes induced by biomolecular interactions
@@ -413,6 +435,25 @@
     multiple disease settings. Latent interventions further show that context can be removed at
     almost no cost to the other demands, leaving identity against fidelity as the remaining tension.
     Code is publicly available at https://github.com/yunhak0/scTrilemma .
+- id: kim2026spectrally
+  type: preprint
+  title: "Spectrally Constrained Density Matrix Learning"
+  authors:
+  - Seongsu Kim
+  - Honghui Kim
+  - Sungsoo Ahn
+  - Manasa Kaniselvan
+  venue: NeurIPS Workshop
+  year: 2026
+  abbr: '-'
+  html: https://openreview.net/forum?id=wt3C3CmmpH
+  cv_venue: NeurIPS Workshop on ML with Imperfect Scientific Models (Sim2Science)
+  cv_sort_order: 202609290000
+  # Abstract summary: https://seongsukim-ml.github.io/
+  abstract: >-
+    This workshop paper predicts the electronic density matrix with a model that learns how
+    electrons redistribute while keeping the total number of electrons fixed, using spectral
+    constraints and subspace alignment.
 - id: seong2026discovering
   type: preprint
   title: Discovering Crystal Structure Prediction Algorithms with an AI Co-Scientist
@@ -1841,6 +1882,28 @@
     the forward policy to generate the solution from scratch. Extensive experiments demonstrate a
     remarkable performance improvement in several biochemical tasks. Source code is available:
     https://github.com/dbsxodud-11/ls_gfn.
+- id: jung2023triplet
+  type: preprint
+  title: "Triplet Edge Attention for Algorithmic Reasoning"
+  authors:
+  - Yeonjoon Jung
+  - Sungsoo Ahn
+  venue: arXiv
+  year: 2023
+  abbr: '-'
+  arxiv: '2312.05611'
+  cv_sort_order: 202312091646
+  # Abstract source: https://arxiv.org/abs/2312.05611v1
+  abstract: >-
+    This work investigates neural algorithmic reasoning to develop neural networks capable of
+    learning from classical algorithms. The main challenge is to develop graph neural networks
+    that are expressive enough to predict the given algorithm outputs while generalizing well to
+    out-of-distribution data. In this work, we introduce a new graph neural network layer called
+    Triplet Edge Attention (TEA), an edge-aware graph attention layer. Our algorithm works by
+    precisely computing edge latent, aggregating multiple triplet messages using edge-based
+    attention. We empirically validate our TEA layer in the CLRS benchmark and demonstrate a 5%
+    improvement on average. In particular, we achieve a 30% improvement for the string
+    algorithms compared to the state-of-the-art model.
 - id: cho2023multiresolution
   type: conference
   title: Multi-resolution Spectral Coherence for Graph Generation with Score-based Diffusion
@@ -1988,6 +2051,33 @@
     transfers knowledge from a planner along with a graph into policy learning. We empirically show
     that our method can significantly boost the sample-efficiency of the existing goal-conditioned
     RL methods under various long-horizon control tasks.
+- id: kim2022substructure
+  type: preprint
+  title: "Substructure-Atom Cross Attention for Molecular Representation Learning"
+  authors:
+  - "Jiye Kim*"
+  - "Seungbeom Lee*"
+  - Dongwoo Kim
+  - Sungsoo Ahn
+  - Jaesik Park
+  venue: arXiv
+  year: 2022
+  abbr: '-'
+  arxiv: '2210.08243'
+  cv_sort_order: 202210150944
+  # Abstract source: https://arxiv.org/abs/2210.08243v1
+  abstract: >-
+    Designing a neural network architecture for molecular representation is crucial for
+    AI-driven drug discovery and molecule design. In this work, we propose a new framework for
+    molecular representation learning. Our contribution is threefold: (a) demonstrating the
+    usefulness of incorporating substructures to node-wise features from molecules, (b)
+    designing two branch networks consisting of a transformer and a graph neural network so that
+    the networks fused with asymmetric attention, and (c) not requiring heuristic features and
+    computationally-expensive information from molecules. Using 1.8 million molecules collected
+    from ChEMBL and PubChem database, we pretrain our network to learn a general representation
+    of molecules with minimal supervision. The experimental results show that our pretrained
+    network achieves competitive performance on 11 downstream tasks for molecular property
+    prediction.
 - id: kim2022learning
   type: conference
   title: Learning Debiased Classifier with Biased Committee
@@ -2110,6 +2200,33 @@
     ZINC250k, and MOSES benchmarks verify the effectiveness of the proposed framework in metrics
     such as validity, Frechet ChemNet distance, and fragment similarity. We also demonstrate the
     usefulness of STGG in maximizing penalized LogP value of molecules.
+- id: yu2021abstract
+  type: preprint
+  title: "Abstract Reasoning via Logic-guided Generation"
+  authors:
+  - Sihyun Yu
+  - Sangwoo Mo
+  - Sungsoo Ahn
+  - Jinwoo Shin
+  venue: arXiv
+  year: 2021
+  abbr: '-'
+  arxiv: '2107.10493'
+  cv_sort_order: 202107220728
+  # Abstract source: https://arxiv.org/abs/2107.10493v2
+  abstract: >-
+    Abstract reasoning, i.e., inferring complicated patterns from given observations, is a
+    central building block of artificial general intelligence. While humans find the answer by
+    either eliminating wrong candidates or first constructing the answer, prior deep neural
+    network (DNN)-based methods focus on the former discriminative approach. This paper aims to
+    design a framework for the latter approach and bridge the gap between artificial and human
+    intelligence. To this end, we propose logic-guided generation (LoGe), a novel generative DNN
+    framework that reduces abstract reasoning as an optimization problem in propositional logic.
+    LoGe is composed of three steps: extract propositional variables from images, reason the
+    answer variables with a logic layer, and reconstruct the answer image from the variables. We
+    demonstrate that LoGe outperforms the black box DNN frameworks for generative abstract
+    reasoning under the RAVEN benchmark, i.e., reconstructing answers based on capturing correct
+    rules of various attributes from observations.
 - id: yu2021roma
   type: conference
   title: 'RoMA: Robust Model Adaptation for Offline Model-based Optimization'
@@ -2232,6 +2349,33 @@
     baselines even in weight-rewinding setups, while the connectivity-oriented layerwise sparsity
     (the strongest baseline overall) performs worse than a simple global magnitude-based pruning in
     this case. Code: https://github.com/jaeho-lee/layer-adaptive-sparsity
+- id: son2020qtran
+  type: preprint
+  title: "QTRAN++: Improved Value Transformation for Cooperative Multi-Agent Reinforcement Learning"
+  authors:
+  - Kyunghwan Son
+  - Sungsoo Ahn
+  - Roben Delos Reyes
+  - Jinwoo Shin
+  - Yung Yi
+  venue: arXiv
+  year: 2020
+  abbr: '-'
+  arxiv: '2006.12010'
+  cv_sort_order: 202006220508
+  # Abstract source: https://arxiv.org/abs/2006.12010v2
+  abstract: >-
+    QTRAN is a multi-agent reinforcement learning (MARL) algorithm capable of learning the
+    largest class of joint-action value functions up to date. However, despite its strong
+    theoretical guarantee, it has shown poor empirical performance in complex environments, such
+    as Starcraft Multi-Agent Challenge (SMAC). In this paper, we identify the performance
+    bottleneck of QTRAN and propose a substantially improved version, coined QTRAN++. Our gains
+    come from (i) stabilizing the training objective of QTRAN, (ii) removing the strict role
+    separation between the action-value estimators of QTRAN, and (iii) introducing a multi-head
+    mixing network for value transformation. Through extensive evaluation, we confirm that our
+    diagnosis is correct, and QTRAN++ successfully bridges the gap between empirical performance
+    and theoretical guarantee. In particular, QTRAN++ newly achieves state-of-the-art
+    performance in the SMAC environment. The code will be released.
 - id: nam2020learning
   type: conference
   title: 'Learning from Failure: Training Debiased Classifier from Biased Classifier'

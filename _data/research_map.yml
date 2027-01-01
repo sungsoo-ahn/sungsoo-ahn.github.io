@@ -7391,6 +7391,311 @@ works:
       source: https://arxiv.org/abs/2612.45825v1
       version: 2612.45825v1
       author: Sungsoo Ahn
+- id: kim2026selecting
+  map_contribution: learning_inference
+  map_contribution_reason: Analyzes which weighted sampling dynamics keep importance weights stable, without retraining the models.
+  publication_ids:
+  - kim2026selecting
+  map_label: FK reduction
+  label: Feynman–Kac reduction
+  summary: Selects dynamics that keep importance weights stable when sampling from a product of diffusion models.
+  contribution: Setting the drift parameter to one over the sum of the exponents cancels the squared-score term of the
+    log-weight rate, which gives upper bounds, and two-sided bounds for one model or compactly supported data.
+  limitation: The bounds hold at a fixed time and can degrade near the end of sampling; with several models, other
+    parameter values often perform better on Gaussian mixtures.
+  evaluation: Grid searches on alanine dipeptide, a 13-particle Lennard-Jones cluster, Gaussian mixtures, and dual-target
+    molecule generation.
+  review_status: partial
+  coverage_note: Review of the main text; the proofs in the appendices were not checked.
+  sources:
+  - url: https://arxiv.org/abs/2611.29764v1
+    label: arXiv 2611.29764v1
+    locator: Abstract; Sections 1, 7 and 9
+    version: 2611.29764v1
+  memberships:
+  - theme: d_deep
+    role: central
+    source: 0
+    locator: 'Sections 1 and 6: general sampling from products of diffusion models'
+  - theme: d_molecules
+    role: evaluation
+    source: 0
+    locator: 'Section 7: alanine dipeptide and dual-target molecule generation'
+  - theme: m_diffusion
+    role: central
+    source: 0
+    locator: 'Section 4: pretrained diffusion models as experts'
+  - theme: m_inference
+    role: central
+    source: 0
+    locator: 'Sections 2 and 6: weighted particle sampling and log-weight bounds'
+  - theme: c_importance_sampling
+    role: central
+    source: 0
+    locator: 'Section 2: importance sampling and sequential Monte Carlo'
+  keywords:
+  - probabilistic_inference
+  - diffusion_models
+  - importance_sampling
+  - feynmankac_steering
+  chronology:
+    date: '2026-11-22'
+    venue: arXiv
+    basis: arxiv_version
+    source: https://arxiv.org/abs/2611.29764v1
+    version: 2611.29764v1
+    author: Sungsoo Ahn
+    events:
+    - date: '2026-11-22'
+      venue: arXiv
+      basis: arxiv_version
+      source: https://arxiv.org/abs/2611.29764v1
+      version: 2611.29764v1
+      author: Sungsoo Ahn
+- id: kim2026spectrally
+  map_contribution: learning_inference
+  map_contribution_reason: "Builds the conservation of the electron number into density-matrix learning."
+  publication_ids:
+  - kim2026spectrally
+  map_label: "Spectral MLDM"
+  label: "Spectrally constrained density matrices"
+  summary: "Learns how electrons redistribute while keeping the total number of electrons fixed."
+  contribution: "The model predicts the electronic density matrix under spectral constraints and uses subspace alignment."
+  limitation: "Limitations are not recorded here because the full text was not reviewed."
+  evaluation: "Experiments are not recorded here because the full text was not reviewed."
+  review_status: partial
+  coverage_note: "Based on the workshop listing and the first author’s one-sentence summary and keywords; the full text was not reviewed."
+  sources:
+  - url: https://www.sim2science.com/papers.html
+    label: "Sim2Science accepted papers"
+    locator: "Accepted paper listing"
+  - url: https://seongsukim-ml.github.io/
+    label: "Seongsu Kim’s homepage"
+    locator: "Publication entry: summary and keywords"
+  memberships:
+  - theme: d_electronic
+    role: central
+    source: 1
+    locator: "Publication entry: electronic density matrix"
+  - theme: m_fields
+    role: used
+    source: 1
+    locator: "Publication entry: density-matrix prediction"
+  - theme: c_constraints
+    role: central
+    source: 1
+    locator: "Publication entry: spectral constraints"
+  keywords:
+  - electron_density
+  - materials_electronic_structure
+  - constraint_aware_design
+  chronology:
+    date: "2026-09-29"
+    venue: "NeurIPS Workshop"
+    basis: "conference_notification"
+    source: "https://www.sim2science.com/"
+    events:
+    - date: "2026-09-29"
+      venue: "NeurIPS Workshop"
+      basis: "conference_notification"
+      source: "https://www.sim2science.com/"
+- id: jung2023triplet
+  map_contribution: representations
+  map_contribution_reason: "Introduces an edge-aware attention layer for graph networks."
+  publication_ids:
+  - jung2023triplet
+  map_label: "TEA"
+  label: "Triplet Edge Attention"
+  summary: "Trains graph networks to imitate classical algorithms with an edge-aware attention layer."
+  contribution: "The layer computes edge latents by aggregating several triplet messages with edge-based attention."
+  limitation: "Gains vary by task and are largest on string algorithms; some algorithms remain hard for larger, unseen inputs."
+  evaluation: "The CLRS algorithmic reasoning benchmark with out-of-distribution test inputs."
+  review_status: partial
+  coverage_note: "Review of the abstract, experiments and conclusion; the appendices were not fully reviewed."
+  sources:
+  - url: https://arxiv.org/abs/2312.05611v1
+    label: "arXiv 2312.05611v1"
+    locator: "Abstract; experiments and conclusion"
+    version: 2312.05611v1
+  memberships:
+  - theme: d_deep
+    role: central
+    source: 0
+    locator: "Abstract: neural algorithmic reasoning"
+  - theme: m_graph
+    role: central
+    source: 0
+    locator: "Abstract: edge-aware graph attention layer"
+  - theme: c_message_passing
+    role: central
+    source: 0
+    locator: "Abstract: triplet message aggregation"
+  keywords:
+  - graph_neural_networks
+  - message_passing
+  - graphs_discrete_problems
+  chronology:
+    date: "2023-12-09"
+    venue: "arXiv"
+    basis: "arxiv_version"
+    source: "https://arxiv.org/abs/2312.05611v1"
+    version: "2312.05611v1"
+    author: "Sungsoo Ahn"
+    events:
+    - date: "2023-12-09"
+      venue: "arXiv"
+      basis: "arxiv_version"
+      source: "https://arxiv.org/abs/2312.05611v1"
+      version: "2312.05611v1"
+      author: "Sungsoo Ahn"
+- id: kim2022substructure
+  map_contribution: representations
+  map_contribution_reason: "Fuses substructure and atom views of a molecule into one representation."
+  publication_ids:
+  - kim2022substructure
+  map_label: "SACA"
+  label: "Substructure-Atom Cross Attention"
+  summary: "Combines molecular substructures and atoms with cross attention to predict molecular properties."
+  contribution: "A Transformer branch reads substructures, a graph network reads atoms, and asymmetric attention fuses them."
+  limitation: "The method has not been validated on large molecular graphs such as proteins."
+  evaluation: "Pretraining on 1.8 million molecules and 11 downstream molecular property prediction tasks."
+  review_status: partial
+  coverage_note: "Review of the abstract, experiments and conclusion; the appendices were not fully reviewed."
+  sources:
+  - url: https://arxiv.org/abs/2210.08243v1
+    label: "arXiv 2210.08243v1"
+    locator: "Abstract; experiments; limitation and future work"
+    version: 2210.08243v1
+  memberships:
+  - theme: d_molecules
+    role: central
+    source: 0
+    locator: "Abstract: molecular representation learning"
+  - theme: m_representation
+    role: central
+    source: 0
+    locator: "Abstract: pretraining a general molecular representation"
+  - theme: m_graph
+    role: used
+    source: 0
+    locator: "Abstract: graph neural network branch"
+  keywords:
+  - molecules_drug_discovery
+  - representation_learning
+  - property_prediction
+  - graph_neural_networks
+  - self_supervised_pretraining
+  chronology:
+    date: "2022-10-15"
+    venue: "arXiv"
+    basis: "arxiv_version"
+    source: "https://arxiv.org/abs/2210.08243v1"
+    version: "2210.08243v1"
+    author: "Sungsoo Ahn"
+    events:
+    - date: "2022-10-15"
+      venue: "arXiv"
+      basis: "arxiv_version"
+      source: "https://arxiv.org/abs/2210.08243v1"
+      version: "2210.08243v1"
+      author: "Sungsoo Ahn"
+- id: yu2021abstract
+  map_contribution: reasoning
+  map_contribution_reason: "Solves visual puzzles by reasoning over propositional variables."
+  publication_ids:
+  - yu2021abstract
+  map_label: "LoGe"
+  label: "Logic-guided generation"
+  summary: "Generates the answer to a visual reasoning puzzle by solving a problem in propositional logic."
+  contribution: "LoGe extracts propositional variables from images, infers the answer variables with a logic layer, and decodes the answer image."
+  limitation: "The experiments use synthetic puzzle datasets, and accuracy drops for layouts with several components."
+  evaluation: "Answer generation on RAVEN and answer selection on i-RAVEN against discriminative baselines."
+  review_status: partial
+  coverage_note: "Review of the abstract, experiments and conclusion; the appendices were not fully reviewed."
+  sources:
+  - url: https://arxiv.org/abs/2107.10493v2
+    label: "arXiv 2107.10493v2"
+    locator: "Abstract; Sections 2–4"
+    version: 2107.10493v2
+  memberships:
+  - theme: d_deep
+    role: central
+    source: 0
+    locator: "Abstract: abstract reasoning"
+  - theme: m_inference
+    role: used
+    source: 0
+    locator: "Section 2: inference of answer variables with a logic layer"
+  - theme: c_constraints
+    role: central
+    source: 0
+    locator: "Abstract: optimization in propositional logic"
+  keywords:
+  - structured_prediction
+  - general_learning_inference
+  chronology:
+    date: "2021-07-22"
+    venue: "arXiv"
+    basis: "arxiv_version"
+    source: "https://arxiv.org/abs/2107.10493v1"
+    version: "2107.10493v1"
+    author: "Sungsoo Ahn"
+    events:
+    - date: "2021-07-22"
+      venue: "arXiv"
+      basis: "arxiv_version"
+      source: "https://arxiv.org/abs/2107.10493v1"
+      version: "2107.10493v1"
+      author: "Sungsoo Ahn"
+- id: son2020qtran
+  map_contribution: learning_inference
+  map_contribution_reason: "Stabilizes value learning for cooperative agents."
+  publication_ids:
+  - son2020qtran
+  map_label: "QTRAN++"
+  label: "QTRAN++"
+  summary: "Improves the training of a cooperative multi-agent value function that was strong in theory but weak in practice."
+  contribution: "The method stabilizes the QTRAN objective, relaxes the roles of its value estimators, and adds a multi-head mixing network."
+  limitation: "The evaluation covers a small matrix game and StarCraft scenarios only."
+  evaluation: "A matrix game and the StarCraft Multi-Agent Challenge, including scenarios with negative rewards."
+  review_status: partial
+  coverage_note: "Review of the abstract, experiments and conclusion; the appendices were not fully reviewed."
+  sources:
+  - url: https://arxiv.org/abs/2006.12010v2
+    label: "arXiv 2006.12010v2"
+    locator: "Abstract; experiments and conclusion"
+    version: 2006.12010v2
+  memberships:
+  - theme: d_deep
+    role: central
+    source: 0
+    locator: "Abstract: cooperative multi-agent learning"
+  - theme: m_rl
+    role: central
+    source: 0
+    locator: "Abstract: joint action-value learning"
+  - theme: c_factorization
+    role: central
+    source: 0
+    locator: "Abstract: value transformation into per-agent utilities"
+  keywords:
+  - control_multi_agent_learning
+  - reinforcement_learning
+  - factorization_decomposition
+  chronology:
+    date: "2020-06-22"
+    venue: "arXiv"
+    basis: "arxiv_version"
+    source: "https://arxiv.org/abs/2006.12010v1"
+    version: "2006.12010v1"
+    author: "Sungsoo Ahn"
+    events:
+    - date: "2020-06-22"
+      venue: "arXiv"
+      basis: "arxiv_version"
+      source: "https://arxiv.org/abs/2006.12010v1"
+      version: "2006.12010v1"
+      author: "Sungsoo Ahn"
 relationships:
 - id: r001
   from: ahn2015minimum
