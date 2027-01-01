@@ -2,7 +2,7 @@
 layout: post
 title: "From Jarzynski's Equality to Diffusion Models"
 date: 2026-03-14
-last_updated: 2026-12-31
+last_updated: 2027-01-01
 description: "How the weights of annealed importance sampling become work in Jarzynski's equality, and how the same path ratio trains diffusion models and GFlowNets."
 post_type: technical-note
 selected: true
@@ -412,9 +412,38 @@ This is the second law of thermodynamics, $$\langle W\rangle_F \ge \Delta F$$, w
 
 To see the difference between the two, suppose that we also raise the bowl by a height $$h$$ while moving it. The work increases by $$h$$ for every run, and so does $$\Delta F$$. This part is needed, and the excess work stays the same. Moving the bowl sideways, on the other hand, needs no work at all, since $$\Delta F = 0$$. In our example, all of the work is therefore excess. We spend it only because the beads lag behind.
 
+### Effect of the speed of the bowl
+
+How much excess work does the lag cost us? This depends on how fast we move the bowl, since a slow bowl gives the beads time to catch up. For our bead, we can compute the average work exactly for $$\beta = 1$$. A bead slides back toward the center at a rate equal to its distance from the center. The mean lag $$\ell(t)$$ therefore follows $$\ell' = L/T - \ell$$ with $$\ell(0) = 0$$, i.e., $$\ell(t) = \frac{L}{T}(1 - e^{-t})$$. Multiplying the mean lag by the speed and integrating over time gives
+
+$$\langle W \rangle_F = \frac{L^2}{T^2}\bigl(T - 1 + e^{-T}\bigr)$$
+
+The lag builds up over about one unit of time, so $$T=1$$, which we have used so far, is fast and $$T=20$$ is slow. The fast bowl costs $$3.31$$ on average, and the slow bowl costs only $$0.43$$.
+
+By the second law, these two numbers are also the KL divergences between the forward and the reverse process, i.e., 3.31 and 0.43 nats. If the bowl moves slowly, the beads stay close to equilibrium at every moment, and the two path measures nearly coincide. If it moves fast, the beads are always catching up, and the two path measures separate.
+
+### Sorting paths by work: Crooks' theorem
+
+Both Jarzynski's equality and the second law are about averages. Can we say something about the entire distribution of the work, which is what we observe when we repeat an experiment many times? Since the path ratio depends on the path only through $$W$$, we can group all paths with the same work.
+
+Here, we need to be careful about the sign of the work in the reversed process. Let $$P_F(W)$$ be the distribution of the work when we move the bowl to the right, and let $$P_R(W)$$ be the distribution of the work we spend when we actually move it back to the left. The path ratio reads both kinds of paths from $$t=0$$ to $$t=T$$, i.e., with the bowl moving to the right. For a path of the reverse process, this flips the sign of the work, so the work that enters the ratio is distributed as $$P_R(-W)$$. Grouping the paths then gives (<span id="cite-crooks1999"></span>[Crooks, 1999](#ref-crooks1999))
+
+> **Crooks' fluctuation theorem.**
+>
+> $$\frac{P_F(W)}{P_R(-W)} = e^{\beta(W-\Delta F)}$$
+{: .block-lemma }
+
+The two distributions cross exactly at $$W = \Delta F$$, where a path is equally likely under both processes.
+
+{% include figure.liquid loading="lazy" path="assets/img/blog/pm_work_distributions.svg" alt="Two panels of bell-shaped work distributions, forward in teal and reversed in amber. For the fast bowl they are wide and far apart. For the slow bowl they are narrow and mostly overlap. In both panels they cross at the free-energy difference." class="img-fluid rounded" zoomable=true caption="Work distributions for the bead. Histograms are simulations and curves are the exact Gaussians. The two always cross at \(\Delta F\). Moving slowly brings them together." %}
+
+Crooks' theorem also tells us which runs carry the average in Jarzynski's equality. Multiplying $$P_F(W)$$ by the normalized weight $$e^{-\beta(W-\Delta F)}$$ gives $$P_R(-W)$$, the amber curve. The runs that matter are the forward runs that look like typical paths of the reverse process. For the fast bowl, the amber curve is centered at $$W = -3.31$$, and only about one forward run in 200 has work this low. This is why an unbiased estimate can still be hard to obtain.
+
+We have now used the same path ratio in three ways. Averaging it (upside down) gave Jarzynski's equality, averaging its logarithm gave the second law, and sorting the paths by its value gave Crooks' theorem.
+
 ### Which way is the film playing?
 
-What does the excess work of a single run tell us? According to the path ratio, it is a log likelihood ratio between a process and its reverse. This is the quantity we need for deciding which of the two processes a given path came from. In other words, the excess work should tell us the direction of time.
+All three results are statements about many runs. What does the excess work of a single run tell us? According to the path ratio, it is a log likelihood ratio between a process and its reverse. This is the quantity we need for deciding which of the two processes a given path came from. In other words, the excess work should tell us the direction of time.
 
 Let us first try to make this decision ourselves. Consider the following two simulations. In the first simulation, we move the bowl to the right. In the second simulation, we move the bowl to the left and play the resulting trajectory backward. Hence, in both animations below, the bowl moves to the right. Can you tell which one corresponds to the first simulation?
 
@@ -436,7 +465,7 @@ To tell the films apart, we should therefore look at the whole path, and the pat
 
 {% include animation.liquid path="assets/img/blog/pm_excess_work.webp" still="assets/img/blog/pm_excess_work-still.webp" alt="Films A and B with a running plot of excess work below each. In film A the beads trail behind the bowl and the average excess work climbs to about plus 3.2. In film B the beads run ahead and it sinks to about minus 3.4." caption="Excess work read off each film as it plays. Thin lines are the 36 beads shown above, and the thick line is their average. In film A, the bowl keeps lifting beads that trail behind, so the meter climbs. In film B, the beads run ahead and the bowl moves in under them, so the meter sinks. A few beads mislead us: their lines end on the wrong side of zero." %}
 
-Note that the sign of the work changes when we reverse a trajectory together with the movement of the bowl. This explains the negative average in film B. Even in film A, we occasionally observe a trajectory with negative work due to the randomness in the dynamics.
+The average in film B is negative because playing a run backward flips the sign of its work, as we saw for Crooks' theorem. Even in film A, we occasionally observe a trajectory with negative work due to the randomness in the dynamics.
 
 A large positive value means the film is almost certainly playing forward, a large negative value means backward, and zero means we cannot tell. If each film is equally likely to be the forward one, Bayes' rule turns the reading into a probability:
 
@@ -444,38 +473,13 @@ $$\Pr(\text{forward} \mid \text{path}) = \frac{1}{1 + e^{-\beta(W-\Delta F)}}$$
 
 This is logistic regression with excess work as the only feature.
 
-### Effect of the speed of the bowl
-
-How much evidence does a typical path give us? This depends on how fast we move the bowl, since a slow bowl gives the beads time to catch up. For our bead, we can compute the average work exactly for $$\beta = 1$$. A bead slides back toward the center at a rate equal to its distance from the center. The mean lag $$\ell(t)$$ therefore follows $$\ell' = L/T - \ell$$ with $$\ell(0) = 0$$, i.e., $$\ell(t) = \frac{L}{T}(1 - e^{-t})$$. Multiplying the mean lag by the speed and integrating over time gives
-
-$$\langle W \rangle_F = \frac{L^2}{T^2}\bigl(T - 1 + e^{-T}\bigr)$$
-
-The lag builds up over about one unit of time, so $$T=1$$, the speed of the films above, is fast and $$T=20$$ is slow. The fast bowl costs $$3.31$$ on average, and a path with that much work is forward with probability $$0.96$$. The slow bowl costs only $$0.43$$. The probability is then $$0.61$$, and we are close to guessing.
+How sure can we be for a typical run? This again depends on the speed of the bowl. Both films use the fast bowl, where a path with the average work of $$3.31$$ is forward with probability $$0.96$$. For the slow bowl, the average work of $$0.43$$ gives a probability of only $$0.61$$, and we are close to guessing. The following figure compares the paths of the two films at both speeds:
 
 {% include figure.liquid loading="lazy" path="assets/img/blog/pm_path_ensembles.svg" alt="Position against time for many bead paths. With a fast bowl, the mean forward path falls below the dashed bowl center and the mean reversed path rises above it. With a slow bowl, all three curves nearly coincide." class="img-fluid rounded" zoomable=true caption="Forward paths (teal) and reversed films (amber), with their exact means as thick lines. The shaded areas lie between the means and the bowl center. When the bowl moves fast, the means separate on either side of the center. When it moves slowly, the two ensembles are almost the same." %}
 
-The figure shows both path measures at the two speeds, with position on the vertical axis. The shaded teal area is the average work divided by $$L = 3$$, as in the plot of a single run. It is $$1.10$$ for the fast bowl and $$0.14$$ for the slow one, which gives the two numbers above. If the bowl moves slowly, the beads stay close to equilibrium at every moment, and equilibrium has no arrow of time. If it moves fast, the beads are always catching up, and the two path measures separate. By the second law, the numbers above are also the KL divergences between them, i.e., 3.31 and 0.43 nats.
+The position is on the vertical axis. The shaded teal area is the average work divided by $$L = 3$$, as in the plot of a single run. It is $$1.10$$ for the fast bowl and $$0.14$$ for the slow one, which gives the two numbers above. The beads in the slow bowl stay close to equilibrium, and equilibrium has no arrow of time.
 
-### Sorting paths by work: Crooks' theorem
-
-Both Jarzynski's equality and the second law are about averages. Can we say something about the entire distribution of the work, which is what we observe when we repeat an experiment many times? Since the path ratio depends on the path only through $$W$$, we can group all paths with the same work.
-
-Here, we need to be careful about the sign of the work in the reversed process. Let $$P_F(W)$$ be the distribution of the work in the first simulation, and let $$P_R(W)$$ be the distribution of the work we spend in the second simulation, when we actually move the bowl to the left. Film B plays this simulation backward, which flips the sign of the work. Hence, a film B with work $$W$$ comes from a simulation with work $$-W$$, and the readings of film B are distributed as $$P_R(-W)$$. Grouping the paths then gives (<span id="cite-crooks1999"></span>[Crooks, 1999](#ref-crooks1999))
-
-> **Crooks' fluctuation theorem.**
->
-> $$\frac{P_F(W)}{P_R(-W)} = e^{\beta(W-\Delta F)}$$
-{: .block-lemma }
-
-The two distributions cross exactly at $$W = \Delta F$$, where the film gives no hint about its direction.
-
-{% include figure.liquid loading="lazy" path="assets/img/blog/pm_work_distributions.svg" alt="Two panels of bell-shaped work distributions, forward in teal and reversed in amber. For the fast bowl they are wide and far apart. For the slow bowl they are narrow and mostly overlap. In both panels they cross at the free-energy difference." class="img-fluid rounded" zoomable=true caption="Work distributions for the bead. Histograms are simulations and curves are the exact Gaussians. The two always cross at \(\Delta F\). Moving slowly brings them together." %}
-
-Crooks' theorem also tells us which runs carry the average in Jarzynski's equality. Multiplying $$P_F(W)$$ by the normalized weight $$e^{-\beta(W-\Delta F)}$$ gives $$P_R(-W)$$, the amber curve. The runs that matter are the forward runs that look like typical reversed films. For the fast bowl, the amber curve is centered at $$W = -3.31$$, and only about one forward run in 200 has work this low. This is why an unbiased estimate can still be hard to obtain.
-
-We have now used the same path ratio in three ways. Averaging it (upside down) gave Jarzynski's equality, averaging its logarithm gave the second law, and sorting the paths by its value gave Crooks' theorem.
-
-How can we make the forward paths overlap better with the reversed ones? We can move slowly, which costs time. We can also record both films and find where the work distributions cross. The best way to do so amounts to the logistic regression from above, with $$\Delta F$$ as the unknown bias (<span id="cite-shirts2003"></span>[Shirts et al., 2003](#ref-shirts2003)). Or we can change the dynamics so that the two processes agree, which is where learning comes in.
+A clear arrow of time is good for recognizing films, but bad for estimating $$\Delta F$$. As we saw from Crooks' theorem, the estimate relies on the forward runs that could pass for reversed ones. How can we get more of them? We can move slowly, which costs time. We can also run both processes and find where their work distributions cross. The best way to do so amounts to the logistic regression from above, with $$\Delta F$$ as the unknown bias (<span id="cite-shirts2003"></span>[Shirts et al., 2003](#ref-shirts2003)). Or we can change the dynamics so that the two processes agree, which is where learning comes in.
 
 ## Diffusion Models: Learning the Reverse Process
 

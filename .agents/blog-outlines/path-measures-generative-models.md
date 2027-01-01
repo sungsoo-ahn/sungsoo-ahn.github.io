@@ -140,7 +140,7 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 ### Non-Equilibrium Equalities
 
 - Needed because: both derivations gave one identity, and we have not said what it tells us
-- Gives the reader: Jarzynski, the second law, the direction of time, and Crooks
+- Gives the reader: Jarzynski, the second law, Crooks, and the direction of time
 - Used later by: Learning Both Processes: Samplers and GFlowNets
 
 #### Jarzynski's equality
@@ -153,28 +153,27 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 
 - Needed because: the ELBO gap now has a physical reading
 - Gives the reader: the free energy difference is the work needed to change the distribution, and the rest is excess work
-- Used later by: Which way is the film playing?
-
-#### Which way is the film playing?
-
-- Needed because: the ratio of a single run is what a classifier between the two processes needs
-- Gives the reader: the film puzzle, frames and paths in plain words, and excess work as evidence
 - Used later by: Effect of the speed of the bowl
-- Figure: the two films, their distributions, and the excess work of each (pm_which_way, pm_film_distributions, pm_excess_work)
 
 #### Effect of the speed of the bowl
 
-- Needed because: how much evidence a path gives depends on how far the beads lag
+- Needed because: the second law says that all work of the bowl is excess, caused by the lag, and the lag depends on the speed
 - Gives the reader: 3.31 and 0.43 nats for a fast and a slow bowl
 - Used later by: Sorting paths by work: Crooks' theorem
-- Figure: paths of a fast and a slow bowl (pm_path_ensembles)
 
 #### Sorting paths by work: Crooks' theorem
 
 - Needed because: averages do not say which runs carry the estimate
 - Gives the reader: the runs that matter look like reversed films
-- Used later by: Learning Both Processes: Samplers and GFlowNets
+- Used later by: Which way is the film playing?
 - Figure: work distributions of the fast and slow bowl (pm_work_distributions)
+
+#### Which way is the film playing?
+
+- Needed because: the three equalities are about many runs, and the same ratio for a single run is what a classifier between the two processes needs
+- Gives the reader: the film puzzle, frames and paths in plain words, and excess work as evidence
+- Used later by: Learning Both Processes: Samplers and GFlowNets
+- Figure: the two films, their distributions, the excess work of each, and their paths for a fast and a slow bowl (pm_which_way, pm_film_distributions, pm_excess_work, pm_path_ensembles)
 
 ### Diffusion Models: Learning the Reverse Process
 
