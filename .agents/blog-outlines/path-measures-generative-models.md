@@ -35,7 +35,7 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 - Needed because: this is the opening
 - Gives the reader: AIS weights and physical work are the same quantity
 - Used later by: A Bead in a Moving Bowl
-- Figure: none
+- Figure: one bead in a moving bowl next to the path of distributions it follows (pm_intro_bead)
 
 ### A Bead in a Moving Bowl
 

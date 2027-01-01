@@ -83,3 +83,21 @@ def chain_lag(steps):
         lag.append(np.exp(-TAU) * (lag[-1] + d))
     lag = np.array(lag)
     return lag, np.sum(d * (lag[:-1] + d / 2))
+
+
+INTRO_STILL, INTRO_MOVE = 10, FAST_STEPS     # frames with the bowl at rest, then one frame per step
+
+
+def intro_bead(sub=20):
+    """One bead for the introduction: the bowl rests, then moves. The seed gives an ordinary lag at the end.
+
+    Returns the bead (frames, 2) and the center of the bowl (frames,).
+    """
+    rng, dt = np.random.default_rng(365), TAU / sub
+    centers = L * np.clip(np.arange(1, (INTRO_STILL + INTRO_MOVE) * sub + 1) / sub - INTRO_STILL, 0, None) / INTRO_MOVE
+    x = rng.standard_normal(2)
+    out = [x]
+    for c in centers:
+        x = x - (x - np.array([c, 0])) * dt + np.sqrt(2 * dt) * rng.standard_normal(2)
+        out.append(x)
+    return np.array(out)[::sub], np.concatenate([[0], centers])[::sub]

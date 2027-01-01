@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P scripts/render_bead_movie.py -- OUT_DIR KIND [FIRST LAST]
 
-KIND is forward, reverse, or control. Frames are transparent PNGs; the bowl slides to
+KIND is forward, reverse, control, or intro (a single bead, bowl at rest first). Frames are transparent PNGs; the bowl slides to
 the right in every movie because the reverse protocol is stored in forward time.
 """
 
@@ -18,17 +18,22 @@ import path_measures_model as model
 
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, KIND = Path(args[0]), args[1]
-FRAMES = 31
+FRAMES = 31 if KIND != "intro" else model.INTRO_STILL + model.INTRO_MOVE + 1
 first, last = (int(args[2]), int(args[3])) if len(args) > 2 else (0, FRAMES - 1)
 OUT.mkdir(parents=True, exist_ok=True)
-BEADS, SUB = 36, 20
-HEIGHT, RADIUS, BEAD = 0.14, 4.15, 0.18
-COLOR = {"forward": "#16877F", "reverse": "#D08A1E", "control": "#5F6ED8"}[KIND]
+BEADS, SUB = (36, 20) if KIND != "intro" else (1, 20)
+HEIGHT, RADIUS, BEAD = 0.14, 4.15, 0.18 if KIND != "intro" else 0.34
+COLOR = {"forward": "#16877F", "reverse": "#D08A1E", "control": "#5F6ED8", "intro": "#16877F"}[KIND]
 
-rng = np.random.default_rng(model.SEEDS[KIND])
-paths, _ = model.simulate(BEADS, model.FAST, (FRAMES - 1) * SUB, rng, reverse=KIND == "reverse",
-                          control=model.L / model.FAST if KIND == "control" else 0.0, dim=2)
-paths = paths[::SUB]
+if KIND == "intro":
+    bead, centers = model.intro_bead(SUB)
+    paths = bead[:, None]
+else:
+    rng = np.random.default_rng(model.SEEDS[KIND])
+    paths, _ = model.simulate(BEADS, model.FAST, (FRAMES - 1) * SUB, rng, reverse=KIND == "reverse",
+                              control=model.L / model.FAST if KIND == "control" else 0.0, dim=2)
+    paths = paths[::SUB]
+    centers = model.center(np.linspace(0, model.FAST, FRAMES), model.FAST)
 
 
 def srgb(h):
@@ -140,7 +145,7 @@ sc.render.image_settings.color_mode = "RGBA"
 sc.view_settings.view_transform = "Standard"
 
 for f in range(first, last + 1):
-    c = float(model.center(f / (FRAMES - 1) * model.FAST, model.FAST))
+    c = float(centers[f])
     bowl.location.x = c
     for ob, (x, y) in zip(beads, paths[f]):
         # Sit on the paraboloid: offset the bead by its radius along the surface normal.

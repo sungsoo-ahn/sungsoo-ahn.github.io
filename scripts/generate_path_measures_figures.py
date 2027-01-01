@@ -29,7 +29,7 @@ F, R, C = bfs.TEAL, bfs.AMBER, bfs.BLUE
 
 def render(folder):
     script = ROOT / "scripts/render_bead_movie.py"
-    for kind in ("forward", "reverse", "control"):
+    for kind in ("forward", "reverse", "control", "intro"):
         subprocess.run(["blender", "-b", "--factory-startup", "-P", script, "--", folder, kind], check=True)
 
 
@@ -162,7 +162,51 @@ def bead_movie(name, folder, kinds, titles, colors, still):
     animate(name, frames, [900] + [75] * (count - 2) + [1500], still)
 
 
+def intro_movie(folder, only=None):
+    """One bead in a moving bowl (left) and the path of distributions that the bowl traces out (right)."""
+    bead, centers = model.intro_bead()
+    still, move = model.INTRO_STILL, model.INTRO_MOVE
+    z = np.linspace(-3.4, model.L + 3.2, 500)
+    lift, tall = 1.0, 5.2                                   # one step up per step of the bowl, height of a curve
+    bell = lambda c: tall * np.exp(-0.5 * (z - c) ** 2)
+    frames = []
+    for f in range(len(bead)) if only is None else only:
+        k = max(0, f - still)
+        fig = plt.figure(figsize=(7.2, 3.3), dpi=200, facecolor="white")
+        ax = fig.add_axes([0.0, 0.10, 0.535, 0.76])
+        ax.imshow(bead_frame(folder, "intro", f), interpolation="lanczos")
+        ax.axis("off")
+        fig.text(0.265, 0.965, "a bead in a moving bowl", ha="center", va="top", fontsize=13, color=bfs.TEXT)
+        fig.text(0.775, 0.965, "a path of distributions", ha="center", va="top", fontsize=13, color=bfs.PURPLE_STRONG)
+        ax = fig.add_axes([0.575, 0.13, 0.40, 0.76])
+        for j in range(move, -1, -1):                       # back to front
+            if j > k or (j % 5 and j != k):
+                continue
+            base, c, now = lift * j, model.L * j / move, j == k
+            y = base + bell(c)
+            ax.fill_between(z, base, y, color="white", lw=0, zorder=2 * (move - j))
+            ax.fill_between(z, base, y, color=bfs.PURPLE, alpha=0.34 if now else 0.10, lw=0, zorder=2 * (move - j))
+            ax.plot(z, y, color=bfs.PURPLE_STRONG if now else bfs.PURPLE, lw=2.0 if now else 1.0,
+                    alpha=1 if now else 0.55, zorder=2 * (move - j) + 1)
+            if j in (0, move):
+                ax.text(z[0] - 0.15, base + 0.2, r"$p_0$" if j == 0 else r"$p_K$", ha="right", va="bottom",
+                        fontsize=14, color=bfs.PURPLE_STRONG, clip_on=False)
+        x = bead[:, 0]
+        ax.plot(x[still:f + 1], lift * np.arange(max(0, f + 1 - still)), color="white", lw=4, zorder=90)
+        ax.plot(x[still:f + 1], lift * np.arange(max(0, f + 1 - still)), color=F, lw=1.8, zorder=91)
+        ax.plot(x[f], lift * k, "o", color=F, ms=9, mec="white", mew=1.3, zorder=92, clip_on=False)
+        ax.set(xlim=(z[0], z[-1]), ylim=(-0.8, move + tall + 0.6))
+        ax.axis("off")
+        fig.text(0.775, 0.035, "position", ha="center", va="bottom", fontsize=11.5, color=bfs.MUTED)
+        frames.append(canvas(fig))
+        plt.close(fig)
+    if only is not None:
+        return frames
+    animate("pm_intro_bead", frames, [110] * still + [500] + [110] * (move - 1) + [3000], len(frames) - 1)
+
+
 def movies(folder):
+    intro_movie(folder)
     distribution_movie(folder)
     work_movie(folder)
     bead_movie("pm_which_way", folder, ("forward", "reverse"), ("Film A", "Film B"),
