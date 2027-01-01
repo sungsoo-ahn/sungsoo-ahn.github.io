@@ -1,13 +1,13 @@
 ---
 post: 2026-03-14-path-measures-generative-models
-status: approved 2026-12-31
+status: approved 2027-01-01
 ---
 
 # Outline: From Jarzynski's Equality to Diffusion Models
 
 ## Main point
 
-The weight that corrects an annealed importance sampling (AIS) run and the work wasted by a physical process are the same quantity: the likelihood ratio between a process and its time reversal, which diffusion models and GFlowNets learn to control.
+The weight that corrects an annealed importance sampling (AIS) run and the excess work of a physical process are the same quantity: the likelihood ratio between a process and its time reversal, which diffusion models and GFlowNets learn to control.
 
 ## Reader
 
@@ -15,7 +15,7 @@ An ML researcher who knows importance sampling and diffusion models, but no stat
 
 ## Opening
 
-In machine learning, we often need the probability of a rare event, or samples from a distribution that we can only evaluate up to a constant. AIS handles both: it moves samples through a sequence of distributions and corrects each run with a weight, made of the ratio between the end and start densities and the ratio between the reversed and forward steps. Surprisingly, physics has the same formula: the first factor is the change in energy from start to end, the second is the heat exchanged on the way, and together they give the work, whose exponential average is the free energy difference between two states.
+A bead in a bowl settles into an equilibrium distribution. Moving the bowl traces out a path of probability distributions, and the bead follows it with a delay. Machine learning follows such paths on purpose, to sample from a distribution or to estimate its normalizer: AIS moves samples along the path and corrects their delay with a weight. For the bead, this weight is the exponential of minus the work, and its average gives Jarzynski's equality.
 
 ## Ending
 
@@ -23,10 +23,10 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 
 ## Questions for the author
 
-- Where should the story start? Proposed: AIS first (Introduction, Annealed Importance Sampling, From Weights to Work). Or: keep the current order under the new introduction (Introduction, Which Way Is the Film Playing?, The Free Energy Problem).
-  Answer: AIS first, then physics and continuous time, moving the story towards the author's original post (site commit afdabc8).
-- Which example should carry the AIS part? Proposed: the probability that a standard Gaussian exceeds 3, about 1 in 740, with the moving bowl taking over when physics enters. Or: the moving bowl throughout, which needs one example fewer but has a ratio of exactly one, so there is nothing to estimate.
-  Answer: the Gaussian for AIS, then the bowl.
+- Where should the story start after the introduction? Proposed: the bead, then the equalities, then AIS as the general case. Or: AIS first.
+  Answer: "Start with bead, give AIS interpretation, then jarzynski." Everything is derived in discrete time first, and continuous time comes after all concepts are explained.
+- Should the introduction keep opening with the machine learning problem and the AIS weight? Proposed: yes, since it says why an ML reader should care about a bead.
+  Answer: "Start with the bead, associated path of probabilities, then AIS." The introduction follows the same order.
 
 ## Sections
 
@@ -34,75 +34,103 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 
 - Needed because: this is the opening
 - Gives the reader: AIS weights and physical work are the same quantity
-- Used later by: Annealed Importance Sampling
+- Used later by: A Bead in a Moving Bowl
 - Figure: none
 
-### Annealed Importance Sampling
+### A Bead in a Moving Bowl
 
-- Needed because: the introduction claims that a weight can correct a run that never reaches its target
-- Gives the reader: the weight, why it is exact, and its reading as a ratio of two path distributions
-- Used later by: From Weights to Work
+- Needed because: the introduction claims that the weight is work, and a bead is the simplest system where we can watch both
+- Gives the reader: the forward and the reverse process, work, and their ratio, all in discrete steps
+- Used later by: Annealed Importance Sampling
 
-#### Why one jump is not enough
+#### Which way is the film playing?
 
-- Needed because: the reader's first idea is plain importance sampling
-- Gives the reader: almost no sample lands where it counts, so we need intermediate distributions
-- Used later by: The AIS setup
-- Figure: samples from the Gaussian and the event above 3, in one jump and through intermediate distributions (replaces pm_bridge)
-
-#### The AIS setup
-
-- Needed because: we need a way to follow the sequence, and samples lag behind it
-- Gives the reader: the forward chain and the weight recorded at each shift
+- Needed because: samples lag behind a moving distribution, and we should see this before we measure it
+- Gives the reader: the film puzzle, the two processes, and the two distributions in a frame (bowl and beads)
 - Used later by: The path measure ratio
+- Figure: the two films and their distributions (pm_which_way, pm_film_distributions)
 
-#### Forward and reverse path measures
+#### Work and heat
 
-- Needed because: the last points alone are not samples from the target
-- Gives the reader: two distributions over whole paths, one we can run and one that ends at the target
+- Needed because: comparing the films needs a description of one step
+- Gives the reader: the bowl moves in steps; a shift costs work, a relaxation exchanges heat
 - Used later by: The path measure ratio
+- Figure: one shift and one relaxation (pm_shift_relax)
 
 #### The path measure ratio
 
-- Needed because: we want to correct one process by the other
-- Gives the reader: the kernels cancel, and the ratio is the recorded weight up to the ratio of normalizers
-- Used later by: The Path Ratio in Continuous Time
-
-#### Unbiasedness of AIS
-
-- Needed because: the ratio still has one unknown constant
-- Gives the reader: the average weight is the ratio of normalizers, and weighted samples follow the target
-- Used later by: Jarzynski's equality
-- Figure: paths moving toward the event, with line width as weight, and the last points before and after weighting (new)
-
-#### The ELBO and its gap
-
-- Needed because: unbiased does not mean accurate
-- Gives the reader: the gap is the KL between forward and reverse path measures
-- Used later by: The second law
-
-### From Weights to Work
-
-- Needed because: the introduction promised that the same weight appears in physics
-- Gives the reader: the log weight is minus the work, in units of temperature
-- Used later by: The Path Ratio in Continuous Time
-
-#### The weight is work
-
-- Needed because: we need a system in which the distribution moves while samples follow
-- Gives the reader: a bead in a bowl; shifts are work, relaxations are heat, and the two factors of the weight are energy change and heat
-- Used later by: Recovering the work
-- Figure: one shift and one relaxation of the bead (pm_shift_relax)
+- Needed because: deciding which film a path comes from needs the ratio of two path measures
+- Gives the reader: the bowl stands still during a relaxation, so the steps cancel and only the work and one constant remain
+- Used later by: From the bead to any path of distributions
 
 #### Comparing two states
 
-- Needed because: the ratio of normalizers has no physical meaning yet
-- Gives the reader: free energy, and why its difference matters
+- Needed because: the ratio has one constant left, which compares two normalizers
+- Gives the reader: free energy, why its difference matters, and the ratio as excess work
+- Used later by: Telling the films apart
+
+#### Telling the films apart
+
+- Needed because: the film puzzle is still open for a single bead
+- Gives the reader: excess work as the evidence for the direction of time
+- Used later by: Sorting paths by work: Crooks' theorem
+- Figure: the excess work read off the films (pm_excess_work)
+
+### Annealed Importance Sampling
+
+- Needed because: nothing in the derivation used that the system is a bead
+- Gives the reader: AIS is the same process with the same ratio, for any path of distributions
+- Used later by: Non-Equilibrium Equalities
+
+#### From the bead to any path of distributions
+
+- Needed because: the introduction promised a tool for machine learning
+- Gives the reader: each step of AIS next to its counterpart for the bead, and the log weight as minus the work
 - Used later by: Jarzynski's equality
+
+#### A small rare event
+
+- Needed because: the bowl has a ratio of one, so there is nothing to estimate
+- Gives the reader: an event of 1 in 740 as a bowl that changes its shape, and the work paid on the way
+- Used later by: Jarzynski's equality
+- Figure: the event in one jump and through a growing penalty (pm_ais_bridge)
+
+### Non-Equilibrium Equalities
+
+- Needed because: we have one ratio per path with one unknown constant, and have not used many runs
+- Gives the reader: Jarzynski, the second law, and Crooks, each in physics and in AIS
+- Used later by: The Path Ratio in Continuous Time
+
+#### Jarzynski's equality
+
+- Needed because: averaging the ratio isolates the unknown constant
+- Gives the reader: unbiasedness of AIS and Jarzynski's equality are one statement, checked on the bowl and on the rare event
+- Used later by: Sorting paths by work: Crooks' theorem
+- Figure: weighted runs for the rare event (pm_ais_paths)
+
+#### The second law
+
+- Needed because: unbiased does not mean accurate
+- Gives the reader: the average excess work is the gap of the ELBO and a KL divergence
+- Used later by: Effect of the speed of the bowl
+
+#### Effect of the speed of the bowl
+
+- Needed because: the excess work comes from the lag, and we want to reduce it
+- Gives the reader: a slower bowl means more intermediate distributions; 3.31 nats for 30 steps and 0.43 for 600
+- Used later by: Sorting paths by work: Crooks' theorem
+- Figure: paths of a fast and a slow bowl (pm_path_ensembles)
+
+#### Sorting paths by work: Crooks' theorem
+
+- Needed because: averages do not say which runs carry the estimate
+- Gives the reader: the runs that matter look like reversed films, and they are rare when we move fast
+- Used later by: Learning Both Processes: Samplers and GFlowNets
+- Figure: work distributions for the fast and slow bowl (pm_work_distributions)
 
 ### The Path Ratio in Continuous Time
 
-- Needed because: a real bowl moves smoothly, and learned processes have no known invariant distribution (the author wants this emphasized in the main text)
+- Needed because: all steps so far needed a known invariant distribution, and a learned process has none
 - Gives the reader: a path measure ratio that only uses two drifts
 - Used later by: Diffusion Models: Learning the Reverse Process
 
@@ -124,56 +152,18 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 - Gives the reader: the forward-backward ratio
 - Used later by: Recovering the work
 
-#### When the ratio is one: Nelson's relation
-
-- Needed because: we want to know which reverse process cannot be told apart from the forward one
-- Gives the reader: the exact time reversal, and why the bowl moving back is a different process
-- Used later by: Two reverse processes to compare
-
 #### Recovering the work
 
-- Needed because: the general ratio should agree with AIS for the bowl
-- Gives the reader: work and heat as integrals, and the ratio as excess work
-- Used later by: Non-Equilibrium Equalities
-- Figure: log density and log ratio of simulated paths as the steps get smaller (new)
+- Needed because: the general ratio should agree with the discrete result for the bowl
+- Gives the reader: work and heat as integrals, and the same excess work, so all equalities carry over
+- Used later by: When the ratio is one: Nelson's relation
+- Figure: work as an area, and the log ratio as the steps get smaller (pm_work_area, pm_refinement)
 
-### Non-Equilibrium Equalities
+#### When the ratio is one: Nelson's relation
 
-- Needed because: both derivations gave one identity, and we have not said what it tells us
-- Gives the reader: Jarzynski, the second law, Crooks, and the direction of time
-- Used later by: Learning Both Processes: Samplers and GFlowNets
-
-#### Jarzynski's equality
-
-- Needed because: unbiasedness of AIS now has a physical reading
-- Gives the reader: an equilibrium quantity from runs far from equilibrium
-- Used later by: Sorting paths by work: Crooks' theorem
-
-#### The second law
-
-- Needed because: the ELBO gap now has a physical reading
-- Gives the reader: the free energy difference is the work needed to change the distribution, and the rest is excess work
-- Used later by: Effect of the speed of the bowl
-
-#### Effect of the speed of the bowl
-
-- Needed because: the second law says that all work of the bowl is excess, caused by the lag, and the lag depends on the speed
-- Gives the reader: 3.31 and 0.43 nats for a fast and a slow bowl
-- Used later by: Sorting paths by work: Crooks' theorem
-
-#### Sorting paths by work: Crooks' theorem
-
-- Needed because: averages do not say which runs carry the estimate
-- Gives the reader: the runs that matter look like reversed films
-- Used later by: Which way is the film playing?
-- Figure: work distributions of the fast and slow bowl (pm_work_distributions)
-
-#### Which way is the film playing?
-
-- Needed because: the three equalities are about many runs, and the same ratio for a single run is what a classifier between the two processes needs
-- Gives the reader: the film puzzle, frames and paths in plain words, and excess work as evidence
-- Used later by: Learning Both Processes: Samplers and GFlowNets
-- Figure: the two films, their distributions, the excess work of each, and their paths for a fast and a slow bowl (pm_which_way, pm_film_distributions, pm_excess_work, pm_path_ensembles)
+- Needed because: to change the dynamics so that both processes agree, we need to know when they do
+- Gives the reader: the exact time reversal, and why the bowl moving back is a different process
+- Used later by: Two reverse processes to compare
 
 ### Diffusion Models: Learning the Reverse Process
 
@@ -227,7 +217,7 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 
 ## Terms
 
-- work, heat: The weight is work
+- work, heat: Work and heat
 
 ## Removed from the current post
 
@@ -252,5 +242,14 @@ Physics is given the two processes and reads the work off their ratio. Generativ
 - equations in Introduction: the classifier's log ratio moved to the film section
 - pm_bridge: replaced by the same comparison for the Gaussian example
 - pm_wasted_work: redrawn as pm_excess_work, since the author found "wasted work" a poor name
+- From Weights to Work -> A Bead in a Moving Bowl
+- equations in The path measure ratio: the same cancellation is now derived once, for the bead, with energies
+- equations in The second law: the gap is now stated together with the ELBO gap
+- The weight is work -> Work and heat
+- Why one jump is not enough -> A small rare event
+- The AIS setup -> From the bead to any path of distributions
+- Forward and reverse path measures -> The path measure ratio
+- Unbiasedness of AIS -> Jarzynski's equality
+- The ELBO and its gap -> The second law
 
 ## Accepted exceptions

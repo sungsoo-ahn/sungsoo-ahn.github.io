@@ -1,7 +1,9 @@
 """Running examples of the path-measures post. NumPy only (Blender imports it).
 
 Bead in a moving trap: U(x, t) = |x - c(t)|^2 / 2 at beta = 1, with the center moving
-from 0 to L in time T along the first axis. Overdamped dynamics with unit mobility,
+from 0 to L along the first axis. In steps (chain), each shift of the trap by L / K is
+followed by an exact relaxation of duration TAU in the fixed trap. In continuous time
+(simulate), the center needs time T. Overdamped dynamics with unit mobility,
     dx = -(x - c) dt + u dt + sqrt(2) dw,
 where u is an optional control. Everything is Gaussian, so the work statistics are exact.
 """
@@ -10,6 +12,8 @@ import numpy as np
 
 L = 3.0
 FAST, SLOW = 1.0, 20.0
+TAU = 1 / 30                    # relaxation after each shift
+FAST_STEPS, SLOW_STEPS = 30, 600
 # Typical samples of 36 beads whose paths stay inside the bowl drawn in the movies.
 SEEDS = {"forward": 296, "reverse": 105, "control": 296}
 
@@ -49,3 +53,33 @@ def simulate(n, T, steps, rng, reverse=False, control=0.0, dim=1):
         out.append(x.copy())
     out = np.array(out)
     return (out[::-1] if reverse else out), work
+
+
+def chain(n, steps, rng, reverse=False):
+    """Bowl moved in steps: shift, then exact relaxation, which leaves the Boltzmann distribution invariant.
+
+    The reverse process starts in the last bowl and relaxes before each shift back. Returns
+    paths (steps + 1, n) indexed from left to right and the work done in the process that was run.
+    """
+    c, r = np.linspace(0, L, steps + 1), np.exp(-TAU)
+    relax = lambda x, c: c + r * (x - c) + np.sqrt(1 - r * r) * rng.standard_normal(n)
+    x, work = rng.standard_normal(n) + (L if reverse else 0), np.zeros(n)
+    out = [x]
+    for k in (range(steps, 0, -1) if reverse else range(steps)):
+        if reverse:
+            x = relax(x, c[k])
+            work += 0.5 * ((x - c[k - 1]) ** 2 - (x - c[k]) ** 2)
+        else:
+            work += 0.5 * ((x - c[k + 1]) ** 2 - (x - c[k]) ** 2)
+            x = relax(x, c[k + 1])
+        out.append(x)
+    return np.array(out[::-1] if reverse else out), work
+
+
+def chain_lag(steps):
+    """Mean distance behind the center after each relaxation, and the exact mean work."""
+    d, lag = L / steps, [0.0]
+    for _ in range(steps):
+        lag.append(np.exp(-TAU) * (lag[-1] + d))
+    lag = np.array(lag)
+    return lag, np.sum(d * (lag[:-1] + d / 2))

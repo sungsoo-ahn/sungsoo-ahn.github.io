@@ -133,8 +133,8 @@ def distribution_movie(folder):
             ax.axis("off")
             if f == (0 if kind == "forward" else count - 1):
                 ax.text(c + 1.35, 0.33, "same", color=bfs.PURPLE_STRONG, fontsize=13)
-        fig.text(0.26, 0.055, r"filled: beads $\rho_t$", ha="center", va="center", fontsize=13, color=bfs.TEXT)
-        fig.text(0.74, 0.055, r"dashed: bowl $p_t \propto e^{-\beta U(\cdot,t)}$", ha="center", va="center",
+        fig.text(0.26, 0.055, r"filled: beads $\rho_k$", ha="center", va="center", fontsize=13, color=bfs.TEXT)
+        fig.text(0.74, 0.055, r"dashed: bowl $p_k \propto e^{-\beta U_k}$", ha="center", va="center",
                  fontsize=13, color=bfs.PURPLE_STRONG)
         frames.append(canvas(fig))
         plt.close(fig)
@@ -285,29 +285,27 @@ def refinement():
 def path_ensembles():
     rng = np.random.default_rng(1)
     fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.75), sharey=True, layout="constrained")
-    for ax, T, name in zip(axes, (model.FAST, model.SLOW), ("fast", "slow")):
-        steps = 400 if T == model.FAST else 2000
-        t, keep = np.linspace(0, T, steps + 1), steps // 200
+    for ax, steps, name in zip(axes, (model.FAST_STEPS, model.SLOW_STEPS), ("fast", "slow")):
+        k, keep = np.arange(steps + 1), max(1, steps // 200)
+        lag, work = model.chain_lag(steps)
+        c = model.L * k / steps
+        print(name, f"mean work {work:.3f}, mean distance during a shift {work / model.L:.4f}")
         for reverse, color in ((False, F), (True, R)):
-            paths, _ = model.simulate(22, T, steps, rng, reverse=reverse)
-            ax.plot(t[::keep] / T, paths[::keep, :, 0], color=color, lw=0.5, alpha=0.28)
-        for reverse, color in ((False, F), (True, R)):
-            lag = model.mean_lag(t, T, reverse)
-            mean = model.center(t, T) + lag
-            ax.fill_between(t / T, model.center(t, T), mean, color=color, alpha=0.38, lw=0)
-            print(name, "reverse" if reverse else "forward", "area", np.trapezoid(lag, t / T))
-            ax.plot(t / T, mean, color="white", lw=3.4)
-            ax.plot(t / T, mean, color=color, lw=2.4)
-        ax.plot(t / T, model.center(t, T), color=bfs.TEXT, lw=1.3, ls=(0, (4, 3)))
-        ax.set(xlim=(0, 1), ylim=(-3, 6.2), xticks=[0, 1], yticks=[0, model.L],
-               title=rf"{name}: $T={T:g}$", xlabel=r"time $t/T$")
-        ax.set_xticklabels(["$0$", "$1$"])
+            paths, _ = model.chain(22, steps, rng, reverse=reverse)
+            ax.plot(k[::keep], paths[::keep], color=color, lw=0.5, alpha=0.28)
+        for mean, color in ((c - lag, F), (c + lag[::-1], R)):
+            ax.fill_between(k, c, mean, color=color, alpha=0.38, lw=0)
+            ax.plot(k, mean, color="white", lw=3.4)
+            ax.plot(k, mean, color=color, lw=2.4)
+        ax.plot(k, c, color=bfs.TEXT, lw=1.3, ls=(0, (4, 3)))
+        ax.set(xlim=(0, steps), ylim=(-3, 6.2), xticks=[0, steps], yticks=[0, model.L],
+               title=rf"{name}: $K={steps}$ steps", xlabel=r"step $k$")
         ax.set_yticklabels(["$0$", "$L$"])
         bfs.clean_axes(ax)
     axes[0].set_ylabel("position")
-    axes[0].text(0.05, 5.3, "reversed film: ahead", color=R, fontsize=11)
-    axes[0].text(0.97, -2.5, "forward film: behind", color=F, fontsize=11, ha="right")
-    axes[1].text(0.97, -2.5, "dashed: bowl center", color=bfs.TEXT, fontsize=11, ha="right")
+    axes[0].text(1.5, 5.3, "reversed film: ahead", color=R, fontsize=11)
+    axes[0].text(29, -2.5, "forward film: behind", color=F, fontsize=11, ha="right")
+    axes[1].text(582, -2.5, "dashed: bowl center", color=bfs.TEXT, fontsize=11, ha="right")
     save(fig, "pm_path_ensembles")
 
 
@@ -440,14 +438,13 @@ def shift_relax():
 def work():
     rng = np.random.default_rng(0)
     fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.85), layout="constrained")
-    for ax, T, name in zip(axes, (model.FAST, model.SLOW), ("fast", "slow")):
-        steps = 400 if T == model.FAST else 4000
-        n = 40000 if T == model.FAST else 8000
-        d = model.dissipation(T)
+    for ax, steps, name in zip(axes, (model.FAST_STEPS, model.SLOW_STEPS), ("fast", "slow")):
+        n = 40000
+        d = model.chain_lag(steps)[1]
         s = np.sqrt(2 * d)
-        _, wf = model.simulate(n, T, steps, rng)
-        _, wr = model.simulate(n, T, steps, rng, reverse=True)
-        print(f"T={T:g}: exact <W>={d:.3f} Var={2 * d:.3f}; forward {wf.mean():.3f} {wf.var():.3f}, "
+        _, wf = model.chain(n, steps, rng)
+        _, wr = model.chain(n, steps, rng, reverse=True)
+        print(f"K={steps}: exact <W>={d:.3f} Var={2 * d:.3f}; forward {wf.mean():.3f} {wf.var():.3f}, "
               f"reverse {wr.mean():.3f}; mean e^-W={np.exp(-wf).mean():.3f}; P(W<dF)={(wf < 0).mean():.3f}")
         lim = d + 3.6 * s
         w = np.linspace(-lim, lim, 500)
@@ -459,7 +456,7 @@ def work():
         top = pdf(d).max()
         ax.plot([0, 0], [0, top * 1.12], color=bfs.TEXT, lw=1.2, ls=(0, (4, 3)))
         ax.text(0, top * 1.15, r"$\Delta F$", ha="center", va="bottom", fontsize=11.5)
-        ax.set(ylim=(0, top * 1.42), xlabel=r"work $W-\Delta F$", title=rf"{name}: $T={T:g}$")
+        ax.set(ylim=(0, top * 1.42), xlabel=r"work $W-\Delta F$", title=rf"{name}: $K={steps}$ steps")
         bare(ax)
         ax.text(d + 0.9 * s, top * 0.86, r"$P_F(W)$", color=F, ha="left")
         ax.text(-d - 0.9 * s, top * 0.86, r"$P_R(-W)$", color=R, ha="right")
